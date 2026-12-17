@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Kalupur Drive</title>
+<meta name="claude:search" content="A 3D open-world driving and walking game set in Kalupur, Ahmedabad. Drive a car, auto-rickshaw or scooter, dodge police, catch thieves, meet locals and use a map. It has touch and keyboard controls, like a small GTA-style city game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="css/style.css"></head><body>
+<canvas id="c"></canvas><div id="info"></div><div id="hud" style="position:fixed;right:8px;top:32%;font-size:18px;text-shadow:0 1px 3px #000"></div><canvas id="radar" width="220" height="220"></canvas>
+<div id="top"><button id="mode">Sunset</button><button id="mapb">Map</button><button id="phone">Phone</button><button id="prof">Profile</button></div>
+<div id="joy"><div id="knob"></div></div>
+<div id="act"><button data-k="x">Punch</button><button data-k="t">Talk</button><button data-h=" ">Drift</button><button data-h="shift">Nitro</button><button data-k="e">Enter / exit</button><button data-k="h">Horn</button><button data-k="j">Start job</button></div>
+<div id="panel"></div>
+<script src="lib/three.min.js"></script>
+<script src="lib/cannon.min.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/kalupur-map.js"></script>
+<script src="js/vehicles.js"></script>
+<script src="js/player.js"></script>
+<script src="js/npcs.js"></script>
+<script src="js/world-life.js"></script>
+<script src="js/crime.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body></html>

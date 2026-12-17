@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Amdavad Drive</title>
+<meta name="claude:search" content="An open world 3D driving game set in a stylised Ahmedabad. Drive a rickshaw, car or bike, walk around, take fares, dodge cows and escape police chases. Sandbox city game.">
+<link rel="stylesheet" href="bootstrap.min.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#f6a96b;font-family:system-ui,sans-serif}
+canvas{display:block}
+#hud{position:fixed;top:env(safe-area-inset-top);left:0;right:0;padding:10px;color:#fff;font-weight:700;text-shadow:0 2px 4px #000;pointer-events:none}
+#map{position:fixed;right:10px;top:calc(70px + env(safe-area-inset-top));width:130px;height:130px;border-radius:50%;border:3px solid #fff;background:#333}
+.pad{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px}
+.pad button{width:62px;height:62px;border-radius:50%;border:0;background:#0008;color:#fff;font-weight:700;touch-action:none;user-select:none}
+#start{position:fixed;inset:0;margin:auto;width:min(92vw,430px);height:fit-content;max-height:92%;overflow:auto}
+#stick{position:fixed;left:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:130px;height:64px;border-radius:40px;background:#0007;display:grid;place-items:center;touch-action:none}
+#stick div{width:52px;height:52px;border-radius:50%;background:#fff;pointer-events:none}
+.pad{right:10px;flex-wrap:wrap;justify-content:flex-end;width:214px}
+body{-webkit-user-select:none;user-select:none}
+@media(max-width:600px){#map{width:96px;height:96px}#hud{font-size:13px;padding-right:112px}.pad{width:174px;gap:6px}.pad button{width:54px;height:54px;font-size:12px}#stick{width:120px;left:10px}}
+body{touch-action:none;-webkit-touch-callout:none;height:100dvh}
+#start{touch-action:pan-y;max-height:92dvh;z-index:3}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);width:204px;right:calc(8px + env(safe-area-inset-right))}
+.pad button{width:100%;height:auto;aspect-ratio:1;font-size:12px}
+#stick{left:calc(12px + env(safe-area-inset-left))}
+#hud{padding-right:150px}
+@media(max-width:600px){.pad{width:178px}#hud{padding-right:112px}}
+@media(max-height:500px){#map{width:86px;height:86px;top:8px}#hud{font-size:12px;padding:6px 110px 0 calc(8px + env(safe-area-inset-left))}.pad{width:165px;gap:5px;bottom:8px}#stick{bottom:10px}#start h1{font-size:1.5rem}#start{padding:10px}}
+#menuBtn{position:fixed;left:8px;top:calc(100px + env(safe-area-inset-top));z-index:4}
+#panel{display:none;position:fixed;inset:0;margin:auto;width:min(94vw,460px);height:fit-content;max-height:90dvh;overflow:auto;z-index:5;touch-action:pan-y}
+#nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(228px + env(safe-area-inset-bottom));max-width:92vw;width:max-content;background:#1a73e8;color:#fff;border-radius:12px;padding:4px 10px;font-size:13px;pointer-events:none}
+#nav:empty{display:none}
+@media(max-height:500px){#nav{bottom:auto;top:4px}}
+#map{cursor:pointer}
+#gps{display:none;position:fixed;inset:0;z-index:6;background:#000d;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff}
+#big{width:min(94vw,78dvh);height:min(94vw,78dvh);border-radius:12px;touch-action:none}
+</style><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,500;75..125,800&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--k:#0e0d0c;--o:#ff6a00;--c:#f4ead8;--f:'Archivo',system-ui,sans-serif;--s:'Instrument Serif',Georgia,serif}
+body,button,input{font-family:var(--f)}
+body:has(#start:not([hidden])) :is(#hud,#map,.pad,#stick,#menuBtn,#nav){visibility:hidden}
+#start{position:fixed;inset:0;margin:0;width:auto;height:auto;max-height:none;z-index:8;overflow:auto;display:flex;background:var(--k);color:var(--c)}
+#start[hidden]{display:none}
+#start .sheet{margin:auto;width:min(100%,440px);padding:calc(20px + env(safe-area-inset-top)) 22px calc(20px + env(safe-area-inset-bottom))}
+#start .by{font:italic 22px var(--s);color:var(--o);margin:0}
+#start h1{font-size:clamp(3rem,17vw,5.4rem);font-weight:800;font-stretch:75%;text-transform:uppercase;line-height:.86;margin:4px 0 14px}
+#start h1 em{font-family:var(--s);font-weight:400;text-transform:none;color:var(--o)}
+#start dl{display:grid;grid-template-columns:54px 1fr;gap:0;font-size:14px;margin:14px 0}
+#start dt,#start dd{border-top:1px solid #f4ead833;padding:7px 0;margin:0}#start dt{font-weight:800;color:var(--o)}
+#go,#full{display:block;width:100%;border:0;font-weight:800;padding:14px;margin-top:8px}
+#go{background:var(--o);color:var(--k);font-size:20px;box-shadow:5px 5px 0 var(--c)}
+#full{background:none;color:var(--c);border:1px solid #f4ead866;padding:9px;margin-top:14px}
+#start .foot{font-size:12px;opacity:.7;margin:14px 0 0;text-align:center}
+.keys{display:none}
+#hud{padding:calc(8px + env(safe-area-inset-top)) 130px 0 calc(8px + env(safe-area-inset-left));text-shadow:none;color:var(--c);display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-size:13px}
+#hud>div{background:var(--k);padding:3px 9px;white-space:pre-wrap}#hud>div:empty{display:none}
+#top{border-left:5px solid var(--o);font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+#note{background:var(--o)!important;color:var(--k)!important}
+#map{border:3px solid var(--k);outline:2px solid var(--o);background:var(--k)}
+#menuBtn{background:var(--k);color:var(--c);border:0;border-bottom:4px solid var(--o);border-radius:0;top:auto;bottom:auto;right:14px;left:auto;top:calc(124px + env(safe-area-inset-top));padding:7px 14px}
+.pad button{border-radius:14px;background:#0e0d0ccc;color:var(--c);border:1px solid #f4ead855;font-stretch:85%}
+.pad button:active{background:var(--o);color:var(--k);transform:scale(.94)}
+.pad button[data-k=w],.pad button[data-k=j]{background:var(--o);color:var(--k)}
+#stick{background:#0e0d0ccc;border:1px solid #f4ead855}#stick div{background:var(--o)}
+#nav{background:var(--c);color:var(--k);border-radius:0;border-left:5px solid var(--o);font-weight:800;font-size:12px}
+.card#panel{background:var(--c);color:var(--k);border:0;border-radius:0;border-top:8px solid var(--o);box-shadow:0 0 0 100vmax #0e0d0c99;padding:14px}
+#panel h5,#panel h6{font-weight:800;font-stretch:80%;text-transform:uppercase}
+#panel .btn{border-radius:0;border:1px solid var(--k);background:transparent;color:var(--k);font-weight:700;min-height:40px}
+#panel .btn-warning{background:var(--o)}#panel .btn-secondary,#panel .btn:active{background:var(--k);color:var(--c)}
+#panel .progress{border-radius:0;background:#0e0d0c22;height:8px}#panel .progress-bar{background:var(--o)!important}
+#panel input{background:#fff;color:var(--k);border-radius:0}
+#gps .btn{border-radius:0;font-weight:800}
+@media(hover:hover) and (pointer:fine){.keys{display:inline}.touch{display:none}#drive,#stick{display:none!important}#fight{opacity:.85}#nav{bottom:18px}}
+@media(max-height:520px){#start .sheet{width:min(100%,760px);display:grid;grid-template-columns:1fr 1.1fr;gap:0 26px;align-content:center}#start h1{font-size:3.2rem}#start .by,#start h1,#start .lead{grid-column:1}#start dl{grid-column:2;grid-row:1/span 3;margin:0}#go{grid-column:2}#full{grid-column:1;margin-top:8px}#start .foot{grid-column:1/-1}
+ #menuBtn{top:8px;right:110px;left:auto}#hud{font-size:11px;padding-right:210px}#top{font-size:13px}}
+@media(max-width:380px){#start dl{font-size:12.5px}#hud{font-size:11px;padding-right:108px}#top{font-size:13px}#menuBtn{top:calc(112px + env(safe-area-inset-top))}}
+@media(max-width:600px) and (min-height:521px){#menuBtn{top:calc(178px + env(safe-area-inset-top));right:8px}}
+@media(max-width:380px){.pad{width:168px;gap:5px}#stick{width:104px;left:8px}#menuBtn{top:calc(178px + env(safe-area-inset-top))}}
+#rushBtn{display:block;width:100%;background:var(--c);color:var(--k);border:0;font-weight:800;padding:12px;margin-top:14px}
+.pop{position:fixed;left:50%;top:32%;transform:translateX(-50%);z-index:4;pointer-events:none;font:800 20px var(--f);color:var(--o);-webkit-text-stroke:4px var(--k);paint-order:stroke fill;white-space:nowrap;animation:up 1.2s forwards}
+.pop.big{font-size:38px;top:26%}@keyframes up{from{margin-top:20px}to{margin-top:-50px;opacity:0}}
+#panel .score{font-size:64px;font-weight:800;margin:0;color:var(--o)}
+@media(max-height:520px){#rushBtn{grid-column:2}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="top"></div><div id="job"></div><div id="ex"></div><div id="note" class="text-warning"></div></div>
+<canvas id="map" width="260" height="260"></canvas>
+<div id="stick"><div></div></div>
+<div class="pad" id="drive"><button data-k="h">Horn</button><button data-k=" ">Jump/Drift</button><button data-k="n">Run/N₂O</button><button data-k="e">In/Out</button><button data-k="s">Brake</button><button data-k="w">Go</button></div>
+<div class="pad" id="fight" style="display:none"><button data-k="s">Back</button><button data-k="w">Step in</button><button data-k="l">Block</button><button data-k="j">Punch</button><button data-k="k">Kick</button></div>
+<button id="menuBtn" class="btn btn-warning fw-bold">☰ Town</button>
+<div id="panel" class="card card-body text-center"></div>
+<div id="nav"></div>
+<div id="gps"><div class="d-flex gap-2"><button id="gpsStop" class="btn btn-secondary">Stop route</button><button id="gpsX" class="btn btn-warning">Close map</button></div><canvas id="big" width="800" height="800"></canvas><div class="small">Tap a place or a road to set your destination.</div></div>
+<div id="start"><div class="sheet">
+<p class="by">a Zyrac game</p>
+<h1>Amdavad<br><em>Drive</em></h1>
+<p class="lead">Take fares, chase thieves, fight at night and build your own software firm.</p>
+<dl><dt>Move</dt><dd><span class="touch">Slide the stick to steer, hold Go.</span><span class="keys">WASD or arrows. N run, Space jump.</span></dd>
+<dt>Ride</dt><dd><span class="touch">Walk to a vehicle, tap In/Out.</span><span class="keys">E to get in or out. H horn.</span></dd>
+<dt>Find</dt><dd>Tap the round map for a route.</dd>
+<dt>Fight</dt><dd>Orange ring near the start.<span class="keys"> J, K, L.</span></dd></dl>
+<button id="go">Start playing</button><button id="rushBtn">Play Rush mode</button><button id="full">Full screen</button>
+<p class="foot">Your Best Digital Self &nbsp;/&nbsp; @zyrac__</p></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="player.js"></script>
+<script src="game.js"></script>
+</body></html>

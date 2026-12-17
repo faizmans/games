@@ -1,0 +1,3 @@
+// network first, so updates arrive; cached copy when offline
+addEventListener('install',e=>{skipWaiting();e.waitUntil(caches.open('jm').then(c=>c.addAll(['./','https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js','https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js','https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js','https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'])))});
+addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request).then(r=>{const copy=r.clone();caches.open('jm').then(c=>c.put(e.request,copy));return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});

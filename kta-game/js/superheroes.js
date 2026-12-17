@@ -1,0 +1,797 @@
+window.KALUPUR = window.KALUPUR || {};
+
+(function (K) {
+  'use strict';
+
+  const HERO_ROSTER = [
+    // === MARVEL HEROES (14) ===
+    {
+      id: 'ironman', name: 'Iron Man', universe: 'Marvel', area: 'Kalupur Tower',
+      x: -4, z: -56, scale: 1.04, speedMult: 1.45, jumpMult: 1.5, canFly: true,
+      skin: '#FACC15', shirt: '#B91C1C', pants: '#991B1B', hair: '#B91C1C', accent: '#38BDF8',
+      powerName: 'Repulsor Beam', powerType: 'beam', powerColor: 0x38BDF8,
+      quote: 'JARVIS, scan Kalupur Tower — arc reactor at 100%!'
+    },
+    {
+      id: 'spiderman', name: 'Spider-Man', universe: 'Marvel', area: 'Tankshal City Market',
+      x: -102, z: 68, scale: 0.98, speedMult: 1.55, jumpMult: 2.15, canFly: false,
+      skin: '#DC2626', shirt: '#DC2626', pants: '#1D4ED8', hair: '#DC2626', accent: '#FFFFFF',
+      powerName: 'Web-Zip Blast', powerType: 'web', powerColor: 0xF8FAFC,
+      quote: 'Friendly neighborhood Spider-Man swinging over Tankshal!'
+    },
+    {
+      id: 'thor', name: 'Thor', universe: 'Marvel', area: 'Swaminarayan Mandir',
+      x: -136, z: -64, scale: 1.12, speedMult: 1.35, jumpMult: 1.65, canFly: true,
+      skin: '#F1C27D', shirt: '#1E293B', pants: '#0F172A', hair: '#FACC15', accent: '#38BDF8', cape: '#B91C1C',
+      powerName: 'Mjolnir Lightning', powerType: 'lightning', powerColor: 0x7DD3FC,
+      quote: 'By Odin’s beard! Kalupur’s heritage shines like Asgard!'
+    },
+    {
+      id: 'hulk', name: 'Hulk', universe: 'Marvel', area: 'Kalupur Chokha & Shak Market',
+      x: -56, z: -146, scale: 1.48, speedMult: 1.35, jumpMult: 2.45, canFly: false,
+      skin: '#22C55E', shirt: '#16A34A', pants: '#6B21A8', hair: '#111827', accent: '#4ADE80',
+      powerName: 'Hulk Gamma Smash', powerType: 'shockwave', powerColor: 0x4ADE80,
+      quote: 'HULK SMASH TRAFFIC! Hulk like Kalupur chai too!'
+    },
+    {
+      id: 'cap', name: 'Captain America', universe: 'Marvel', area: 'Panchkuva Darwaza',
+      x: 58, z: 118, scale: 1.06, speedMult: 1.48, jumpMult: 1.65, canFly: false,
+      skin: '#F1C27D', shirt: '#1D4ED8', pants: '#1E3A8A', hair: '#1D4ED8', accent: '#EF4444',
+      powerName: 'Vibranium Shield Throw', powerType: 'shield', powerColor: 0xEF4444,
+      quote: 'I can patrol Kalupur all day!'
+    },
+    {
+      id: 'strange', name: 'Doctor Strange', universe: 'Marvel', area: 'Moti Baluchwad Pol',
+      x: 34, z: -74, scale: 1.02, speedMult: 1.3, jumpMult: 1.5, canFly: true,
+      skin: '#F1C27D', shirt: '#1E3A8A', pants: '#0F172A', hair: '#18181B', accent: '#F97316', cape: '#DC2626',
+      powerName: 'Eldritch Magic Blast', powerType: 'shockwave', powerColor: 0xF97316,
+      quote: 'I checked 14,000,605 timelines — Kalupur wins every time!'
+    },
+    {
+      id: 'panther', name: 'Black Panther', universe: 'Marvel', area: 'Sindhi Market',
+      x: 142, z: 102, scale: 1.04, speedMult: 1.72, jumpMult: 1.95, canFly: false,
+      skin: '#111318', shirt: '#111318', pants: '#090A0F', hair: '#111318', accent: '#A855F7',
+      powerName: 'Vibranium Kinetic Pulse', powerType: 'shockwave', powerColor: 0xA855F7,
+      quote: 'Wakanda Forever — Sindhi Market textiles are royalty!'
+    },
+    {
+      id: 'deadpool', name: 'Deadpool', universe: 'Marvel', area: 'Manek Chowk Night Market',
+      x: -36, z: 184, scale: 1.02, speedMult: 1.52, jumpMult: 1.85, canFly: false,
+      skin: '#B91C1C', shirt: '#B91C1C', pants: '#18181B', hair: '#B91C1C', accent: '#FACC15',
+      powerName: 'Chimichanga Chaos Burst', powerType: 'chaos', powerColor: 0xEF4444,
+      quote: 'Forget chimichangas, Manek Chowk Pav Bhaji is peak cinema!'
+    },
+    {
+      id: 'wolverine', name: 'Wolverine', universe: 'Marvel', area: 'Jayanti Dalal Rd',
+      x: -196, z: 62, scale: 0.98, speedMult: 1.48, jumpMult: 1.75, canFly: false, regen: true,
+      skin: '#E5B486', shirt: '#EAB308', pants: '#1D4ED8', hair: '#111827', accent: '#CBD5E1',
+      powerName: 'Adamantium Claw Dash', powerType: 'dash', powerColor: 0xE2E8F0,
+      quote: 'SNIKT! Best there is at what I do, bub.'
+    },
+    {
+      id: 'widow', name: 'Black Widow', universe: 'Marvel', area: 'Hotel Sagar Inn',
+      x: 44, z: -4, scale: 0.96, speedMult: 1.55, jumpMult: 1.75, canFly: false,
+      skin: '#F1C27D', shirt: '#111827', pants: '#090A0F', hair: '#C2410C', accent: '#38BDF8',
+      powerName: "Widow's Bite Shock", powerType: 'beam', powerColor: 0x38BDF8,
+      quote: 'Red in my ledger, blue on my gauntlets. Eyes on Kalupur Rd.'
+    },
+    {
+      id: 'scarlet', name: 'Scarlet Witch', universe: 'Marvel', area: 'Hotel Gitanjali',
+      x: -74, z: -18, scale: 0.98, speedMult: 1.35, jumpMult: 1.6, canFly: true,
+      skin: '#F1C27D', shirt: '#991B1B', pants: '#450A0A', hair: '#7C2D12', accent: '#F43F5E', cape: '#B91C1C',
+      powerName: 'Chaos Magic Wave', powerType: 'shockwave', powerColor: 0xF43F5E,
+      quote: 'Reality bends around Kalupur whenever I raise my hands.'
+    },
+    {
+      id: 'antman', name: 'Ant-Man', universe: 'Marvel', area: 'Gandhi Rd',
+      x: -18, z: 124, scale: 1.0, speedMult: 1.4, jumpMult: 1.65, canFly: false,
+      skin: '#94A3B8', shirt: '#DC2626', pants: '#1F2937', hair: '#94A3B8', accent: '#38BDF8',
+      powerName: 'Pym Size-Shift (Giant/Tiny)', powerType: 'size', powerColor: 0x38BDF8,
+      quote: 'Press Z to shrink tiny or go GIANT-MAN over Gandhi Rd!'
+    },
+    {
+      id: 'venom', name: 'Venom', universe: 'Marvel', area: 'Ahmedabad Junction',
+      x: 184, z: 38, scale: 1.28, speedMult: 1.45, jumpMult: 2.2, canFly: false,
+      skin: '#090A0F', shirt: '#090A0F', pants: '#090A0F', hair: '#090A0F', accent: '#FFFFFF',
+      powerName: 'Symbiote Tendril Slam', powerType: 'shockwave', powerColor: 0xE2E8F0,
+      quote: 'WE ARE VENOM! Let us drive the Ahmedabad Express Train!'
+    },
+    {
+      id: 'thanos', name: 'Thanos', universe: 'Marvel', area: 'Jhulta Minara',
+      x: 168, z: 158, scale: 1.38, speedMult: 1.28, jumpMult: 1.85, canFly: false,
+      skin: '#7E22CE', shirt: '#CA8A04', pants: '#1E1B4B', hair: '#CA8A04', accent: '#FACC15',
+      powerName: 'Infinity Gauntlet Snap', powerType: 'snap', powerColor: 0xFACC15,
+      quote: 'I am inevitable... and these shaking minarets are impressive.'
+    },
+
+    // === DC LEGENDS (2) ===
+    {
+      id: 'superman', name: 'Superman', universe: 'DC', area: 'Kalupur Tower',
+      x: 2, z: -60, scale: 1.12, speedMult: 1.75, jumpMult: 2.1, canFly: true,
+      skin: '#F1C27D', shirt: '#1D4ED8', pants: '#1D4ED8', hair: '#0F172A', accent: '#EF4444', cape: '#DC2626',
+      powerName: 'Heat Vision Laser', powerType: 'heatvision', powerColor: 0xEF4444,
+      quote: 'Up, up, and away! Protecting every street of Kalupur!'
+    },
+    {
+      id: 'wonderwoman', name: 'Wonder Woman', universe: 'DC', area: 'Manek Chowk Night Market',
+      x: -52, z: 184, scale: 1.04, speedMult: 1.58, jumpMult: 2.1, canFly: false,
+      skin: '#E5B486', shirt: '#B91C1C', pants: '#1D4ED8', hair: '#111827', accent: '#FACC15',
+      powerName: 'Bracelet Shockwave', powerType: 'shockwave', powerColor: 0xFACC15,
+      quote: 'For truth and justice — and Manek Chowk Kulfi!'
+    }
+  ];
+
+  function makeHeroBadge(name, universe, isSquad) {
+    const isDC = universe === 'DC';
+    const isAnime = universe === 'Anime';
+    const borderCol = isSquad ? '#4ADE80' : (isAnime ? '#E879F9' : isDC ? '#38BDF8' : '#FACC15');
+    const bgCol = isAnime ? 'rgba(28, 10, 48, 0.92)' : isDC ? 'rgba(12, 24, 52, 0.90)' : 'rgba(38, 12, 16, 0.90)';
+    const tex = K.Textures.makeCanvasTexture(320, 64, (ctx, W, H) => {
+      ctx.fillStyle = bgCol;
+      ctx.beginPath(); ctx.roundRect(8, 8, W - 16, H - 16, 14); ctx.fill();
+      ctx.strokeStyle = borderCol; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = borderCol;
+      ctx.font = 'bold 21px "Space Grotesk", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`${isAnime ? '✦' : isDC ? '★' : '⚡'} ${name.toUpperCase()}`, W / 2, H / 2);
+    });
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+    sp.scale.set(2.25, 0.46, 1);
+    return sp;
+  }
+
+  function buildHeroRig(hero) {
+    if (hero.universe === 'Anime' && K.Anime && K.Anime.buildAnimeRig) return K.Anime.buildAnimeRig(hero);
+    const rig = K.Characters.createRealisticHumanRig({
+      skin: hero.skin, shirt: hero.shirt, pants: hero.pants, hair: hero.hair
+    });
+    const body = rig.body;
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xFACC15, metalness: 0.85, roughness: 0.22 });
+    const silverMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, metalness: 0.9, roughness: 0.18 });
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xDC2626, roughness: 0.55 });
+
+    // Flowing Cape for Superman, Thor, Doctor Strange, Scarlet Witch
+    if (hero.cape) {
+      const capePivot = new THREE.Group();
+      capePivot.position.set(0, 1.52, -0.18);
+      const capeMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 1.15, 0.04),
+        new THREE.MeshStandardMaterial({ color: hero.cape, roughness: 0.65, side: THREE.DoubleSide })
+      );
+      capeMesh.position.set(0, -0.56, -0.05);
+      capeMesh.rotation.x = 0.16;
+      capeMesh.castShadow = true;
+      capePivot.add(capeMesh);
+      body.add(capePivot);
+      rig.capePivot = capePivot;
+    }
+
+    // Hero-Specific Signature Props, Emblems & Armor Details
+    if (hero.id === 'ironman') {
+      const arc = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 12), new THREE.MeshBasicMaterial({ color: 0x38BDF8 }));
+      arc.rotation.x = Math.PI / 2; arc.position.set(0, 1.34, 0.17); body.add(arc);
+      const helm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.24), goldMat);
+      helm.position.set(0, 0.01, 0.03); rig.headGrp.add(helm);
+      [-0.05, 0.05].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.022, 0.03), new THREE.MeshBasicMaterial({ color: 0xBAE6FD }));
+        eye.position.set(ex, 0.03, 0.15); rig.headGrp.add(eye);
+      });
+    } else if (hero.id === 'spiderman') {
+      [-0.052, 0.052].forEach((ex) => {
+        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.042, 0.03), new THREE.MeshBasicMaterial({ color: 0xFFFFFF }));
+        lens.position.set(ex, 0.02, 0.125); lens.rotation.z = ex < 0 ? -0.25 : 0.25; rig.headGrp.add(lens);
+      });
+      const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.03), new THREE.MeshBasicMaterial({ color: 0x090A0F }));
+      emblem.position.set(0, 1.34, 0.17); emblem.rotation.z = Math.PI / 4; body.add(emblem);
+    } else if (hero.id === 'thor') {
+      const hammer = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.42, 8), new THREE.MeshStandardMaterial({ color: 0x78350F }));
+      shaft.position.y = -0.18;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.30), silverMat);
+      head.position.y = -0.42; head.castShadow = true;
+      hammer.add(shaft, head);
+      hammer.position.set(0, -0.24, 0.04); hammer.rotation.x = Math.PI / 2;
+      rig.rightArm.elbow.add(hammer);
+      [-0.1, 0.1].forEach((dx) => {
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 10), silverMat);
+        disc.rotation.x = Math.PI / 2; disc.position.set(dx, 1.36, 0.165); body.add(disc);
+      });
+    } else if (hero.id === 'cap') {
+      const shield = new THREE.Group();
+      const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 18), redMat);
+      const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.048, 16), silverMat);
+      const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.054, 14), new THREE.MeshStandardMaterial({ color: 0x1D4ED8, metalness: 0.6 }));
+      shield.add(outer, mid, inner);
+      shield.rotation.z = Math.PI / 2;
+      shield.position.set(-0.08, -0.22, 0.04);
+      rig.leftArm.elbow.add(shield);
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), silverMat);
+      star.position.set(0, 1.35, 0.17); body.add(star);
+    } else if (hero.id === 'strange') {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), new THREE.MeshBasicMaterial({ color: 0x4ADE80 }));
+      eye.position.set(0, 1.44, 0.17); body.add(eye);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.018, 8, 18), new THREE.MeshBasicMaterial({ color: 0xF97316 }));
+      ring.position.set(0, -0.28, 0.06); rig.rightArm.elbow.add(ring);
+    } else if (hero.id === 'panther') {
+      [-0.08, 0.08].forEach((ex) => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.10, 4), new THREE.MeshStandardMaterial({ color: 0x111318 }));
+        ear.position.set(ex, 0.14, 0); rig.headGrp.add(ear);
+      });
+      const neckGlow = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.018, 8, 16), new THREE.MeshBasicMaterial({ color: 0xA855F7 }));
+      neckGlow.rotation.x = Math.PI / 2; neckGlow.position.set(0, 1.52, 0); body.add(neckGlow);
+    } else if (hero.id === 'deadpool') {
+      [-1, 1].forEach((s) => {
+        const katana = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.05, 0.025), silverMat);
+        katana.position.set(0, 1.32, -0.20); katana.rotation.z = s * 0.42; body.add(katana);
+      });
+      [-0.05, 0.05].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.036, 0.03), new THREE.MeshBasicMaterial({ color: 0xFFFFFF }));
+        eye.position.set(ex, 0.02, 0.125); rig.headGrp.add(eye);
+      });
+    } else if (hero.id === 'wolverine') {
+      [rig.leftArm.elbow, rig.rightArm.elbow].forEach((el) => {
+        [-0.035, 0, 0.035].forEach((cx) => {
+          const claw = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.28, 0.014), silverMat);
+          claw.position.set(cx, -0.40, 0.03); el.add(claw);
+        });
+      });
+      [-0.10, 0.10].forEach((wx) => {
+        const fin = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 4), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+        fin.position.set(wx, 0.12, 0); fin.rotation.z = wx < 0 ? 0.55 : -0.55; rig.headGrp.add(fin);
+      });
+    } else if (hero.id === 'widow') {
+      [rig.leftArm.elbow, rig.rightArm.elbow].forEach((el) => {
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.09, 10), new THREE.MeshBasicMaterial({ color: 0x38BDF8 }));
+        cuff.position.y = -0.20; el.add(cuff);
+      });
+    } else if (hero.id === 'scarlet') {
+      const tiara = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.04), redMat);
+      tiara.position.set(0, 0.09, 0.12); rig.headGrp.add(tiara);
+      [rig.leftArm.elbow, rig.rightArm.elbow].forEach((el) => {
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), new THREE.MeshBasicMaterial({ color: 0xF43F5E, transparent: true, opacity: 0.85 }));
+        orb.position.y = -0.28; el.add(orb);
+      });
+    } else if (hero.id === 'antman') {
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.07, 0.06), new THREE.MeshBasicMaterial({ color: 0xEF4444 }));
+      visor.position.set(0, 0.02, 0.12); rig.headGrp.add(visor);
+      [-0.06, 0.06].forEach((ax) => {
+        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 6), silverMat);
+        ant.position.set(ax, 0.16, 0.04); ant.rotation.z = ax < 0 ? 0.35 : -0.35; rig.headGrp.add(ant);
+      });
+    } else if (hero.id === 'venom') {
+      const spider = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.03), new THREE.MeshBasicMaterial({ color: 0xFFFFFF }));
+      spider.position.set(0, 1.32, 0.17); body.add(spider);
+      [-0.055, 0.055].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.045, 0.04), new THREE.MeshBasicMaterial({ color: 0xFFFFFF }));
+        eye.position.set(ex, 0.03, 0.125); eye.rotation.z = ex < 0 ? -0.35 : 0.35; rig.headGrp.add(eye);
+      });
+    } else if (hero.id === 'thanos') {
+      const gauntlet = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.24, 0.15), goldMat);
+      gauntlet.position.y = -0.24; rig.leftArm.elbow.add(gauntlet);
+      const stoneCols = [0xA855F7, 0x3B82F6, 0xEF4444, 0xF97316, 0x22C55E, 0xFACC15];
+      stoneCols.forEach((sc, idx) => {
+        const st = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), new THREE.MeshBasicMaterial({ color: sc }));
+        st.position.set(-0.045 + (idx % 3) * 0.045, -0.20 - Math.floor(idx / 3) * 0.06, 0.085);
+        rig.leftArm.elbow.add(st);
+      });
+    } else if (hero.id === 'superman') {
+      // Iconic Yellow & Red S-Crest Shield on Chest + Red Trunks
+      const crestTex = K.Textures.makeCanvasTexture(128, 128, (ctx, W, H) => {
+        ctx.fillStyle = '#FACC15';
+        ctx.beginPath(); ctx.moveTo(20, 20); ctx.lineTo(108, 20); ctx.lineTo(120, 56); ctx.lineTo(64, 114); ctx.lineTo(8, 56); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#DC2626'; ctx.lineWidth = 10; ctx.stroke();
+        ctx.fillStyle = '#DC2626'; ctx.font = 'bold 72px "Space Grotesk", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('S', W / 2, H * 0.54);
+      });
+      const crest = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), new THREE.MeshBasicMaterial({ map: crestTex, transparent: true }));
+      crest.position.set(0, 1.35, 0.175); body.add(crest);
+      const trunks = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.18, 0.20, 12), redMat);
+      trunks.position.y = 0.92; body.add(trunks);
+    } else if (hero.id === 'wonderwoman') {
+      // Golden Tiara, Godkiller Sword & Golden Amazonian Shield
+      const tiara = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.075, 0.04), goldMat);
+      tiara.position.set(0, 0.09, 0.12); rig.headGrp.add(tiara);
+      const wEmblem = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.04), goldMat);
+      wEmblem.position.set(0, 1.40, 0.17); body.add(wEmblem);
+      const lasso = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 8, 14), goldMat);
+      lasso.position.set(0.18, 0.98, 0.06); body.add(lasso);
+      const sword = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.78, 0.02), silverMat);
+      sword.position.set(0, -0.58, 0.05); sword.rotation.x = Math.PI / 2; rig.rightArm.elbow.add(sword);
+      const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.045, 16), goldMat);
+      shield.rotation.z = Math.PI / 2; shield.position.set(-0.08, -0.22, 0.04); rig.leftArm.elbow.add(shield);
+    }
+
+    rig.root.scale.setScalar(hero.scale || 1.0);
+    return rig;
+  }
+
+  const Superheroes = {
+    roster: HERO_ROSTER,
+    worldHeroes: [],
+    squadIds: [],
+    activeHeroId: null, // null = Default Faiz
+    antSizeStage: 0,    // 0 = Normal, 1 = Giant (2.4x), 2 = Tiny (0.38x)
+    isFlying: false,
+    powerCooldown: 0,
+    fxList: [],
+    scene: null,
+
+    init(scene, profile) {
+      this.scene = scene;
+      this.worldHeroes = [];
+      this.squadIds = [];
+      this.fxList = [];
+      this.activeHeroId = (profile && profile.activeHeroId) || null;
+      this.antSizeStage = 0;
+      this.isFlying = false;
+
+      if (K.Anime && Array.isArray(K.Anime.roster)) {
+        K.Anime.roster.forEach((ah) => {
+          if (!HERO_ROSTER.some((x) => x.id === ah.id)) HERO_ROSTER.push(ah);
+        });
+      }
+      HERO_ROSTER.forEach((hero) => {
+        const rig = buildHeroRig(hero);
+        const badge = makeHeroBadge(hero.name, hero.universe, false);
+        badge.position.set(0, 2.25, 0);
+        rig.root.add(badge);
+        rig.root.position.set(hero.x, 0, hero.z);
+        scene.add(rig.root);
+
+        this.worldHeroes.push({
+          ...hero,
+          rig, badge, speechSprite: null, speechTimer: 0, chatTimer: 5 + Math.random() * 9,
+          pos: new THREE.Vector3(hero.x, 0, hero.z),
+          homePos: new THREE.Vector3(hero.x, 0, hero.z),
+          vel: new THREE.Vector3(), vy: 0, r: 0.42 * (hero.scale || 1),
+          inVehicle: false, knockdownTimer: 0, walkCycle: Math.random() * 6
+        });
+      });
+
+      if (this.activeHeroId) {
+        this.equipHero(this.activeHeroId, true);
+      }
+    },
+
+    getActiveHero() {
+      if (!this.activeHeroId) return null;
+      return HERO_ROSTER.find((h) => h.id === this.activeHeroId) || null;
+    },
+
+    equipHero(heroId, silent = false) {
+      const prev = this.activeHeroId;
+      this.activeHeroId = heroId || null;
+      this.antSizeStage = 0;
+      this.isFlying = false;
+
+      // Hide the world copy of the hero we're playing as, show the previous one
+      this.worldHeroes.forEach((wh) => {
+        wh.rig.root.visible = (wh.id !== this.activeHeroId);
+      });
+
+      K.Player.buildAvatar(K.UI.profile || K.UI.defaultProfile());
+
+      const hero = this.getActiveHero();
+      if (hero) {
+        if (!silent) {
+          K.AudioFX.heroTransform();
+          this.spawnPulseRing(K.Player.position, hero.powerColor, 4.5);
+          K.UI.showToast(`TRANSFORMED INTO ${hero.name.toUpperCase()} (${hero.universe})! Power [Z]: ${hero.powerName}${hero.transformName ? ` · [N]: ${hero.transformName}` : ''}`);
+        }
+      } else if (!silent && prev) {
+        K.AudioFX.heroTransform();
+        K.UI.showToast('Switched back to Faiz (Classic Mode)');
+      }
+
+      if (K.Anime) K.Anime.onHeroChanged(hero);
+      this.syncHeroHUD();
+      if (!silent) K.UI.saveGame();
+    },
+
+    cycleHero() {
+      if (!this.activeHeroId) {
+        this.equipHero(HERO_ROSTER[0].id);
+        return;
+      }
+      const idx = HERO_ROSTER.findIndex((h) => h.id === this.activeHeroId);
+      if (idx === -1 || idx === HERO_ROSTER.length - 1) this.equipHero(null);
+      else this.equipHero(HERO_ROSTER[idx + 1].id);
+    },
+
+    toggleSquad(heroId) {
+      if (heroId === this.activeHeroId) {
+        K.UI.showToast('You are currently playing as this hero!');
+        return;
+      }
+      const wh = this.worldHeroes.find((h) => h.id === heroId);
+      if (!wh) return;
+      const idx = this.squadIds.indexOf(heroId);
+      if (idx !== -1) {
+        this.squadIds.splice(idx, 1);
+        if (wh.inVehicle) { wh.inVehicle = false; this.scene.add(wh.rig.root); wh.rig.setSeated(false); }
+        wh.pos.copy(wh.homePos); wh.rig.root.position.copy(wh.homePos);
+        this.refreshHeroBadge(wh, false);
+        K.UI.showToast(`${wh.name} returned to ${wh.area}.`);
+        return;
+      }
+      if (this.squadIds.length >= 3) {
+        const old = this.worldHeroes.find((h) => h.id === this.squadIds.shift());
+        if (old) {
+          if (old.inVehicle) { old.inVehicle = false; this.scene.add(old.rig.root); old.rig.setSeated(false); }
+          old.pos.copy(old.homePos); old.rig.root.position.copy(old.homePos);
+          this.refreshHeroBadge(old, false);
+        }
+      }
+      this.squadIds.push(heroId);
+      this.refreshHeroBadge(wh, true);
+      K.AudioFX.heroTransform();
+      K.UI.showToast(`${wh.name} joined your Kalupur Hero Squad!`);
+    },
+
+    refreshHeroBadge(wh, isSquad) {
+      wh.rig.root.remove(wh.badge);
+      wh.badge = makeHeroBadge(wh.name, wh.universe, isSquad);
+      wh.badge.position.set(0, 2.25, 0);
+      wh.rig.root.add(wh.badge);
+    },
+
+    findNearestWorldHero(pPos, maxDist = 4.8) {
+      let best = null, dMin = maxDist;
+      for (let i = 0; i < this.worldHeroes.length; i++) {
+        const wh = this.worldHeroes[i];
+        if (!wh.rig.root.visible) continue;
+        const d = pPos.distanceTo(wh.pos);
+        if (d < dMin) { dMin = d; best = wh; }
+      }
+      return best;
+    },
+
+    syncHeroHUD() {
+      const hero = this.getActiveHero();
+      const pill = document.getElementById('hud-hero-pill');
+      const pBtn = document.getElementById('gadget-hero-power-btn');
+      const mBtn = document.getElementById('t-hero-power');
+      if (pill) {
+        pill.classList.toggle('d-none', !hero);
+        if (hero) pill.textContent = `${hero.universe === 'DC' ? '★' : '⚡'} ${hero.name}`;
+      }
+      if (pBtn) {
+        pBtn.classList.toggle('d-none', !hero);
+        if (hero) pBtn.innerHTML = `<i class="bi bi-lightning-charge-fill text-warning"></i> ${hero.powerName} [Z]`;
+      }
+      if (mBtn) mBtn.classList.toggle('d-none', !hero);
+      if (K.Anime) K.Anime.syncTransformHUD();
+    },
+
+    // === ACTIVE SUPERPOWER EXECUTION [Z] ===
+    useSuperpower() {
+      const hero = this.getActiveHero();
+      if (!hero) {
+        K.UI.showToast('Pick a Marvel Hero, Superman, or Wonder Woman in Phone → Heroes (or press K)!');
+        return;
+      }
+      if (K.Player.currentVehicle || (K.Combat && K.Combat.droneActive)) {
+        K.UI.showToast('Exit vehicle/drone to unleash superpowers!');
+        return;
+      }
+      if (this.powerCooldown > 0) return;
+      this.powerCooldown = 0.85;
+
+      if (hero.universe === 'Anime' && K.Anime && K.Anime.triggerAnimePower(hero)) {
+        return;
+      }
+
+      const pPos = K.Player.position;
+      const yaw = K.Player.rotationY;
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+
+      if (hero.powerType === 'size') {
+        // Ant-Man Size-Shift: Normal -> Giant-Man (2.4x) -> Tiny (0.38x)
+        this.antSizeStage = (this.antSizeStage + 1) % 3;
+        const sc = this.antSizeStage === 1 ? 2.4 : this.antSizeStage === 2 ? 0.38 : 1.0;
+        K.Player.rig.root.scale.setScalar(sc);
+        K.AudioFX.heroTransform();
+        this.spawnPulseRing(pPos, 0x38BDF8, sc * 3.5);
+        const label = this.antSizeStage === 1 ? 'GIANT-MAN MODE (2.4x)!' : this.antSizeStage === 2 ? 'TINY ANT-MAN MODE!' : 'Normal Size Restored';
+        K.UI.showToast(`Ant-Man Pym Particles: ${label}`);
+        return;
+      }
+
+      if (hero.powerType === 'beam' || hero.powerType === 'heatvision') {
+        K.AudioFX.heroLaser();
+        const isTwin = hero.powerType === 'heatvision';
+        const offsets = isTwin ? [-0.08, 0.08] : [0];
+        offsets.forEach((ox) => {
+          const beam = new THREE.Mesh(
+            new THREE.CylinderGeometry(isTwin ? 0.045 : 0.14, isTwin ? 0.045 : 0.22, 26, 8),
+            new THREE.MeshBasicMaterial({ color: hero.powerColor, transparent: true, opacity: 0.92 })
+          );
+          beam.rotation.x = Math.PI / 2;
+          beam.rotation.z = -yaw;
+          beam.position.set(
+            pPos.x + fx * 13.5 + Math.cos(yaw) * ox,
+            pPos.y + (isTwin ? 1.75 : 1.35),
+            pPos.z + fz * 13.5 - Math.sin(yaw) * ox
+          );
+          this.scene.add(beam);
+          this.fxList.push({ mesh: beam, life: 0.35, kind: 'fade' });
+        });
+        this.applyAreaImpact(new THREE.Vector3(pPos.x + fx * 10, pPos.y, pPos.z + fz * 10), 7.5, fx * 22, fz * 22);
+        K.Physics.triggerShake(0.35);
+        K.UI.showToast(`${hero.name} fired ${hero.powerName}!`);
+        return;
+      }
+
+      if (hero.powerType === 'lightning') {
+        K.AudioFX.thunder();
+        const strikePos = new THREE.Vector3(pPos.x + fx * 10, 0, pPos.z + fz * 10);
+        const bolt = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.55, 48, 8),
+          new THREE.MeshBasicMaterial({ color: 0xBAE6FD, transparent: true, opacity: 0.95 })
+        );
+        bolt.position.set(strikePos.x, 24, strikePos.z);
+        this.scene.add(bolt);
+        this.fxList.push({ mesh: bolt, life: 0.42, kind: 'fade' });
+        this.spawnPulseRing(strikePos, 0x38BDF8, 12);
+        this.applyAreaImpact(strikePos, 11.5, fx * 16, fz * 16);
+        K.Physics.triggerShake(0.65);
+        K.UI.showToast('THOR summoned a Mjolnir Lightning Strike!');
+        return;
+      }
+
+      if (hero.powerType === 'shield') {
+        K.AudioFX.heroWeb();
+        const disc = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.42, 0.42, 0.06, 16),
+          new THREE.MeshStandardMaterial({ color: 0xDC2626, metalness: 0.75, roughness: 0.25 })
+        );
+        disc.position.set(pPos.x + fx * 1.2, pPos.y + 1.3, pPos.z + fz * 1.2);
+        this.scene.add(disc);
+        this.fxList.push({
+          mesh: disc, life: 1.1, maxLife: 1.1, kind: 'boomerang',
+          start: pPos.clone(), dir: new THREE.Vector3(fx, 0, fz), hitDone: false
+        });
+        K.UI.showToast('Captain America threw the Vibranium Shield!');
+        return;
+      }
+
+      if (hero.powerType === 'web') {
+        K.AudioFX.heroWeb();
+        const strand = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.04, 18, 6),
+          new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.85 })
+        );
+        strand.rotation.x = Math.PI / 2; strand.rotation.z = -yaw;
+        strand.position.set(pPos.x + fx * 9, pPos.y + 1.4, pPos.z + fz * 9);
+        this.scene.add(strand);
+        this.fxList.push({ mesh: strand, life: 0.35, kind: 'fade' });
+        // Web-zip launch forward & upward!
+        K.Player.vel.x = fx * 22;
+        K.Player.vel.z = fz * 22;
+        K.Player.vy = 10.5;
+        K.Player.isGrounded = false;
+        this.applyAreaImpact(new THREE.Vector3(pPos.x + fx * 7, pPos.y, pPos.z + fz * 7), 5.5, fx * 12, fz * 12);
+        K.UI.showToast('Spider-Man Web-Zip!');
+        return;
+      }
+
+      if (hero.powerType === 'dash') {
+        K.AudioFX.batCrack();
+        K.Player.vel.x = fx * 20; K.Player.vel.z = fz * 20;
+        this.spawnPulseRing(pPos, hero.powerColor, 6);
+        this.applyAreaImpact(new THREE.Vector3(pPos.x + fx * 3.5, pPos.y, pPos.z + fz * 3.5), 5.2, fx * 18, fz * 18);
+        K.UI.showToast('Wolverine Adamantium Berserker Slash!');
+        return;
+      }
+
+      if (hero.powerType === 'chaos') {
+        K.AudioFX.firecrackerBoom();
+        this.spawnPulseRing(pPos, 0xEF4444, 10);
+        if (K.Combat) K.Combat.throwFirecracker();
+        this.applyAreaImpact(pPos, 9, fx * 14, fz * 14);
+        K.UI.showToast('Deadpool Chaos Burst!');
+        return;
+      }
+
+      // Shockwave / Hulk Smash / Infinity Snap / Wonder Woman Bracelets / Black Panther / Strange / Scarlet Witch / Venom
+      K.AudioFX.heroShockwave();
+      const rad = hero.powerType === 'snap' ? 18 : 12.5;
+      this.spawnPulseRing(pPos, hero.powerColor, rad);
+      this.applyAreaImpact(pPos, rad, fx * 16, fz * 16);
+      K.Physics.triggerShake(hero.powerType === 'snap' ? 0.85 : 0.62);
+      K.UI.showToast(`${hero.name} unleashed ${hero.powerName}!`);
+    },
+
+    spawnPulseRing(center, colorHex, maxRadius) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.6, 1.4, 28),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(center.x, Math.max(0.25, center.y + 0.25), center.z);
+      this.scene.add(ring);
+      this.fxList.push({ mesh: ring, life: 0.55, maxLife: 0.55, maxRadius, kind: 'ring' });
+    },
+
+    applyAreaImpact(origin, radius, pushX, pushZ) {
+      if (K.Combat) K.Combat.checkSmashRadius(origin, radius, new THREE.Vector3(pushX, 0, pushZ));
+      K.Map.scatterPigeons(origin, radius + 12);
+
+      // Push vehicles & police cruisers in blast radius
+      const allV = K.Player.vehicles.concat(K.Traffic.vehicles).concat(K.PoliceSystem.cruisers);
+      for (let i = 0; i < allV.length; i++) {
+        const v = allV[i];
+        if (v.isTrain) continue;
+        const dx = v.position.x - origin.x, dz = v.position.z - origin.z;
+        const d = Math.hypot(dx, dz);
+        if (d < radius && d > 0.1) {
+          const factor = (1 - d / radius) * 20;
+          v.vel.x += (dx / d) * factor;
+          v.vel.z += (dz / d) * factor;
+          v.vy = Math.max(v.vy || 0, 5.5);
+          if (v.isTraffic) v.stunTimer = 2.0;
+        }
+      }
+
+      // Knock back nearby ambient pedestrians (skipping hero allies)
+      K.NPCs.ambientList.forEach((hum) => {
+        const dx = hum.pos.x - origin.x, dz = hum.pos.z - origin.z;
+        const d = Math.hypot(dx, dz);
+        if (d < radius && hum.knockdownTimer <= 0) {
+          hum.knockdownTimer = 5.0;
+          hum.vel.set((dx / (d || 1)) * 12, 0, (dz / (d || 1)) * 12);
+          hum.vy = 6.2; hum.tumbleSpeed = 10;
+          K.Physics.spawnCashDrop(hum.pos.x, hum.pos.z, 35);
+        }
+      });
+
+      // Blast loose props
+      K.Physics.props.forEach((pr) => {
+        const dx = pr.pos.x - origin.x, dz = pr.pos.z - origin.z;
+        const d = Math.hypot(dx, dz);
+        if (d < radius) {
+          pr.vel.x += (dx / (d || 1)) * 14;
+          pr.vel.z += (dz / (d || 1)) * 14;
+          pr.spin = 12;
+        }
+      });
+    },
+
+    update(dt, t, keys, cameraYaw, touchInput) {
+      if (this.powerCooldown > 0) this.powerCooldown = Math.max(0, this.powerCooldown - dt);
+
+      const activeHero = this.getActiveHero();
+
+      // Wolverine passive healing regeneration
+      if (activeHero && activeHero.regen && K.Combat && K.Combat.health > 0 && K.Combat.health < 100) {
+        K.Combat.health = Math.min(100, K.Combat.health + dt * 4.5);
+      }
+
+      // Flight & Cape Animation for Active Hero
+      if (activeHero && !K.Player.currentVehicle && !(K.Combat && K.Combat.droneActive)) {
+        if (activeHero.canFly) {
+          const climb = !!(keys['Space'] || touchInput.jump);
+          const descend = !!(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.sprintToggle);
+          if (climb && K.Player.position.y > 0.4) this.isFlying = true;
+          if (this.isFlying) {
+            if (climb) K.Player.vy = 11.5;
+            else if (descend) K.Player.vy = -12.0;
+            else K.Player.vy = Math.sin(t * 3) * 0.6;
+
+            K.Player.position.y = Math.max(0, Math.min(54, K.Player.position.y + K.Player.vy * dt));
+            if (K.Player.position.y <= 0.05 && descend) {
+              K.Player.position.y = 0; K.Player.vy = 0; K.Player.isGrounded = true; this.isFlying = false;
+            }
+            // Glowing flight thruster / aura particles
+            if (Math.random() < 0.55) {
+              K.Physics.spawnDust(K.Player.position.x, K.Player.position.y + 0.3, K.Player.position.z, activeHero.powerColor);
+            }
+          }
+        }
+        if (K.Player.rig && K.Player.rig.capePivot) {
+          K.Player.rig.capePivot.rotation.x = 0.16 + Math.min(0.65, K.Player.speed * 0.07) + Math.sin(t * 7) * 0.08;
+        }
+      } else {
+        this.isFlying = false;
+      }
+
+      // Update Superpower Visual FX
+      for (let i = this.fxList.length - 1; i >= 0; i--) {
+        const fx = this.fxList[i];
+        fx.life -= dt;
+        if (fx.kind === 'ring') {
+          const prog = 1 - Math.max(0, fx.life / fx.maxLife);
+          fx.mesh.scale.setScalar(1 + prog * fx.maxRadius);
+          fx.mesh.material.opacity = Math.max(0, (1 - prog) * 0.9);
+        } else if (fx.kind === 'fade') {
+          fx.mesh.material.opacity = Math.max(0, fx.life * 2.5);
+        } else if (fx.kind === 'boomerang') {
+          const prog = 1 - Math.max(0, fx.life / fx.maxLife);
+          const dist = Math.sin(prog * Math.PI) * 16;
+          fx.mesh.position.set(
+            K.Player.position.x + fx.dir.x * dist,
+            K.Player.position.y + 1.3,
+            K.Player.position.z + fx.dir.z * dist
+          );
+          fx.mesh.rotation.y += dt * 24;
+          if (!fx.hitDone && prog > 0.35) {
+            fx.hitDone = true;
+            this.applyAreaImpact(fx.mesh.position, 5.5, fx.dir.x * 16, fx.dir.z * 16);
+          }
+        }
+        if (fx.life <= 0) {
+          this.scene.remove(fx.mesh);
+          this.fxList.splice(i, 1);
+        }
+      }
+
+      // Update All 16 World Heroes & Recruited Hero Squad
+      for (let i = 0; i < this.worldHeroes.length; i++) {
+        const wh = this.worldHeroes[i];
+        if (!wh.rig.root.visible) continue;
+
+        if (wh.speechTimer > 0) {
+          wh.speechTimer -= dt;
+          if (wh.speechTimer <= 0 && wh.speechSprite) {
+            wh.rig.root.remove(wh.speechSprite); wh.speechSprite = null;
+          }
+        }
+
+        const sqIdx = this.squadIds.indexOf(wh.id);
+        if (sqIdx !== -1) {
+          const angleOff = (sqIdx - 1) * 1.1;
+          const distBack = 2.6 + sqIdx * 0.7;
+          const target = new THREE.Vector3(
+            K.Player.position.x - Math.sin(K.Player.rotationY + angleOff) * distBack,
+            wh.canFly && this.isFlying ? K.Player.position.y : 0,
+            K.Player.position.z - Math.cos(K.Player.rotationY + angleOff) * distBack
+          );
+          const dx = target.x - wh.pos.x, dz = target.z - wh.pos.z, dist = Math.hypot(dx, dz);
+          if (dist > 34) {
+            wh.pos.copy(target);
+          } else if (dist > 0.75) {
+            const spd = Math.min(16, 4.2 + dist * 2.2);
+            wh.pos.x += (dx / dist) * spd * dt;
+            wh.pos.z += (dz / dist) * spd * dt;
+            wh.pos.y += (target.y - wh.pos.y) * Math.min(1, dt * 4);
+            wh.rig.root.rotation.y = Math.atan2(dx, dz);
+            wh.walkCycle += dt * (spd * 1.8);
+            const sw = Math.sin(wh.walkCycle) * 0.52;
+            wh.rig.leftLeg.hip.rotation.x = sw; wh.rig.rightLeg.hip.rotation.x = -sw;
+            wh.rig.leftArm.shoulder.rotation.x = -sw * 0.55; wh.rig.rightArm.shoulder.rotation.x = sw * 0.55;
+          } else {
+            wh.rig.leftLeg.hip.rotation.x = 0; wh.rig.rightLeg.hip.rotation.x = 0;
+          }
+          wh.rig.root.position.copy(wh.pos);
+        } else {
+          // Idle Hero Patrol / Hover at Landmark
+          const d = K.Player.position.distanceTo(wh.pos);
+          if (d < 10) {
+            wh.rig.root.rotation.y = Math.atan2(K.Player.position.x - wh.pos.x, K.Player.position.z - wh.pos.z);
+          }
+          if (wh.canFly) {
+            wh.rig.root.position.set(wh.pos.x, 0.55 + Math.sin(t * 2.2 + i) * 0.28, wh.pos.z);
+          } else {
+            wh.rig.root.position.copy(wh.pos);
+          }
+          wh.chatTimer -= dt;
+          if (wh.chatTimer <= 0 && d < 14) {
+            wh.chatTimer = 11 + Math.random() * 9;
+            if (wh.speechSprite) wh.rig.root.remove(wh.speechSprite);
+            const sp = K.Textures.createSpeechSprite(wh.quote);
+            sp.position.set(0, 2.72, 0);
+            wh.rig.root.add(sp);
+            wh.speechSprite = sp;
+            wh.speechTimer = 3.4;
+          }
+        }
+        if (wh.rig.capePivot) {
+          wh.rig.capePivot.rotation.x = 0.18 + Math.sin(t * 4 + i) * 0.08;
+        }
+      }
+    }
+  };
+
+  Superheroes.buildHeroRig = buildHeroRig;
+  K.Superheroes = Superheroes;
+})(window.KALUPUR);

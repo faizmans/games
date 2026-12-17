@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>GTA 6: Kalupur v8 — Realistic Street View, Walking &amp; Riverfront</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- 3D Viewport, Storm Lightning & Damage Flash -->
+  <div id="game-container"></div>
+  <div id="lightning-flash"></div>
+  <div id="damage-flash"></div>
+  <div id="underwater-overlay" class="d-none"></div>
+  <div id="streetview-vignette" class="d-none"></div>
+
+  <!-- Gojo Domain Expansion: Unlimited Void Overlay -->
+  <div id="domain-overlay" class="d-none">
+    <div class="domain-banner surface-glass">
+      <span class="badge bg-info text-dark me-2">UNLIMITED VOID</span>
+      <span class="font-display fw-bold small text-light">DOMAIN EXPANSION ACTIVE · TIME FROZEN</span>
+      <span class="font-mono small text-warning ms-2" id="domain-timer-val">9.0s</span>
+    </div>
+  </div>
+
+  <!-- Flyable Mini-Drone Tactical Camera Overlay -->
+  <div id="drone-hud" class="d-none">
+    <div class="drone-reticle"></div>
+    <div class="drone-top-bar surface-glass">
+      <span class="badge bg-danger me-2">REC ●</span>
+      <span class="font-display fw-bold small" style="color:#38BDF8;">KALUPUR MINI-DRONE CAM</span>
+      <span class="font-mono small text-light ms-3" id="drone-alt">ALT: 12m</span>
+      <span class="font-mono small text-secondary ms-2 desktop-only" id="drone-road">Kalupur Tower</span>
+      <button id="btn-exit-drone" class="btn btn-sm btn-outline-info py-0 px-2 ms-3">Return [C]</button>
+    </div>
+    <div class="drone-bottom-hint surface-glass font-mono small">
+      WASD / Stick: Fly · Space / Jump: Climb · Shift / Sprint: Descend · C: Exit
+    </div>
+  </div>
+
+  <!-- Top-Left Identity, Health/Armor & Companion Card -->
+  <div id="hud-top-left" class="hud-zone surface-glass">
+    <div class="d-flex align-items-center gap-2">
+      <div class="avatar-monogram" id="hud-avatar">F</div>
+      <div class="min-w-0 flex-fill">
+        <div class="d-flex align-items-center justify-content-between gap-1">
+          <span class="fw-semibold text-truncate small" id="hud-player-name">Faiz</span>
+          <span class="badge tag-sandstone font-mono" id="hud-player-nick">@faiz</span>
+          <span class="font-mono text-success fw-semibold small mobile-only" id="hud-cash-mobile">₹500</span>
+        </div>
+        <div class="small text-truncate" style="color: var(--sandstone-gold);" id="hud-area-name">
+          <i class="bi bi-geo-alt me-1"></i>Kalupur Tower · Panchpatti
+        </div>
+      </div>
+    </div>
+
+    <!-- Health & Armor Bars -->
+    <div class="vitals-row mt-2">
+      <div class="vital-box" title="Health">
+        <i class="bi bi-heart-pulse-fill text-danger"></i>
+        <div class="vital-track"><div class="vital-fill vital-hp" id="hud-hp-bar" style="width:100%;"></div></div>
+        <span class="font-mono vital-num" id="hud-hp-val">100</span>
+      </div>
+      <div class="vital-box" title="Armor">
+        <i class="bi bi-shield-fill text-info"></i>
+        <div class="vital-track"><div class="vital-fill vital-armor" id="hud-armor-bar" style="width:50%;"></div></div>
+        <span class="font-mono vital-num" id="hud-armor-val">50</span>
+      </div>
+    </div>
+
+    <div class="mt-2 pt-1 border-top border-light border-opacity-10">
+      <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 0.72rem;">
+        <span class="fw-medium"><i class="bi bi-heart-fill text-warning me-1"></i><span id="hud-cat-name">Milo</span> <span class="text-secondary">Lv.<span id="hud-cat-level">1</span></span></span>
+        <span class="text-secondary" style="font-size: 0.68rem;" id="hud-cat-mood">Following</span>
+        <span id="hud-hero-pill" class="badge bg-warning text-dark font-mono d-none">⚡ HERO</span>
+        <span id="hud-coop-pill" class="badge bg-info text-dark d-none"><i class="bi bi-wifi me-1"></i>CO-OP</span>
+        <span id="hud-hangout-pill-m" class="badge bg-success bg-opacity-75 d-none mobile-only"><i class="bi bi-people-fill me-1"></i><span id="hud-hangout-count-m">1</span></span>
+      </div>
+      <div class="bond-track">
+        <div class="bond-fill" id="hud-cat-bar" style="width: 25%;"></div>
+      </div>
+      <div id="hud-locals-row" class="d-flex justify-content-between align-items-center mt-2" style="font-size: 0.73rem; color: var(--text-muted);">
+        <span>Locals: <strong class="text-light" id="hud-friend-count">0</strong>/16</span>
+        <span class="font-mono text-success fw-semibold" id="hud-cash">₹500</span>
+        <span id="hud-vault-pill" class="badge bg-warning text-dark font-mono d-none" title="Uncollected Empire Income">₹0</span>
+        <span id="hud-hangout-pill" class="badge bg-success bg-opacity-75 d-none"><i class="bi bi-people-fill me-1"></i><span id="hud-hangout-count">1</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right Compact Toolbar -->
+  <div id="hud-top-right" class="hud-zone">
+    <div class="surface-glass p-1 d-flex align-items-center gap-1">
+      <button id="btn-time-toggle" class="tool-btn" title="Cycle Time of Day">
+        <i class="bi bi-sunset"></i>
+        <span id="time-label" class="desktop-only">Golden Hour</span>
+      </button>
+      <button id="btn-weather-toggle" class="tool-btn" title="Weather: Clear / Monsoon / Storm [U]">
+        <i class="bi bi-brightness-high" id="weather-icon"></i>
+        <span id="weather-label" class="desktop-only">Clear</span>
+      </button>
+      <button id="btn-flood-toggle" class="tool-btn" title="Monsoon Flood Mode: 0m to 3m [O]">
+        <i class="bi bi-water text-info"></i>
+        <span id="flood-label" class="desktop-only">Flood</span>
+      </button>
+      <button id="btn-open-map" class="tool-btn" title="Kalupur Red-Line Map [M]">
+        <i class="bi bi-map"></i>
+        <span class="desktop-only">Map</span>
+      </button>
+      <button id="btn-open-phone" class="tool-btn" title="AmdavadOS Smartphone [Tab]">
+        <i class="bi bi-phone"></i>
+        <span class="desktop-only">Phone</span>
+      </button>
+
+      <!-- Desktop Expanded Buttons -->
+      <button id="btn-street-view" class="tool-btn desktop-only" title="Google Street View [G]">
+        <i class="bi bi-eye"></i><span>Street View</span>
+      </button>
+      <button id="btn-photo-mode" class="tool-btn desktop-only" title="Clean Photo Mode [V]">
+        <i class="bi bi-camera"></i>
+      </button>
+      <label class="tool-btn mb-0 desktop-only" title="Load Local .GLB Character Model">
+        <i class="bi bi-box-seam"></i>
+        <span id="glb-btn-label">Load .GLB</span>
+        <input type="file" id="quick-glb-input" accept=".glb,.gltf" class="d-none" />
+      </label>
+      <button id="btn-open-profile" class="tool-btn desktop-only" title="Customize Character &amp; Cat">
+        <i class="bi bi-sliders"></i>
+      </button>
+      <button id="btn-toggle-touch" class="tool-btn desktop-only" title="Toggle Touch Controls">
+        <i class="bi bi-controller"></i>
+      </button>
+      <button id="btn-toggle-help" class="tool-btn desktop-only" title="Controls">
+        <i class="bi bi-question-lg"></i>
+      </button>
+
+      <!-- Mobile Compact More Menu Button -->
+      <button id="btn-mobile-more" class="tool-btn mobile-only" title="More Options">
+        <i class="bi bi-grid-fill"></i>
+      </button>
+    </div>
+
+    <!-- Mobile More Drawer -->
+    <div id="mobile-more-menu" class="surface-glass d-none">
+      <button id="m-btn-jetski" class="tool-btn" style="border-color:rgba(6,182,212,0.6);color:#67E8F9;"><i class="bi bi-tsunami"></i>Jet Ski</button>
+      <button id="m-btn-boat" class="tool-btn" style="border-color:rgba(239,68,68,0.55);color:#FCA5A5;"><i class="bi bi-compass-fill"></i>Speedboat</button>
+      <button id="m-btn-atal-led" class="tool-btn" style="border-color:rgba(56,189,248,0.65);color:#7DD3FC;"><i class="bi bi-rainbow"></i>Atal LED</button>
+      <button id="m-btn-atal-fountain" class="tool-btn" style="border-color:rgba(250,204,21,0.65);color:#FDE047;"><i class="bi bi-stars"></i>Fountain Show</button>
+      <button id="m-btn-boat-race" class="tool-btn" style="grid-column: span 2; border-color:rgba(56,189,248,0.55);color:#BAE6FD;"><i class="bi bi-flag-fill"></i>Start Flood Boat Race (₹450)</button>
+      <button id="m-btn-hero-switch" class="tool-btn"><i class="bi bi-stars text-warning"></i>Switch Hero</button>
+      <button id="m-btn-hero-power" class="tool-btn"><i class="bi bi-lightning-fill text-info"></i>Hero Power</button>
+      <button id="m-btn-anime-transform" class="tool-btn"><i class="bi bi-fire text-warning"></i>Transform</button>
+      <button id="m-btn-drone" class="tool-btn"><i class="bi bi-send-fill text-info"></i>Drone Cam</button>
+      <button id="m-btn-cracker" class="tool-btn"><i class="bi bi-stars text-warning"></i>Firecracker</button>
+      <button id="m-btn-bat" class="tool-btn"><i class="bi bi-hammer text-danger"></i>Cricket Bat</button>
+      <button id="m-btn-sv" class="tool-btn"><i class="bi bi-eye"></i>Street View</button>
+      <button id="m-btn-photo" class="tool-btn"><i class="bi bi-camera"></i>Photo</button>
+      <button id="m-btn-radio" class="tool-btn"><i class="bi bi-broadcast"></i><span id="m-radio-label">Radio</span></button>
+      <button id="m-btn-profile" class="tool-btn"><i class="bi bi-sliders"></i>Profile</button>
+      <button id="m-btn-touch" class="tool-btn"><i class="bi bi-controller"></i>Touch Pad</button>
+      <label class="tool-btn mb-0" style="grid-column: span 2;">
+        <i class="bi bi-box-seam"></i>Load Custom .GLB
+        <input type="file" id="mobile-glb-input" accept=".glb,.gltf" class="d-none" />
+      </label>
+    </div>
+
+    <!-- Desktop Controls Popover -->
+    <div id="controls-popover" class="surface-glass controls-popover d-none">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="font-display fw-bold small" style="color: var(--sandstone-gold);">CONTROLS</span>
+        <span class="font-mono text-secondary" style="font-size: 0.68rem;">KALUPUR v8</span>
+      </div>
+      <div class="ctrl-item"><span>Move / Drive / Drone</span><span class="ctrl-kbd">W A S D</span></div>
+      <div class="ctrl-item"><span>Sprint / Nitro / Drone Down</span><span class="ctrl-kbd">Shift</span></div>
+      <div class="ctrl-item"><span>Jump / Drift / Drone Up</span><span class="ctrl-kbd">Space</span></div>
+      <div class="ctrl-item"><span>Drive / Hijack ANY Vehicle / Boat</span><span class="ctrl-kbd">E</span></div>
+      <div class="ctrl-item"><span>Melee (Fists / Cricket Bat)</span><span class="ctrl-kbd">Q</span></div>
+      <div class="ctrl-item"><span>Fists / Cricket Bat Toggle</span><span class="ctrl-kbd">1 / 2</span></div>
+      <div class="ctrl-item"><span>Throw Firecracker Distraction</span><span class="ctrl-kbd">X</span></div>
+      <div class="ctrl-item"><span>Cycle Marvel / DC Hero</span><span class="ctrl-kbd">K</span></div>
+      <div class="ctrl-item"><span>Use Hero / Anime Power</span><span class="ctrl-kbd">Z</span></div>
+      <div class="ctrl-item"><span>Anime Transform / Domain / Clones</span><span class="ctrl-kbd">N</span></div>
+      <div class="ctrl-item"><span>Fly Mini-Drone Camera</span><span class="ctrl-kbd">C</span></div>
+      <div class="ctrl-item"><span>Talk / Eat / Heal / Minaret</span><span class="ctrl-kbd">T</span></div>
+      <div class="ctrl-item"><span>Horn / Lights / Weather</span><span class="ctrl-kbd">H / L / U</span></div>
+      <div class="ctrl-item"><span>Flood Surge / Jet Ski / Speedboat</span><span class="ctrl-kbd">O / J / Y</span></div>
+      <div class="ctrl-item"><span>Atal Bridge LED Show Modes</span><span class="ctrl-kbd">I</span></div>
+      <div class="ctrl-item"><span>Pet / Feed / Fetch Ball</span><span class="ctrl-kbd">P / F / B</span></div>
+      <div class="ctrl-item"><span>Street View / Map / Phone</span><span class="ctrl-kbd">G / M / Tab</span></div>
+    </div>
+
+    <!-- Active Story Mission Tracker Card -->
+    <div id="mission-hud-card" class="surface-glass mission-hud d-none">
+      <div class="d-flex justify-content-between align-items-center gap-2">
+        <span class="font-display fw-bold small text-warning text-truncate" id="mission-hud-title">MISSION</span>
+        <span class="font-mono small fw-bold text-info" id="mission-hud-timer">01:30</span>
+      </div>
+      <div class="small text-light mt-1" style="font-size:0.73rem;" id="mission-hud-obj">Reach checkpoint</div>
+      <div class="d-flex justify-content-between align-items-center mt-1">
+        <span class="font-mono text-secondary" style="font-size:0.65rem;" id="mission-hud-step">STEP 1/2</span>
+        <button id="btn-abort-mission" class="btn btn-link btn-sm text-danger p-0 text-decoration-none" style="font-size:0.68rem;">Cancel</button>
+      </div>
+    </div>
+
+    <!-- GTA Wanted Level Stars & 5-Minute Escape Timer Pill -->
+    <div id="wanted-pill" class="surface-glass wanted-pill d-none">
+      <div class="d-flex align-items-center gap-1" id="wanted-stars-box">
+        <i class="bi bi-star-fill wanted-star"></i>
+        <i class="bi bi-star-fill wanted-star"></i>
+        <i class="bi bi-star-fill wanted-star"></i>
+        <i class="bi bi-star-fill wanted-star"></i>
+        <i class="bi bi-star-fill wanted-star"></i>
+      </div>
+      <span class="font-mono small fw-bold text-danger" id="wanted-timer-text">05:00</span>
+      <span class="font-mono text-secondary" style="font-size: 0.66rem;" id="wanted-units-text">1 PCR</span>
+    </div>
+
+    <!-- Live Monsoon Flood Depth & Quick Boat Pill -->
+    <div id="flood-depth-pill" class="surface-glass px-2 py-1 small d-none d-flex align-items-center gap-2" style="font-size:0.72rem;border-color:rgba(56,189,248,0.55);">
+      <i class="bi bi-water text-info"></i>
+      <span class="font-mono fw-bold text-info" id="flood-depth-val">0.0m</span>
+      <button id="pill-summon-jetski" class="btn btn-sm btn-outline-info py-0 px-1" style="font-size:0.65rem;" title="Summon Jet Ski [J]">Jet Ski</button>
+      <button id="pill-summon-boat" class="btn btn-sm btn-outline-warning py-0 px-1" style="font-size:0.65rem;" title="Summon Speedboat [Y]">Boat</button>
+    </div>
+
+    <!-- Active Waypoint Banner -->
+    <div id="hud-waypoint-banner" class="surface-glass px-2 py-1 small d-none" style="font-size:0.74rem;">
+      <i class="bi bi-cursor-fill me-1" style="color: var(--sandstone-gold);"></i>
+      <span id="hud-waypoint-name">Kalupur Station</span>
+      <span class="font-mono ms-1 text-secondary" id="hud-waypoint-dist">140m</span>
+      <button id="btn-clear-gps" class="btn btn-link btn-sm text-danger p-0 ms-1 text-decoration-none">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Photo Mode Floating Bar -->
+  <div id="photo-mode-bar" class="surface-glass d-none" style="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:55;padding:8px 14px;display:flex;align-items:center;gap:10px;">
+    <span class="font-display fw-bold small" style="color:var(--sandstone-gold);">PHOTO MODE</span>
+    <button id="btn-snap-photo" class="btn btn-sm btn-sandstone py-1 px-3"><i class="bi bi-download me-1"></i>Save</button>
+    <button id="btn-exit-photo" class="btn btn-sm btn-subtle py-1 px-2">Exit</button>
+  </div>
+
+  <!-- Realistic 360° Ahmedabad Street View Telemetry & Compass HUD -->
+  <div id="sv-compass-bar" class="surface-glass d-none">
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-info text-dark font-mono" id="sv-compass-dir">N</span>
+      <span class="font-mono fw-bold small text-light" id="sv-compass-deg">000°</span>
+      <span class="badge bg-dark border border-info text-info font-mono d-none" id="sv-sightline-lm">Kalupur Tower · 45m</span>
+    </div>
+    <div class="d-flex align-items-center gap-1 ms-2">
+      <button id="sv-zoom-out" class="btn btn-sm btn-subtle py-0 px-1 font-mono" style="font-size:0.68rem;" title="Zoom Out">−</button>
+      <span class="font-mono small text-warning" style="font-size:0.68rem;min-width:28px;text-align:center;" id="sv-zoom-val">1.0x</span>
+      <button id="sv-zoom-in" class="btn btn-sm btn-subtle py-0 px-1 font-mono" style="font-size:0.68rem;" title="Zoom In">+</button>
+    </div>
+  </div>
+
+  <div id="streetview-bar" class="surface-glass d-none">
+    <button id="sv-prev-spot" class="btn btn-sm btn-subtle py-0 px-1" title="Previous Panorama Spot"><i class="bi bi-chevron-left"></i></button>
+    <i class="bi bi-geo-alt-fill text-info"></i>
+    <div class="min-w-0">
+      <div class="fw-semibold text-truncate" id="sv-road-name">Tankshal Rd, Kalupur</div>
+      <div class="font-mono text-secondary text-truncate" style="font-size:0.61rem;" id="sv-gps-coords">23.02680° N, 72.59680° E · 53m ASL · PIN 380001</div>
+    </div>
+    <button id="sv-next-spot" class="btn btn-sm btn-subtle py-0 px-1" title="Next Panorama Spot"><i class="bi bi-chevron-right"></i></button>
+    <button id="sv-exit-btn" class="btn btn-sm btn-outline-info py-0 px-2 font-mono" style="font-size:0.65rem;" title="Exit Street View [G]">3rd</button>
+  </div>
+
+  <!-- Center District Discovery Banner -->
+  <div id="area-banner" class="district-banner">
+    <div class="district-kicker">KALUPUR · OLD CITY</div>
+    <div class="district-name" id="area-banner-title">KALUPUR TOWER</div>
+  </div>
+
+  <!-- Contextual Prompt (Tappable on Mobile) -->
+  <div id="interact-prompt" class="action-prompt surface-glass d-none">
+    <span class="key-badge" id="interact-key">E</span>
+    <span id="interact-text">Drive Scooter</span>
+  </div>
+
+  <!-- Toast Area -->
+  <div id="toast-area" class="toast-container position-fixed top-0 start-50 translate-middle-x p-3" style="z-index: 1080; pointer-events:none;"></div>
+
+  <!-- Busted Overlay -->
+  <div id="busted-overlay" class="d-none">
+    <div class="busted-title">BUSTED</div>
+    <p class="text-secondary small mb-3" id="busted-desc">Gujarat Police intercepted you in Kalupur. Fine deducted: ₹150</p>
+    <button id="btn-busted-continue" class="btn btn-sandstone px-4 py-2 fw-semibold">Respawn at Kalupur Tower</button>
+  </div>
+
+  <!-- WASTED / Civil Hospital Respawn Overlay -->
+  <div id="wasted-overlay" class="d-none">
+    <div class="wasted-title">WASTED</div>
+    <p class="text-secondary small mb-3" id="wasted-desc">Emergency ambulance rushed you to Civil Hospital Outpost. Medical bill: ₹120</p>
+    <button id="btn-wasted-continue" class="btn btn-sandstone px-4 py-2 fw-semibold">Discharge from Civil Hospital</button>
+  </div>
+
+  <!-- Circular Radar Minimap -->
+  <div id="hud-bottom-left" class="hud-zone surface-glass p-2 text-center">
+    <div class="radar-frame">
+      <canvas id="minimap-canvas" width="176" height="176"></canvas>
+      <div class="radar-north">N</div>
+    </div>
+    <div id="radar-footer-meta" class="d-flex justify-content-between align-items-center mt-1 px-2 font-mono" style="font-size: 0.68rem; color: var(--text-muted);">
+      <span>KALUPUR</span>
+      <span id="hud-coords">0, 0</span>
+    </div>
+  </div>
+
+  <!-- Speedometer, Gadgets & Desktop Quick Bar -->
+  <div id="hud-bottom-right" class="hud-zone">
+    <div id="speedometer-card" class="surface-glass px-3 py-2 d-none text-end">
+      <div class="d-flex justify-content-end align-items-center gap-1 flex-wrap">
+        <span id="float-pill" class="badge bg-primary font-mono d-none" style="font-size:0.62rem;">BUOYANT</span>
+        <span id="slick-pill" class="badge bg-info text-dark font-mono d-none" style="font-size:0.62rem;">WET ROAD</span>
+        <span id="flat-tire-pill" class="badge bg-danger font-mono d-none" style="font-size:0.62rem;">FLAT TIRES</span>
+        <span id="drift-pill" class="badge bg-warning text-dark font-mono d-none" style="font-size:0.62rem;">DRIFT</span>
+        <span class="font-mono small text-secondary text-uppercase" style="font-size:0.68rem;" id="vehicle-label">Scooter</span>
+      </div>
+      <div class="d-flex align-items-baseline justify-content-end gap-1">
+        <span class="font-display fs-2 fw-bold lh-1" style="color: var(--sandstone-gold);" id="speed-val">0</span>
+        <span class="font-mono small text-secondary" style="font-size:0.7rem;">km/h</span>
+      </div>
+      <div class="small text-secondary mt-1 desktop-only" style="font-size: 0.72rem;" id="vehicle-passengers-note">
+        <i class="bi bi-heart-fill text-warning me-1"></i>Cat aboard
+      </div>
+    </div>
+
+    <!-- Desktop Gadgets & Combat Bar -->
+    <div id="desktop-gadget-bar" class="surface-glass p-1 d-flex gap-1 desktop-only">
+      <button id="gadget-fists-btn" class="tool-btn active" title="Fists [1]"><i class="bi bi-hand-index-thumb"></i> Fists</button>
+      <button id="gadget-bat-btn" class="tool-btn" title="Cricket Bat Melee [2]"><i class="bi bi-hammer"></i> Bat</button>
+      <button id="gadget-cracker-btn" class="tool-btn" title="Throw Firecracker Distraction [X]"><i class="bi bi-stars text-warning"></i> Cracker [X]</button>
+      <button id="gadget-drone-btn" class="tool-btn" title="Fly Mini-Drone Camera [C]"><i class="bi bi-send-fill text-info"></i> Drone [C]</button>
+      <button id="gadget-hero-switch-btn" class="tool-btn" title="Cycle Marvel / DC Hero [K]"><i class="bi bi-stars text-warning"></i> Hero [K]</button>
+      <button id="gadget-hero-power-btn" class="tool-btn d-none" style="border-color:rgba(250,204,21,0.7);color:#FDE047;" title="Use Hero / Anime Power [Z]"><i class="bi bi-lightning-charge-fill"></i> Power [Z]</button>
+      <button id="gadget-anime-transform-btn" class="tool-btn d-none" style="border-color:rgba(232,121,249,0.75);color:#F0ABFC;" title="Anime Transform / Domain / Clones [N]"><i class="bi bi-fire"></i> Transform [N]</button>
+    </div>
+
+    <div id="desktop-quick-bar" class="surface-glass p-1 d-flex gap-1 desktop-only">
+      <button id="quick-shove-btn" class="tool-btn" title="Attack / Swing [Q]"><i class="bi bi-lightning-charge"></i> Hit</button>
+      <button id="quick-pet-btn" class="tool-btn" title="Pet Cat [P]"><i class="bi bi-heart"></i> Pet</button>
+      <button id="quick-feed-btn" class="tool-btn" title="Feed Cat [F]"><i class="bi bi-cup-hot"></i> Feed</button>
+      <button id="quick-ball-btn" class="tool-btn" title="Throw Fetch Ball [B]"><i class="bi bi-record-circle"></i> Ball</button>
+      <button id="quick-radio-btn" class="tool-btn" title="Amdavad Street Radio [R]"><i class="bi bi-broadcast"></i> <span id="radio-label">Radio Off</span></button>
+    </div>
+  </div>
+
+  <!-- DUAL-MODE MOBILE TOUCH CONTROLS -->
+  <div id="mobile-controls" class="d-none">
+    <!-- ON-FOOT / DRONE MODE -->
+    <div id="touch-foot-left" class="touch-cluster">
+      <button id="t-sprint-toggle" class="touch-sprint-pill" type="button">JOG / SPRINT</button>
+      <div id="joy-base">
+        <div id="joy-knob"></div>
+      </div>
+    </div>
+
+    <div id="touch-foot-right" class="touch-cluster">
+      <div class="t-cat-bar">
+        <button id="t-pet" class="t-mini" type="button"><i class="bi bi-heart-fill text-danger"></i>PET</button>
+        <button id="t-feed" class="t-mini" type="button"><i class="bi bi-cup-hot-fill text-warning"></i>FEED</button>
+        <button id="t-ball" class="t-mini" type="button"><i class="bi bi-record-circle-fill text-info"></i>BALL</button>
+        <button id="t-hero-power" class="t-mini d-none" type="button" style="border-color:#FACC15;color:#FDE047;"><i class="bi bi-lightning-charge-fill"></i>POWER</button>
+        <button id="t-anime-transform" class="t-mini d-none" type="button" style="border-color:#E879F9;color:#F0ABFC;"><i class="bi bi-fire"></i>FORM</button>
+      </div>
+      <div class="t-action-grid">
+        <button id="t-ride" class="t-btn t-primary" type="button"><i class="bi bi-car-front-fill"></i>RIDE</button>
+        <button id="t-talk" class="t-btn" type="button"><i class="bi bi-chat-dots-fill"></i>ACT</button>
+        <button id="t-jump" class="t-btn" type="button"><i class="bi bi-arrow-up-circle-fill"></i>JUMP</button>
+        <button id="t-hit" class="t-btn t-danger" type="button"><i class="bi bi-lightning-charge-fill"></i>HIT</button>
+      </div>
+    </div>
+
+    <!-- EASY DRIVING MODE (Vehicles & Express Train) -->
+    <div id="touch-drive-left" class="touch-cluster d-none">
+      <button id="t-steer-left" class="steer-btn" type="button" aria-label="Steer Left"><i class="bi bi-chevron-left"></i></button>
+      <button id="t-steer-right" class="steer-btn" type="button" aria-label="Steer Right"><i class="bi bi-chevron-right"></i></button>
+    </div>
+
+    <div id="touch-drive-right" class="touch-cluster d-none">
+      <div class="drive-util-row">
+        <button id="t-exit-veh" class="t-mini" type="button" style="border-color:var(--sandstone-gold);color:var(--sandstone-gold);"><i class="bi bi-box-arrow-right"></i>EXIT</button>
+        <button id="t-horn" class="t-mini" type="button"><i class="bi bi-megaphone-fill"></i>HORN</button>
+        <button id="t-lights" class="t-mini" type="button"><i class="bi bi-lightbulb-fill"></i>LIGHTS</button>
+        <button id="t-drift" class="t-mini" type="button"><i class="bi bi-slash-circle"></i>DRIFT</button>
+        <button id="t-nitro" class="t-mini" type="button" style="border-color:rgba(251,146,60,0.6);color:#FDBA74;"><i class="bi bi-fire"></i>NITRO</button>
+      </div>
+      <div class="pedal-row">
+        <button id="t-brake" class="pedal-btn pedal-brake" type="button"><i class="bi bi-caret-down-fill"></i>BRAKE<br/>REV</button>
+        <button id="t-gas" class="pedal-btn pedal-gas" type="button"><i class="bi bi-caret-up-fill"></i>GAS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AmdavadOS Smartphone Overlay -->
+  <div id="smartphone-overlay" class="phone-frame d-none">
+    <div class="phone-speaker"></div>
+    <div class="d-flex justify-content-between px-3 pt-1 font-mono text-secondary" style="font-size: 0.7rem;">
+      <span id="phone-clock">18:15</span>
+      <span id="phone-net-label">KALUPUR 5G</span>
+    </div>
+    <div class="px-3 py-2 d-flex justify-content-between align-items-center border-bottom border-light border-opacity-10">
+      <span class="font-display fw-bold small" style="color: var(--sandstone-gold);">AmdavadOS v8</span>
+      <button id="btn-close-phone" class="btn btn-sm btn-subtle py-0 px-2">&times;</button>
+    </div>
+
+    <ul class="nav nav-pills nav-fill px-2 py-2 gap-1 phone-nav" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#phone-missions" title="Story Missions">Story</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#phone-flood" title="Sabarmati Riverfront, Atal Bridge &amp; Flood">River</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#phone-heroes" title="Marvel, DC &amp; Anime Heroes">Heroes</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#phone-empire" title="Kalupur Businesses">Empire</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#phone-coop" title="2-Player WebRTC Co-op">Co-op</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#phone-friends" title="Kalupur Locals">Locals</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#phone-cat" title="Cat Milo">Cat</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#phone-profile" title="Garage &amp; Gear">Gear</button></li>
+    </ul>
+
+    <div class="tab-content phone-scroll px-3 pb-3">
+      <!-- Story Missions & Quick Gigs -->
+      <div class="tab-pane fade show active" id="phone-missions">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small text-warning fw-semibold">Story Missions</span>
+          <span class="badge bg-dark border border-secondary font-mono" id="phone-missions-progress">0 / 5</span>
+        </div>
+        <div id="phone-missions-list" class="d-flex flex-column gap-2 mb-3"></div>
+        <div class="small text-secondary fw-semibold mb-2">Quick Kalupur Gigs</div>
+        <div id="phone-gigs-list" class="d-flex flex-column gap-2"></div>
+      </div>
+
+      
+
+      <!-- Sabarmati Riverfront, Atal Bridge & Monsoon Flood Tab -->
+      <div class="tab-pane fade" id="phone-flood">
+        <div class="list-tile mb-2" style="border-color: rgba(56,189,248,0.65);">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small fw-semibold text-info"><i class="bi bi-rainbow me-1"></i>Atal Bridge &amp; Riverfront</span>
+            <span class="badge bg-primary font-mono" style="font-size:0.62rem;" id="atal-led-label">Tiranga Heritage</span>
+          </div>
+          <div class="d-grid gap-1 mt-2">
+            <button id="phone-tp-atal" class="btn btn-sm btn-sandstone">
+              <i class="bi bi-geo-alt-fill me-1"></i>Go to Atal Bridge Entrance
+            </button>
+            <div class="d-flex gap-1">
+              <button id="phone-atal-led" class="btn btn-sm btn-outline-info flex-fill" style="font-size:0.7rem;">
+                <i class="bi bi-lightbulb-fill me-1"></i>Cycle LED [I]
+              </button>
+              <button id="phone-atal-fountain" class="btn btn-sm btn-outline-warning flex-fill" style="font-size:0.7rem;">
+                <i class="bi bi-stars me-1"></i>Fountain &amp; Kites
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="list-tile mb-2" style="border-color: rgba(56,189,248,0.5);">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small fw-semibold text-info"><i class="bi bi-water me-1"></i>Monsoon Flood Level</span>
+            <span class="badge bg-info text-dark font-mono" id="flood-slider-val">0.0m</span>
+          </div>
+          <input type="range" class="form-range mb-2" id="flood-depth-slider" min="0" max="3.0" step="0.1" value="0.0" />
+          <div class="btn-group btn-group-sm w-100 mb-1" role="group">
+            <button type="button" class="btn btn-subtle px-1" style="font-size:0.66rem;" id="flood-pre-0">Dry</button>
+            <button type="button" class="btn btn-subtle px-1" style="font-size:0.66rem;" id="flood-pre-1">1.0m</button>
+            <button type="button" class="btn btn-subtle px-1" style="font-size:0.66rem;" id="flood-pre-2">2.0m</button>
+            <button type="button" class="btn btn-sandstone px-1" style="font-size:0.66rem;" id="flood-pre-3">3.0m Surge</button>
+          </div>
+          <div class="text-secondary" style="font-size:0.67rem;">
+            Real Archimedes buoyancy: parked cars &amp; traffic bob and drift down Tankshal Rd!
+          </div>
+        </div>
+
+        <div class="list-tile mb-2">
+          <div class="small fw-semibold text-warning mb-2"><i class="bi bi-tsunami me-1"></i>Summon Watercraft</div>
+          <div class="d-grid gap-2">
+            <button id="phone-summon-jetski" class="btn btn-sm btn-outline-info">
+              <i class="bi bi-lightning-fill me-1"></i>Summon Kalupur AquaJet (Jet Ski) [J]
+            </button>
+            <button id="phone-summon-boat" class="btn btn-sm btn-sandstone">
+              <i class="bi bi-compass-fill me-1"></i>Summon Sabarmati Speedboat V8 [Y]
+            </button>
+          </div>
+        </div>
+
+        <div class="list-tile">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small fw-semibold text-light">Kalupur Waterway Race</span>
+            <span class="badge bg-success font-mono">+₹450</span>
+          </div>
+          <div class="text-secondary mb-2" style="font-size:0.68rem;">
+            Race through 8 floating buoys from Kalupur Tower down Tankshal Rd to Panchkuva Darwaza!
+          </div>
+          <button id="phone-start-boat-race" class="btn btn-sm btn-outline-warning w-100">
+            <i class="bi bi-flag-fill me-1"></i>Start Flood Boat Race
+          </button>
+        </div>
+      </div>
+
+      <!-- Marvel + Superman & Wonder Woman Heroes Tab -->
+      <div class="tab-pane fade" id="phone-heroes">
+        <div class="list-tile mb-2" style="border-color: rgba(250,204,21,0.45);">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <div class="small fw-semibold text-warning">Marvel, DC &amp; Anime Roster (20)</div>
+              <div class="text-secondary" style="font-size:0.67rem;" id="hero-active-summary">Playing as: Faiz</div>
+            </div>
+            <button id="btn-hero-reset-faiz" class="btn btn-sm btn-subtle py-0 px-2" style="font-size:0.68rem;">Faiz</button>
+          </div>
+          <div class="btn-group btn-group-sm w-100" role="group">
+            <button type="button" class="btn btn-sandstone px-1" style="font-size:0.66rem;" id="hero-filter-all">All (20)</button>
+            <button type="button" class="btn btn-subtle px-1" style="font-size:0.66rem;" id="hero-filter-anime">Anime (4)</button>
+            <button type="button" class="btn btn-subtle px-1" style="font-size:0.66rem;" id="hero-filter-marvel">Marvel (14)</button>
+            <button type="button" class="btn btn-subtle px-1" style="font-size:0.66rem;" id="hero-filter-dc">DC (2)</button>
+          </div>
+        </div>
+        <div id="phone-heroes-list" class="d-flex flex-column gap-2"></div>
+      </div>
+
+      <!-- Business Empire Tab -->
+      <div class="tab-pane fade" id="phone-empire">
+        <div class="list-tile mb-2" style="border-color: rgba(226,155,71,0.4);">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <div class="small text-secondary">Empire Safe</div>
+              <div class="font-display fs-5 fw-bold text-success" id="empire-vault-val">₹0</div>
+            </div>
+            <div class="text-end">
+              <div class="font-mono text-warning" style="font-size:0.7rem;" id="empire-rate-val">₹0 / min</div>
+              <button id="btn-collect-vault" class="btn btn-sm btn-sandstone py-0 px-2 mt-1">Collect All</button>
+            </div>
+          </div>
+        </div>
+        <div id="phone-empire-list" class="d-flex flex-column gap-2"></div>
+      </div>
+
+      <!-- 2-Player PeerJS WebRTC Co-op Tab -->
+      <div class="tab-pane fade" id="phone-coop">
+        <div class="list-tile mb-2">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small fw-semibold text-info"><i class="bi bi-people-fill me-1"></i>2-Player Co-op</span>
+            <span class="badge bg-secondary font-mono" id="coop-status-badge">Offline</span>
+          </div>
+          <div class="small text-secondary mb-2" style="font-size:0.7rem;" id="coop-status-text">
+            Host a 5-letter Room Code or join a friend on Wi-Fi / Mobile Data.
+          </div>
+
+          <!-- Host / Join Controls -->
+          <div id="coop-setup-box">
+            <button id="btn-coop-host" class="btn btn-sm btn-sandstone w-100 mb-2">Create Room Code (Host)</button>
+            <div id="coop-room-display" class="p-2 rounded-3 bg-dark border border-warning border-opacity-50 text-center mb-2 d-none">
+              <div class="text-secondary" style="font-size:0.65rem;">SHARE ROOM CODE WITH FRIEND</div>
+              <div class="font-mono fs-5 fw-bold text-warning" id="coop-room-code">KLP00</div>
+              <button id="btn-copy-code" class="btn btn-link btn-sm text-info p-0 text-decoration-none" style="font-size:0.7rem;">Copy Code</button>
+            </div>
+            <div class="input-group input-group-sm mb-2">
+              <input type="text" id="input-coop-code" class="form-control bg-dark border-secondary text-light font-mono text-uppercase" placeholder="Enter Room Code" maxlength="8" />
+              <button id="btn-coop-join" class="btn btn-outline-info">Join</button>
+            </div>
+          </div>
+
+          <!-- Connected Controls -->
+          <div id="coop-connected-box" class="d-none">
+            <div class="small text-success fw-semibold mb-2" id="coop-peer-name">Connected to Friend</div>
+            <div class="d-grid gap-1 mb-2">
+              <button id="btn-coop-passenger" class="btn btn-sm btn-sandstone">Hop in Friend's Ride (Passenger)</button>
+              <button id="btn-coop-tp" class="btn btn-sm btn-subtle">Teleport to Friend</button>
+              <button id="btn-coop-race-ping" class="btn btn-sm btn-subtle">Ping: Race from Kalupur Tower!</button>
+              <button id="btn-coop-chase" class="btn btn-sm btn-outline-danger">Launch Co-op 5★ Police Chase!</button>
+              <button id="btn-coop-disconnect" class="btn btn-sm btn-outline-secondary mt-1">Disconnect</button>
+            </div>
+          </div>
+
+          <!-- Offline Hotspot Manual SDP Fallback -->
+          <details class="mt-2 pt-2 border-top border-light border-opacity-10">
+            <summary class="small text-secondary" style="font-size:0.7rem; cursor:pointer;">No-Internet Hotspot Manual Link (LAN)</summary>
+            <div class="mt-2 d-grid gap-1">
+              <button id="btn-lan-offer" class="btn btn-sm btn-subtle py-0" style="font-size:0.7rem;">1. Generate Offline Offer</button>
+              <textarea id="lan-sdp-box" class="form-control form-control-sm bg-dark border-secondary text-light font-mono" rows="2" style="font-size:0.65rem;" placeholder="Paste friend's Offer or Answer code here..."></textarea>
+              <button id="btn-lan-apply" class="btn btn-sm btn-outline-info py-0" style="font-size:0.7rem;">2. Accept Offer / Apply Answer</button>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- Locals & Hangout -->
+      <div class="tab-pane fade" id="phone-friends">
+        <div id="phone-hangout-banner" class="list-tile mb-2 d-none" style="border-color: rgba(74, 222, 128, 0.35);">
+          <div class="d-flex justify-content-between align-items-center">
+            <div class="small fw-semibold text-success" id="phone-hangout-names">Hanging out</div>
+            <button id="phone-stop-all-hangouts" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size:0.7rem;">End</button>
+          </div>
+          <div id="phone-hangout-activities" class="d-grid gap-1 mt-2"></div>
+        </div>
+        <div id="phone-friends-list" class="d-flex flex-column gap-2"></div>
+      </div>
+
+      <!-- Cat Companion -->
+      <div class="tab-pane fade" id="phone-cat">
+        <div class="list-tile">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="fw-semibold" id="phone-cat-name">Milo</span>
+            <span class="badge tag-sandstone">Lv. <span id="phone-cat-level">1</span></span>
+          </div>
+          <div class="small text-secondary mb-2">Coat: <span class="text-light" id="phone-cat-coat">Ginger</span></div>
+          <div class="bond-track mb-3">
+            <div class="bond-fill" id="phone-cat-bar" style="width: 25%;"></div>
+          </div>
+          <div class="d-grid gap-2">
+            <button id="phone-pet-cat" class="btn btn-sm btn-subtle">Pet Cat [P]</button>
+            <button id="phone-feed-cat" class="btn btn-sm btn-subtle">Feed Milk &amp; Treat [F]</button>
+            <button id="phone-ball-cat" class="btn btn-sm btn-subtle">Throw Fetch Ball [B]</button>
+            <button id="phone-call-cat" class="btn btn-sm btn-sandstone">Call Cat to Side</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wallet, Gear & Unlockable Rides -->
+      <div class="tab-pane fade" id="phone-profile">
+        <div class="list-tile text-center mb-2">
+          <div class="avatar-monogram mx-auto mb-2" style="width: 44px; height: 44px;" id="phone-avatar">F</div>
+          <div class="fw-semibold" id="phone-player-name">Faiz</div>
+          <div class="font-mono small text-secondary mb-1" id="phone-player-nick">@faiz</div>
+          <p class="small text-secondary mb-2" style="font-size:0.72rem;" id="phone-player-bio">Cruising Kalupur Tower, Tankshal &amp; Manek Chowk with my cat.</p>
+          <div class="d-flex justify-content-center gap-2 mb-2">
+            <span class="badge bg-secondary" id="phone-player-home">Kalupur Tower</span>
+            <span class="badge bg-success font-mono" id="phone-cash-val">₹500</span>
+          </div>
+          <div class="d-flex gap-1 mb-2">
+            <button id="phone-buy-armor-btn" class="btn btn-sm btn-outline-info flex-fill" style="font-size:0.72rem;">Armor Vest (₹150)</button>
+            <button id="phone-buy-med-btn" class="btn btn-sm btn-outline-success flex-fill" style="font-size:0.72rem;">Medkit (₹60)</button>
+          </div>
+          <button id="phone-repair-tires-btn" class="btn btn-sm btn-outline-warning w-100 mb-2 d-none">Patch Flat Tires (₹60)</button>
+          <button id="phone-clear-wanted-btn" class="btn btn-sm btn-outline-danger w-100 mb-2 d-none">Clear Wanted Stars (₹100)</button>
+          <button id="phone-edit-profile-btn" class="btn btn-sm btn-subtle w-100">Customize Character &amp; Cat</button>
+        </div>
+
+
+        <div class="list-tile mb-2" style="border-color: rgba(56,189,248,0.42);">
+          <div class="small fw-semibold mb-1 text-info"><i class="bi bi-car-front-fill me-1"></i>Drive ANY Vehicle (Instant Spawner)</div>
+          <div class="text-secondary mb-2" style="font-size:0.66rem;">Or walk up to ANY street car, bus, rixa, boat, or train &amp; press E!</div>
+          <div class="d-grid gap-1" style="grid-template-columns: 1fr 1fr; display: grid;">
+            <button class="btn btn-sm btn-subtle py-1 px-1" style="font-size:0.68rem;" data-spawn-veh="Sports Car">GT Coupe</button>
+            <button class="btn btn-sm btn-subtle py-1 px-1" style="font-size:0.68rem;" data-spawn-veh="Hypercar">Apex V12</button>
+            <button class="btn btn-sm btn-subtle py-1 px-1" style="font-size:0.68rem;" data-spawn-veh="Superbike">Superbike</button>
+            <button class="btn btn-sm btn-subtle py-1 px-1" style="font-size:0.68rem;" data-spawn-veh="AMTS Bus">AMTS Bus</button>
+            <button class="btn btn-sm btn-subtle py-1 px-1" style="font-size:0.68rem;" data-spawn-veh="Auto-Rickshaw">Auto Rixa</button>
+            <button class="btn btn-sm btn-subtle py-1 px-1" style="font-size:0.68rem;" data-spawn-veh="Scooter">Scooter</button>
+            <button class="btn btn-sm btn-subtle py-1 px-1" style="font-size:0.68rem;" data-spawn-veh="Police Interceptor">Police PCR</button>
+            <button class="btn btn-sm btn-subtle py-1 px-1" style="font-size:0.68rem;" data-spawn-veh="Riverfront Buggy">E-Buggy</button>
+            <button class="btn btn-sm btn-subtle py-1 px-1" style="font-size:0.68rem;" data-spawn-veh="Mini Tempo">Cargo Tempo</button>
+            <button class="btn btn-sm btn-outline-info py-1 px-1" style="font-size:0.68rem;" data-spawn-veh="Jet Ski">Jet Ski</button>
+            <button class="btn btn-sm btn-outline-warning py-1 px-1" style="font-size:0.68rem;" data-spawn-veh="Speedboat">Speedboat</button>
+            <button class="btn btn-sm btn-outline-primary py-1 px-1" style="font-size:0.68rem;" data-spawn-veh="River Cruise">River Cruise</button>
+          </div>
+        </div>
+
+        <div class="list-tile">
+          <div class="small fw-semibold mb-2" style="color:var(--sandstone-gold);">Unlockable Rides (Kalupur Tower)</div>
+          <div id="phone-unlocks-list" class="d-flex flex-column gap-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 1: CHARACTER & CAT CUSTOMIZER -->
+  <div class="modal fade" id="profileModal" data-bs-backdrop="static" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content modal-surface">
+        <div class="modal-header border-light border-opacity-10">
+          <div>
+            <h5 class="modal-title font-display fw-bold">GTA 6: KALUPUR v3 — CHARACTER &amp; COMPANION</h5>
+            <div class="small text-secondary">Old City Ahmedabad · Manek Chowk, Kalupur &amp; Co-op</div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="profile-form" class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label small text-secondary">Character Name</label>
+              <input type="text" class="form-control form-control-sm bg-dark border-secondary text-light" id="input-name" value="Faiz" maxlength="24" required />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small text-secondary">Handle</label>
+              <input type="text" class="form-control form-control-sm bg-dark border-secondary text-light" id="input-nick" value="@faiz" maxlength="18" required />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small text-secondary">Starting Location</label>
+              <select class="form-select form-select-sm bg-dark border-secondary text-light" id="input-home">
+                <option value="Kalupur Tower">Kalupur Tower</option>
+                <option value="Atal Bridge">Atal Bridge · Sabarmati Riverfront</option>
+                <option value="Flower Park (West)">Riverfront Flower Park (West)</option>
+                <option value="Manek Chowk">Manek Chowk Night Market</option>
+                <option value="Swaminarayan Mandir">Shree Swaminarayan Mandir</option>
+                <option value="Tankshal Market">Tankshal City Market</option>
+                <option value="Panchkuva Darwaza">Panchkuva Darwaza</option>
+                <option value="Jhulta Minara">Jhulta Minara (Sidi Bashir)</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small text-secondary">Character Model</label>
+              <select class="form-select form-select-sm bg-dark border-secondary text-light" id="input-model-mode">
+                <option value="procedural" selected>Animated 3D Character (Customizable)</option>
+                <option value="glb">Bundled 3D GLB Model (models/player.glb)</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small text-secondary">Bio</label>
+              <input type="text" class="form-control form-control-sm bg-dark border-secondary text-light" id="input-bio" value="Cruising Kalupur Tower, Tankshal &amp; Manek Chowk with my cat." maxlength="80" />
+            </div>
+            <div class="col-md-4 col-4">
+              <label class="form-label small text-secondary">Skin Tone</label>
+              <select class="form-select form-select-sm bg-dark border-secondary text-light" id="input-skin">
+                <option value="#f1c27d">Warm Light</option>
+                <option value="#d99b66" selected>Medium Tan</option>
+                <option value="#b57445">Golden Brown</option>
+                <option value="#8d5524">Deep Brown</option>
+              </select>
+            </div>
+            <div class="col-md-4 col-4">
+              <label class="form-label small text-secondary">Kurta / Shirt</label>
+              <input type="color" class="form-control form-control-color form-control-sm w-100 bg-dark border-secondary" id="input-shirt" value="#D95D39" />
+            </div>
+            <div class="col-md-4 col-4">
+              <label class="form-label small text-secondary">Trousers</label>
+              <input type="color" class="form-control form-control-color form-control-sm w-100 bg-dark border-secondary" id="input-pants" value="#1E2430" />
+            </div>
+
+            <div class="col-12 pt-2 border-top border-light border-opacity-10">
+              <span class="small fw-semibold" style="color: var(--sandstone-gold);">Cat Companion</span>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small text-secondary">Cat Name</label>
+              <input type="text" class="form-control form-control-sm bg-dark border-secondary text-light" id="input-cat-name" value="Milo" maxlength="16" required />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small text-secondary">Coat Pattern</label>
+              <select class="form-select form-select-sm bg-dark border-secondary text-light" id="input-cat-coat">
+                <option value="Ginger">Ginger Tabby</option>
+                <option value="Tuxedo">Tuxedo</option>
+                <option value="White">Snow White</option>
+                <option value="Black">Midnight Black</option>
+                <option value="Calico">Calico</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small text-secondary">Collar Accent</label>
+              <input type="color" class="form-control form-control-color form-control-sm w-100 bg-dark border-secondary" id="input-cat-collar" value="#E29B47" />
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer border-light border-opacity-10">
+          <button type="button" id="btn-save-profile" class="btn btn-sandstone px-4">Enter Kalupur</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: KALUPUR RED-LINE MAP -->
+  <div class="modal fade" id="mapModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content modal-surface">
+        <div class="modal-header border-light border-opacity-10">
+          <h5 class="modal-title font-display fw-bold">KALUPUR, SABARMATI RIVERFRONT &amp; ATAL BRIDGE MAP</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3 align-items-center">
+            <div class="col-lg-7 text-center">
+              <canvas id="fullmap-canvas" width="540" height="440" class="img-fluid rounded-3 border border-light border-opacity-10"></canvas>
+              <div class="small text-secondary mt-2">
+                Expanded West across Sabarmati Riverfront, Atal Foot Overbridge, Boating Jetties &amp; Flower Park!
+              </div>
+            </div>
+            <div class="col-lg-5">
+              <div class="font-mono small text-secondary mb-2">LANDMARKS &amp; BUSINESS HUBS</div>
+              <div id="map-landmark-list" class="d-flex flex-column gap-2" style="max-height: 400px; overflow-y: auto;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: NPC DIALOGUE & HANGOUT -->
+  <div class="modal fade" id="dialogueModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content modal-surface">
+        <div class="modal-header border-light border-opacity-10">
+          <div>
+            <h5 class="modal-title font-display fw-bold mb-0" id="npc-modal-name">Raju Kaka</h5>
+            <div class="small text-secondary" id="npc-modal-role">Chai &amp; Maskabun Stall · Kalupur Tower</div>
+          </div>
+          <span class="badge tag-sandstone" id="npc-modal-status">Local</span>
+        </div>
+        <div class="modal-body">
+          <div class="d-flex justify-content-between small text-secondary mb-1">
+            <span>Friendship</span>
+            <span class="font-mono text-light" id="npc-modal-pts">0 / 100</span>
+          </div>
+          <div class="bond-track mb-3">
+            <div class="bond-fill" id="npc-modal-bar" style="width: 0%;"></div>
+          </div>
+          <div class="p-3 rounded-3 bg-dark border border-light border-opacity-10 small mb-3" id="npc-modal-text">
+            "Kem cho bhai!"
+          </div>
+          <div id="npc-modal-choices" class="d-grid gap-2"></div>
+        </div>
+        <div class="modal-footer border-light border-opacity-10">
+          <button type="button" class="btn btn-sm btn-subtle" data-bs-dismiss="modal">Leave</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Libraries (Bootstrap, Three.js, GLTFLoader, PeerJS for WebRTC Co-op) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <!-- Clean Modular Game Scripts (21 Separated Modules) -->
+  <script src="js/config.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/flood.js"></script>
+  <script src="js/vehicles.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/riverfront.js"></script>
+  <script src="js/streetview.js"></script>
+  <script src="js/businesses.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/police.js"></script>
+  <script src="js/characters.js"></script>
+  <script src="js/anime.js"></script>
+  <script src="js/superheroes.js"></script>
+  <script src="js/traffic.js"></script>
+  <script src="js/missions.js"></script>
+  <script src="js/multiplayer.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
