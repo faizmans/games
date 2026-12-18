@@ -31,6 +31,7 @@ window.KALUPUR = window.KALUPUR || {};
       vehType: null,
       vehLabel: '',
       vehColor: 0x38BDF8,
+      city: 'ahmedabad',
       asPassenger: false,
       rig: null,
       badge: null,
@@ -256,8 +257,8 @@ window.KALUPUR = window.KALUPUR || {};
 
     removeRemoteMeshes() {
       const r = this.remote;
-      if (r.rig) { this.scene.remove(r.rig.root); r.rig = null; }
-      if (r.vehMesh) { this.scene.remove(r.vehMesh); r.vehMesh = null; r.builtVehType = null; }
+      if (r.rig) { if (K.Perf) K.Perf.disposeObject(r.rig.root); else this.scene.remove(r.rig.root); r.rig = null; }
+      if (r.vehMesh) { if (K.Perf) K.Perf.disposeObject(r.vehMesh); else this.scene.remove(r.vehMesh); r.vehMesh = null; r.builtVehType = null; }
     },
 
     handleMessage(msg) {
@@ -278,6 +279,7 @@ window.KALUPUR = window.KALUPUR || {};
         r.vehType = msg.vt || null;
         r.vehLabel = msg.vl || '';
         r.vehColor = msg.vc || 0x38BDF8;
+        r.city = msg.city || 'ahmedabad';
         r.asPassenger = !!msg.pax;
       } else if (msg.t === 'ping') {
         K.UI.showToast(`${r.name}: ${msg.text}`);
@@ -322,16 +324,26 @@ window.KALUPUR = window.KALUPUR || {};
       K.UI.showToast(`Exited ${this.remote.name}'s ride.`);
     },
 
+    isSameCity() {
+      const localCity = K.World ? K.World.activeCity : 'ahmedabad';
+      return (this.remote.city || 'ahmedabad') === localCity;
+    },
+
     canBoardFriendRide() {
-      if (!this.connected || this.ridingAsPassenger || !this.remote.vehType) return false;
+      if (!this.connected || this.ridingAsPassenger || !this.remote.vehType || !this.isSameCity()) return false;
       return K.Player.position.distanceTo(this.remote.pos) < 7.5;
     },
 
     teleportToFriend() {
       if (!this.connected) return;
-      K.Player.teleport(this.remote.pos.x + 2.2, this.remote.pos.z + 1.5);
-      K.Cat.callToPlayer(K.Player.position);
-      K.UI.showToast(`Teleported to ${this.remote.name}!`);
+      const targetCity = this.remote.city || 'ahmedabad';
+      const arriveFn = () => {
+        K.Player.teleport(this.remote.pos.x + 2.2, this.remote.pos.z + 1.5);
+        K.Cat.callToPlayer(K.Player.position);
+        K.UI.showToast(`Teleported to ${this.remote.name}!`);
+      };
+      if (K.World && K.World.ensureCity) K.World.ensureCity(targetCity, arriveFn);
+      else arriveFn();
     },
 
     sendRacePing() {
@@ -364,6 +376,7 @@ window.KALUPUR = window.KALUPUR || {};
           vt: pv ? pv.type : null,
           vl: pv ? pv.label : '',
           vc: pv ? (pv.color || 0xE29B47) : 0,
+          city: K.World ? K.World.activeCity : 'ahmedabad',
           pax: this.ridingAsPassenger
         });
       }
@@ -378,7 +391,7 @@ window.KALUPUR = window.KALUPUR || {};
 
       // Build or tear down remote vehicle mesh if their vehicle changed
       if (r.vehType !== r.builtVehType) {
-        if (r.vehMesh) { this.scene.remove(r.vehMesh); r.vehMesh = null; }
+        if (r.vehMesh) { if (K.Perf) K.Perf.disposeObject(r.vehMesh); else this.scene.remove(r.vehMesh); r.vehMesh = null; }
         r.builtVehType = r.vehType;
         if (r.vehType) {
           if (r.vehType === 'KTR Turbo Rixa') r.vehMesh = K.Vehicles.buildKtrTurboRixaMesh();
@@ -397,12 +410,16 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
 
+      const sameCity = this.isSameCity();
+      if (!sameCity && this.ridingAsPassenger) this.exitPassenger();
       if (r.vehMesh) {
+        r.vehMesh.visible = sameCity;
         r.vehMesh.position.copy(r.pos);
         r.vehMesh.rotation.set(0, r.rotY, 0);
       }
 
       if (r.rig) {
+        r.rig.root.visible = sameCity;
         if (r.asPassenger && K.Player.currentVehicle) {
           // Friend is riding inside OUR car!
           const seat = K.Player.currentVehicle.friendSeats[0] || new THREE.Vector3(0.46, 0.56, -0.05);

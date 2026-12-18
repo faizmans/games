@@ -6,55 +6,55 @@ window.KALUPUR = window.KALUPUR || {};
   const PROFILES = {
     cool: {
       id: 'cool',
-      label: 'Cool (No Heat)',
-      maxDpr: 0.95,
+      label: 'Smooth Cool',
+      maxDpr: 1.75,
       targetFps: 30,
-      idleFps: 18,
+      idleFps: 12,
       shadowEnabled: true,
-      shadowSize: 512,
-      shadowInterval: 2,
-      farClip: 420,
+      shadowSize: 1024,
+      shadowInterval: 3,
+      farClip: 460,
       minimapHz: 10,
       hudHz: 8,
-      waterHz: 14,
-      lodDist: 75,
-      maxParticles: 26,
-      substeps: 2,
-      envIntensity: 0.88
+      waterHz: 12,
+      lodDist: 92,
+      maxParticles: 24,
+      substeps: 3,
+      envIntensity: 1.0
     },
     balanced: {
       id: 'balanced',
-      label: 'Balanced',
-      maxDpr: 1.25,
+      label: 'HD Balanced',
+      maxDpr: 2.0,
       targetFps: 45,
-      idleFps: 24,
+      idleFps: 18,
       shadowEnabled: true,
       shadowSize: 1024,
-      shadowInterval: 1,
-      farClip: 620,
-      minimapHz: 18,
-      hudHz: 15,
-      waterHz: 26,
-      lodDist: 135,
-      maxParticles: 52,
+      shadowInterval: 2,
+      farClip: 640,
+      minimapHz: 16,
+      hudHz: 14,
+      waterHz: 22,
+      lodDist: 145,
+      maxParticles: 48,
       substeps: 3,
-      envIntensity: 1.15
+      envIntensity: 1.2
     },
     ultra: {
       id: 'ultra',
-      label: 'Ultra Realism',
-      maxDpr: 1.65,
+      label: 'Ultra HD',
+      maxDpr: 2.25,
       targetFps: 60,
-      idleFps: 30,
+      idleFps: 24,
       shadowEnabled: true,
       shadowSize: 2048,
       shadowInterval: 1,
       farClip: 820,
-      minimapHz: 30,
-      hudHz: 24,
-      waterHz: 55,
+      minimapHz: 28,
+      hudHz: 22,
+      waterHz: 48,
       lodDist: 260,
-      maxParticles: 84,
+      maxParticles: 80,
       substeps: 4,
       envIntensity: 1.35
     }
@@ -149,7 +149,8 @@ window.KALUPUR = window.KALUPUR || {};
     applyDprAndClip() {
       const p = this.getProfile();
       if (this.renderer) {
-        const dpr = Math.max(0.65, Math.min(window.devicePixelRatio || 1, p.maxDpr) * this.dprScale);
+        const minDpr = (window.devicePixelRatio || 1) >= 2 ? 1.35 : 1.0;
+        const dpr = Math.max(minDpr, Math.min(window.devicePixelRatio || 1, p.maxDpr) * this.dprScale);
         this.renderer.setPixelRatio(dpr);
         const allowShadows = p.shadowEnabled && this.thermalLevel < 2;
         this.renderer.shadowMap.enabled = allowShadows;
@@ -184,7 +185,7 @@ window.KALUPUR = window.KALUPUR || {};
             this.sunLight.shadow.map = null;
           }
         }
-        const sd = modeId === 'cool' ? 44 : modeId === 'balanced' ? 62 : 82;
+        const sd = modeId === 'cool' ? 34 : modeId === 'balanced' ? 54 : 80;
         this.sunLight.shadow.camera.left = -sd;
         this.sunLight.shadow.camera.right = sd;
         this.sunLight.shadow.camera.top = sd;
@@ -269,12 +270,13 @@ window.KALUPUR = window.KALUPUR || {};
     shouldRenderFrame(nowMs) {
       if (this.paused) return false;
       const p = this.getProfile();
+      const sheetOpen = !!(K.UI && (K.UI.mobileMenuOpen || K.UI.phoneOpen));
       const modalActive = document.querySelectorAll('.modal.show').length > 0 ||
-        (K.World && K.World.isFlyingTransition);
+        sheetOpen || (K.World && K.World.isFlyingTransition);
       this.modalOpen = modalActive;
 
       let effectiveFps = p.targetFps;
-      if (modalActive) effectiveFps = 12;
+      if (modalActive) effectiveFps = 8;
       else if (this.isIdle && K.IS_MOBILE) effectiveFps = p.idleFps;
 
       if (effectiveFps >= 60) {
@@ -300,14 +302,15 @@ window.KALUPUR = window.KALUPUR || {};
           if (this.fpsAvg < p.targetFps * 0.72) {
             this.slowStreak += elapsed * 0.001;
             this.coolStreak = 0;
-            if (this.slowStreak > 3.2) {
+            if (this.slowStreak > 3.5) {
               this.slowStreak = 0;
-              if (this.dprScale > 0.75) {
-                this.dprScale = Math.max(0.72, this.dprScale - 0.10);
-                this.thermalLevel = Math.max(this.thermalLevel, 1);
+              if (this.thermalLevel < 2 && K.IS_MOBILE) {
+                // Step 1 on Mobile: Pause real-time shadow pass FIRST while keeping crisp HD Retina resolution!
+                this.thermalLevel = 2;
                 this.applyDprAndClip();
-              } else if (this.thermalLevel < 2 && K.IS_MOBILE) {
-                this.thermalLevel = 2; // Deep Cool: pause real-time shadows to drop GPU heat sharply
+              } else if (this.dprScale > 0.80) {
+                this.dprScale = Math.max(0.80, this.dprScale - 0.08);
+                this.thermalLevel = Math.max(this.thermalLevel, 1);
                 this.applyDprAndClip();
               }
             }
@@ -351,7 +354,7 @@ window.KALUPUR = window.KALUPUR || {};
         this.isIdle = false;
       } else {
         this.idleSec += dt;
-        if (this.idleSec > 4.2) this.isIdle = true;
+        if (this.idleSec > 3.5) this.isIdle = true;
       }
       this.sessionMinutes += dt / 60;
 
@@ -388,13 +391,43 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     getGeo(key, factoryFn) {
-      if (!this.geoCache[key]) this.geoCache[key] = factoryFn();
+      if (!this.geoCache[key]) {
+        const g = factoryFn();
+        if (g) g._ktrShared = true;
+        this.geoCache[key] = g;
+      }
       return this.geoCache[key];
     },
 
     getMat(key, factoryFn) {
-      if (!this.matCache[key]) this.matCache[key] = factoryFn();
+      if (!this.matCache[key]) {
+        const m = factoryFn();
+        if (m) m._ktrShared = true;
+        this.matCache[key] = m;
+      }
       return this.matCache[key];
+    },
+
+    // Safe GPU memory cleanup for dynamic meshes/sprites/groups (skips shared cached geo/mat/textures!)
+    disposeObject(obj) {
+      if (!obj) return;
+      if (obj.parent) obj.parent.remove(obj);
+      const freeMat = (m) => {
+        if (!m || m._ktrShared) return;
+        if (m.map && !m.map._ktrShared && typeof m.map.dispose === 'function') m.map.dispose();
+        if (typeof m.dispose === 'function') m.dispose();
+      };
+      if (typeof obj.traverse === 'function') {
+        obj.traverse((ch) => {
+          if (ch.geometry && !ch.geometry._ktrShared && typeof ch.geometry.dispose === 'function') {
+            ch.geometry.dispose();
+          }
+          if (ch.material) {
+            if (Array.isArray(ch.material)) ch.material.forEach(freeMat);
+            else freeMat(ch.material);
+          }
+        });
+      }
     },
 
     syncUI() {

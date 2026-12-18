@@ -143,7 +143,7 @@ window.KALUPUR = window.KALUPUR || {};
       winBand.position.y = 2.22; g.add(winBand);
       const routeBoard = K.Textures.createShopBoard('AMTS · KALUPUR STN', 'અમદાવાદ મ્યુ. ટ્રાન્સપોર્ટ', '#111827', '#FACC15', 1.8, 0.42);
       routeBoard.position.set(0, 2.75, 3.42); g.add(routeBoard);
-      const busAdR = K.Textures.createShopBoard('ZYRAC · SOFTWARE BY FAIZ', 'WEBSITES · APPS · AI LAB · zyrac.in', '#090D16', '#38BDF8', 4.6, 0.78);
+      const busAdR = K.Textures.createZyracBrandedBoard('ZYRAC · SOFTWARE BY FAIZ', 'WEBSITES · APPS · AI LAB · zyrac.in', 4.6, 0.80);
       busAdR.position.set(1.20, 1.24, 0); busAdR.rotation.y = Math.PI / 2; g.add(busAdR);
       const busAdL = busAdR.clone(); busAdL.position.x = -1.20; busAdL.rotation.y = -Math.PI / 2; g.add(busAdL);
       [[-1.15, 2.05, true], [1.15, 2.05, true], [-1.15, -2.05, false], [1.15, -2.05, false]].forEach((wp) => {
@@ -691,12 +691,21 @@ window.KALUPUR = window.KALUPUR || {};
     const floorMatMesh = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.06, 2.02), rubberMat);
     floorMatMesh.position.set(0, 0.35, -0.04); floorMatMesh.receiveShadow = true; g.add(floorMatMesh);
 
-    // Sculpted Lower Rocker Sill / Side Skirts with chrome trim strip
+    // Grounded Contact Shadow Disc under Rixa (stays crisp even when real-time shadows rest in Cool mode!)
+    const cShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.78, 2.86),
+      new THREE.MeshBasicMaterial({ color: 0x05070B, transparent: true, opacity: 0.44, depthWrite: false })
+    );
+    cShadow.rotation.x = -Math.PI / 2;
+    cShadow.position.set(0, 0.015, 0.04);
+    g.add(cShadow);
+
+    // Sculpted Lower Rocker Sill / Side Skirts ending cleanly in front of the rear wheel-well!
     [-0.73, 0.73].forEach((sx) => {
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.18, 2.18), isTurbo ? darkMetal : lowerPaint);
-      sill.position.set(sx, 0.36, -0.10); sill.castShadow = true; g.add(sill);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.045, 2.12), isTurbo ? cyanGlow : chromeMat);
-      trim.position.set(sx + Math.sign(sx) * 0.055, 0.38, -0.10); g.add(trim);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 1.14), isTurbo ? darkMetal : lowerPaint);
+      sill.position.set(sx, 0.40, 0.12); sill.castShadow = true; g.add(sill);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.042, 1.10), isTurbo ? cyanGlow : chromeMat);
+      trim.position.set(sx + Math.sign(sx) * 0.048, 0.41, 0.12); g.add(trim);
     });
 
     // Rear Differential Axle & Coil Spring Shocks under rear deck
@@ -843,10 +852,10 @@ window.KALUPUR = window.KALUPUR || {};
     // -----------------------------------------------------------------------
     // 5. OPEN-SIDED CABIN, REAR QUARTER PANELS, WHEEL ARCHES & ENGINE HATCH
     // -----------------------------------------------------------------------
-    // Rear Quarter Side Panels (Starting behind open passenger doorway at z = -0.38 -> -1.24!)
+    // Rear Quarter Side Panels cleared above rear wheel arch (zero clipping through rear tires!)
     [-0.72, 0.72].forEach((sx) => {
-      const rearSideLower = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.62, 0.90), lowerPaint);
-      rearSideLower.position.set(sx, 0.68, -0.82); rearSideLower.castShadow = true; g.add(rearSideLower);
+      const rearSideLower = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.36, 0.88), lowerPaint);
+      rearSideLower.position.set(sx - Math.sign(sx) * 0.03, 0.80, -0.82); rearSideLower.castShadow = true; g.add(rearSideLower);
       const rearSideBelt = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.14, 0.92), upperPaint);
       rearSideBelt.position.set(sx, 1.02, -0.82); g.add(rearSideBelt);
 
@@ -929,8 +938,8 @@ window.KALUPUR = window.KALUPUR || {};
       silencer.rotation.x = Math.PI / 2; silencer.position.set(-0.46, 0.26, -1.26); g.add(silencer);
     }
 
-    // Two Rear Wheels (mounted on solid rear axle!)
-    [-0.68, 0.68].forEach((rx) => {
+    // Two Rear Wheels (cleanly spaced outside chassis rail, fully visible under wheel-arch flares!)
+    [-0.71, 0.71].forEach((rx) => {
       const rw = buildRixaWheel(0.28, 0.22);
       rw.position.set(rx, 0.28, -0.84);
       g.add(rw);
@@ -982,8 +991,8 @@ window.KALUPUR = window.KALUPUR || {};
 
     // Rear ZYRAC / KTR Signage Plaque neatly under Peep-Window
     const backBoard = isTurbo
-      ? K.Textures.createShopBoard('KTR TURBO RIXA #01', 'KALUPUR THEFT RIXA · @zyrac__', '#090D16', '#E29B47', 1.24, 0.32)
-      : K.Textures.createShopBoard('HORN OK PLEASE · ZYRAC', 'zyrac.in · KALUPUR', '#090D16', '#FACC15', 1.18, 0.28);
+      ? K.Textures.createZyracBrandedBoard('KTR TURBO RIXA #01', 'BY ZYRAC · @zyrac__', 1.24, 0.34)
+      : K.Textures.createZyracBrandedBoard('HORN OK · ZYRAC', 'zyrac.in · KALUPUR', 1.18, 0.30);
     backBoard.position.set(0, 1.34, -1.29); backBoard.rotation.y = Math.PI; g.add(backBoard);
 
     // -----------------------------------------------------------------------

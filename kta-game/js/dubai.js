@@ -15,7 +15,7 @@ window.KALUPUR = window.KALUPUR || {};
     { id: 'uae', name: 'UAE Heritage', colors: [0xEF4444, 0x22C55E, 0xF8FAFC, 0x18181B] },
     { id: 'tiranga', name: 'India–UAE Tiranga Tribute', colors: [0xFF9933, 0xFFFFFF, 0x138808] },
     { id: 'gold', name: '24K Dubai Gold', colors: [0xFACC15, 0xF59E0B, 0xFEF08A, 0xE29B47] },
-    { id: 'zyrac', name: 'ZYRAC Global · zyrac.in', colors: [0x38BDF8, 0x0EA5E9, 0xE29B47, 0x22D3EE] }
+    { id: 'zyrac', name: 'ZYRAC Global · zyrac.in', colors: [0xE85D04, 0xFF7B29, 0xFFFFFF, 0x111113] }
   ];
 
   // Walkable ramps from SZR sidewalk (x=-4, y=0) up to Elevated Dubai Metro Stations (x=-12, y=7.5m)
@@ -45,7 +45,7 @@ window.KALUPUR = window.KALUPUR || {};
       win.position.y = 2.35; car.add(win);
 
       if (idx === 1) {
-        const adL = K.Textures.createShopBoard('DUBAI METRO · RED LINE', 'SHEIKH ZAYED RD · ZYRAC GLOBAL', '#0B1324', '#38BDF8', 7.4, 0.85);
+        const adL = K.Textures.createZyracBrandedBoard('DUBAI METRO · RED LINE', 'SHEIKH ZAYED RD · ZYRAC GLOBAL', 7.4, 0.92);
         adL.position.set(-1.50, 1.25, 0); adL.rotation.y = -Math.PI / 2; car.add(adL);
         const adR = adL.clone(); adR.position.x = 1.50; adR.rotation.y = Math.PI / 2; car.add(adR);
       }
@@ -462,15 +462,22 @@ window.KALUPUR = window.KALUPUR || {};
       // ZYRAC GLOBAL — DUBAI HUB TOWER (-34, 48)
       const zGrp = new THREE.Group();
       zGrp.position.set(-34, 0, 48);
-      const zGlass = new THREE.MeshStandardMaterial({ color: 0x0B1220, metalness: 0.82, roughness: 0.16 });
-      const zCyan = new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
+      const zGlass = new THREE.MeshStandardMaterial({ color: 0x111113, metalness: 0.82, roughness: 0.16 });
+      const zCyan = new THREE.MeshBasicMaterial({ color: 0xE85D04 });
       const zTower = new THREE.Mesh(new THREE.BoxGeometry(20, 48, 18), zGlass);
       zTower.position.y = 24; zTower.castShadow = true; zGrp.add(zTower);
       [[-10.1, -9.1], [10.1, -9.1], [-10.1, 9.1], [10.1, 9.1]].forEach(([cx, cz]) => {
-        const l = new THREE.Mesh(new THREE.BoxGeometry(0.28, 48, 0.28), zCyan);
+        const l = new THREE.Mesh(new THREE.BoxGeometry(0.32, 48, 0.32), zCyan);
         l.position.set(cx, 24, cz); zGrp.add(l);
       });
-      const zSign = T.createShopBoard('ZYRAC GLOBAL · DUBAI HUB', 'CUSTOM CODE · APPS · AI · zyrac.in · @zyrac__', '#090D16', '#38BDF8', 16, 3.2);
+      const zRoofTex = T.makeCanvasTexture(256, 256, (ctx, W, H) => {
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#E85D04'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, W - 12, H - 12);
+        if (T.drawZyracLogo) T.drawZyracLogo(ctx, W / 2, H / 2, 224, { mode: 'light' });
+      }, 'dxb_zyrac_crown');
+      const zCrown = new THREE.Mesh(new THREE.BoxGeometry(6.5, 6.5, 6.5), new THREE.MeshBasicMaterial({ map: zRoofTex }));
+      zCrown.position.set(0, 51.4, 0); zGrp.add(zCrown);
+      const zSign = T.createZyracBrandedBoard('ZYRAC GLOBAL · DUBAI HUB', 'CUSTOM CODE · APPS · AI · zyrac.in', 16, 3.4);
       zSign.position.set(10.3, 18, 0); zSign.rotation.y = Math.PI / 2; zGrp.add(zSign);
       g.add(zGrp);
       K.Physics.addStaticBox(-34, 48, 20, 18, 48.0);
@@ -1018,7 +1025,8 @@ window.KALUPUR = window.KALUPUR || {};
         return { y: y0, slopeX: yX - y0, slopeZ: yZ - y0, surface: 'sand' };
       }
 
-      return { y: 0, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
+      const rdY = (K.Riverfront && K.Riverfront.getRoadSurfaceY) ? K.Riverfront.getRoadSurfaceY(x, z, K.DUBAI_ROADS) : 0.125;
+      return { y: rdY, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
     },
 
     constrainEntity(pos, r, vel, y, isVehicle) {
@@ -1326,13 +1334,22 @@ window.KALUPUR = window.KALUPUR || {};
       if (totalCost > 0) K.Player.cash -= totalCost;
       if (wantShipRixa) Dubai.shippedRixaUnlocked = true;
 
-      // Clean exit from vehicle/drone/police before boarding flight
+      // Clean exit from vehicle/drone/police/races/hangouts/streetview before boarding flight
       if (K.Combat && K.Combat.droneActive) K.Combat.toggleDrone(false);
       if (K.Player.currentVehicle) K.Player.toggleVehicle();
       if (K.Aviation && K.Aviation.skydiving) K.Aviation.endSkydive();
+      if (K.Superheroes) K.Superheroes.isFlying = false;
       if (K.PoliceSystem) K.PoliceSystem.clearWanted();
-      if (K.UI && K.UI.phoneOpen) K.UI.togglePhone(false);
-      if (K.UI) K.UI.toggleMobileDrawer(false);
+      if (K.NPCs && K.NPCs.clearAllHangouts) K.NPCs.clearAllHangouts();
+      if (K.Anime && K.Anime.resetAllEffects) K.Anime.resetAllEffects();
+      if (K.Flood && K.Flood.raceActive) K.Flood.stopBoatRace(true);
+      if (K.Kankaria && K.Kankaria.kartRace) K.Kankaria.kartRace.active = false;
+      if (K.StreetView && K.StreetView.resetForCitySwitch) K.StreetView.resetForCitySwitch();
+      if (K.UI) {
+        K.UI.activeGig = null;
+        if (K.UI.phoneOpen) K.UI.togglePhone(false);
+        K.UI.toggleMobileDrawer(false);
+      }
       if (K.Map) K.Map.clearWaypoint();
 
       this.isFlyingTransition = true;
@@ -1378,9 +1395,14 @@ window.KALUPUR = window.KALUPUR || {};
           K.Traffic.vehicles = toDubai ? Dubai.trafficVehicles : (this.ahmedabadTraffic || []);
         }
 
-        // Reset Ahmedabad flood when flying to desert Dubai
-        if (toDubai && K.Flood && K.Flood.targetLevel > 0) {
-          K.Flood.setTargetDepth(0, true);
+        // Instantly drain Ahmedabad floodwater & stop wave ambience when landing in desert Dubai!
+        if (toDubai && K.Flood) {
+          K.Flood.targetLevel = 0;
+          K.Flood.waterLevel = 0;
+          K.Flood.presetIndex = 0;
+          if (K.Flood.waterMesh) K.Flood.waterMesh.visible = false;
+          if (K.AudioFX && K.AudioFX.setWaveAmbience) K.AudioFX.setWaveAmbience(0);
+          if (K.Flood.syncUI) K.Flood.syncUI();
         }
         // Relocate Hero KTR Turbo Rixa #01 if shipped to Dubai (or return it back to Kalupur!)
         if (toDubai && wantShipRixa) this.relocateHeroRixa('dubai');
@@ -1413,15 +1435,28 @@ window.KALUPUR = window.KALUPUR || {};
         this.syncTravelUI();
 
         this.isFlyingTransition = false;
+        this.pendingArrive = null;
         if (ov) ov.classList.add('d-none');
         K.AudioFX.missionComplete();
-        K.UI.showToast(toDubai
-          ? `MARHABA! Welcome to DUBAI (DXB)!${wantShipRixa ? ' Your KTR Turbo Rixa #01 is parked right ahead!' : ' Grab a Dubai Taxi or SUV!'}`
-          : 'KEM CHO! Welcome back to Kalupur, Ahmedabad!');
+        if (typeof opts.onArrive === 'function') {
+          try { opts.onArrive(); } catch (err) { console.error('onArrive error:', err); }
+        } else {
+          K.UI.showToast(toDubai
+            ? `MARHABA! Welcome to DUBAI (DXB)!${wantShipRixa ? ' Your KTR Turbo Rixa #01 is parked right ahead!' : ' Grab a Dubai Taxi or SUV!'}`
+            : 'KEM CHO! Welcome back to Kalupur, Ahmedabad!');
+        }
       };
 
       this.pendingArrive = completeArrival;
       this.flightTimer = setTimeout(completeArrival, 2900);
+    },
+
+    ensureCity(targetCity, onReady, opts = {}) {
+      if (this.activeCity === targetCity) {
+        if (typeof onReady === 'function') onReady();
+        return;
+      }
+      this.flyTo(targetCity, { free: true, shipRixa: true, ...opts, onArrive: onReady });
     },
 
     skipFlight() {

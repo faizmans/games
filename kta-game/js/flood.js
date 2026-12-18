@@ -380,6 +380,10 @@ window.KALUPUR = window.KALUPUR || {};
     // TOWER <-> PANCHKUVA DARWAZA FLOOD BOAT RACE
     // =====================================================================
     startBoatRace() {
+      if (K.World && K.World.isDubai()) {
+        K.World.ensureCity('ahmedabad', () => this.startBoatRace());
+        return;
+      }
       if (this.targetLevel < 2.0) this.setTargetDepth(2.8, true);
       if (!K.Player.currentVehicle || !K.Player.currentVehicle.isWatercraft) {
         this.summonWatercraft('Jet Ski');
@@ -629,11 +633,13 @@ window.KALUPUR = window.KALUPUR || {};
         this.syncUI();
       }
 
+      const activeCity = K.World ? K.World.activeCity : 'ahmedabad';
       if (this.waterLevel <= 0.02) {
         if (this.waterMesh) this.waterMesh.visible = false;
-        // Still simulate live Sabarmati River buoyancy for watercraft, cars & ripples!
+        // Still simulate live Sabarmati River / Arabian Gulf buoyancy ONLY for active-city vehicles!
         for (let i = 0; i < K.Player.vehicles.length; i++) {
           const v = K.Player.vehicles[i];
+          if ((v.city || 'ahmedabad') !== activeCity) continue;
           if (v.isWatercraft && !v.isCruise && v !== K.Player.currentVehicle) {
             this.stepWatercraftPhysics(v, dt, 0, 0, 0, 0, 1.0, false, false);
           } else if (!v.isWatercraft) {
@@ -682,9 +688,10 @@ window.KALUPUR = window.KALUPUR || {};
       posAttr.needsUpdate = true;
       }
 
-      // Apply Buoyancy & Drift to All Vehicles (Idle Watercraft, Parked Cars, Traffic, Police)
+      // Apply Buoyancy & Drift to Active-City Vehicles (Idle Watercraft, Parked Cars, Traffic, Police)
       for (let i = 0; i < K.Player.vehicles.length; i++) {
         const v = K.Player.vehicles[i];
+        if ((v.city || 'ahmedabad') !== activeCity) continue;
         if (v.isWatercraft) {
           if (v !== K.Player.currentVehicle) {
             this.stepWatercraftPhysics(v, dt, 0, 0, 0, 0, 1.0, false, false);

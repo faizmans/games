@@ -9,9 +9,9 @@ window.KALUPUR = window.KALUPUR || {};
 
   function buildZyracHeliMesh() {
     const g = new THREE.Group();
-    const obsidian = new THREE.MeshStandardMaterial({ color: 0x0B0F19, roughness: 0.18, metalness: 0.78 });
-    const cyanMat = new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x38BDF8, roughness: 0.08, metalness: 0.92, transparent: true, opacity: 0.58 });
+    const obsidian = new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.18, metalness: 0.78 });
+    const cyanMat = new THREE.MeshBasicMaterial({ color: 0xE85D04 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.08, metalness: 0.92, transparent: true, opacity: 0.62 });
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.88, roughness: 0.2 });
 
     // Sleek Executive Fuselage & Panoramic Nose Dome
@@ -23,7 +23,7 @@ window.KALUPUR = window.KALUPUR || {};
     accentBand.position.set(0, 1.22, 0.2); g.add(accentBand);
 
     // Side ZYRAC Air-1 Liveries
-    const sideL = K.Textures.createShopBoard('ZYRAC AIR-1 · BY FAIZ', 'zyrac.in · EXECUTIVE CHOPPER', '#090D16', '#38BDF8', 2.8, 0.52);
+    const sideL = K.Textures.createZyracBrandedBoard('ZYRAC AIR-1 · BY FAIZ', 'zyrac.in · EXECUTIVE CHOPPER', 2.85, 0.58);
     sideL.position.set(-1.16, 1.52, -0.1); sideL.rotation.y = -Math.PI / 2; g.add(sideL);
     const sideR = sideL.clone(); sideR.position.x = 1.16; sideR.rotation.y = Math.PI / 2; g.add(sideR);
 
@@ -102,15 +102,16 @@ window.KALUPUR = window.KALUPUR || {};
         ctx.lineWidth = 4;
         ctx.strokeRect(i * cellW, 0, cellW, H);
       }
-      // Bold ZYRAC Emblem Banner across Center Canopy!
-      ctx.fillStyle = 'rgba(9, 13, 22, 0.88)';
-      ctx.fillRect(W * 0.25, H * 0.34, W * 0.5, H * 0.32);
-      ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 5;
-      ctx.strokeRect(W * 0.25, H * 0.34, W * 0.5, H * 0.32);
+      // Bold Official ZYRAC Brand Banner across Center Canopy!
+      ctx.fillStyle = '#111113';
+      ctx.fillRect(W * 0.18, H * 0.32, W * 0.64, H * 0.36);
+      ctx.strokeStyle = '#E85D04'; ctx.lineWidth = 6;
+      ctx.strokeRect(W * 0.18, H * 0.32, W * 0.64, H * 0.36);
+      if (K.Textures.drawZyracLogo) K.Textures.drawZyracLogo(ctx, W * 0.27, H * 0.50, 62, { mode: 'card' });
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 44px "Space Grotesk", sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('ZYRAC · UTTARAYAN', W * 0.5, H * 0.50);
+      ctx.font = 'bold 34px "Space Grotesk", sans-serif';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('ZYRAC · SKY', W * 0.36, H * 0.50);
     });
 
     // Curved Ram-Air Parachute Canopy Arc
@@ -167,7 +168,7 @@ window.KALUPUR = window.KALUPUR || {};
         type: 'Helicopter',
         label: 'ZYRAC Air-1 Helicopter (by Faiz)',
         isHelicopter: true,
-        color: 0x38BDF8,
+        color: 0xE85D04,
         mesh,
         position: new THREE.Vector3(HELIPAD_X, HELIPAD_Y, HELIPAD_Z),
         vel: new THREE.Vector3(),
@@ -191,21 +192,34 @@ window.KALUPUR = window.KALUPUR || {};
 
     summonHelicopter() {
       if (!this.heli) return;
+      if (K.Metro && K.Metro.isPlayerUnderground()) {
+        K.UI.showToast('Take the Metro escalator up to street level to summon ZYRAC Air-1 Helicopter!');
+        return;
+      }
+      if (K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) {
+        K.UI.showToast('Step outside ZYRAC Studio (or take the Rooftop Helipad Lift) to summon Air-1!');
+        return;
+      }
       if (K.Player.currentVehicle === this.heli) {
         K.UI.showToast('You are already piloting ZYRAC Air-1!');
         return;
       }
       if (K.Player.currentVehicle) K.Player.toggleVehicle();
       const yaw = K.Player.rotationY;
-      const sx = K.Player.position.x + Math.sin(yaw) * 6.5;
-      const sz = K.Player.position.z + Math.cos(yaw) * 6.5;
-      const gInfo = K.Riverfront ? K.Riverfront.getGroundInfo(sx, sz, K.Player.position.y) : { y: 0 };
-      this.heli.position.set(sx, Math.max(0, gInfo.y), sz);
+      const tmp = { x: K.Player.position.x + Math.sin(yaw) * 6.5, z: K.Player.position.z + Math.cos(yaw) * 6.5 };
+      if (K.Physics) K.Physics.resolveCircleWorld(tmp, 2.4, null, K.Player.position.y);
+      if (K.World && K.World.isDubai() && K.Dubai) K.Dubai.constrainEntity(tmp, 2.4, null, K.Player.position.y);
+      else if (K.Riverfront) K.Riverfront.constrainEntity(tmp, 2.4, null, K.Player.position.y, true);
+
+      const gInfo = K.Riverfront ? K.Riverfront.getGroundInfo(tmp.x, tmp.z, K.Player.position.y + 0.5) : { y: 0.125 };
+      this.heli.city = K.World ? K.World.activeCity : 'ahmedabad';
+      this.heli.position.set(tmp.x, Math.max(0, gInfo.y), tmp.z);
       this.heli.vel.set(0, 0, 0);
       this.heli.vy = 0;
       this.heli.pitch = 0; this.heli.roll = 0;
       this.heli.rotationY = yaw;
       this.heli.mesh.position.copy(this.heli.position);
+      this.heli.mesh.rotation.set(0, yaw, 0, 'YXZ');
       K.UI.showToast('Summoned ZYRAC Air-1 Helicopter! Press E / RIDE to fly & bail out to skydive!');
     },
 

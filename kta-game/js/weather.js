@@ -37,7 +37,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     isWet() {
-      return this.modeIndex > 0;
+      return this.modeIndex > 0 && !(K.World && K.World.isDubai());
     },
 
     cycle() {
@@ -64,6 +64,11 @@ window.KALUPUR = window.KALUPUR || {};
         this.rainLines.visible = this.modeIndex > 0;
         this.rainLines.material.color.setHex(inDubai ? 0xF5C378 : 0xBAE6FD);
         this.rainLines.material.opacity = inDubai ? 0.48 : 0.42;
+      }
+      if (this.modeIndex === 0 || inDubai) {
+        this.flashAlpha = 0;
+        const flashEl = document.getElementById('lightning-flash');
+        if (flashEl) flashEl.style.opacity = '0';
       }
     },
 
@@ -147,11 +152,11 @@ window.KALUPUR = window.KALUPUR || {};
       }
       posAttr.needsUpdate = true;
 
-      // Tire Water Spray when driving on wet roads
+      // Tire Water Spray (Ahmedabad Monsoon) or Golden Sand Plume (Dubai Haboob)
       const pv = K.Player.currentVehicle;
       if (pv && !pv.isTrain && K.Player.speed > 5 && Math.random() < (this.modeIndex === 2 ? 0.65 : 0.4)) {
         const fx = Math.sin(pv.rotationY), fz = Math.cos(pv.rotationY);
-        K.Physics.spawnDust(pv.position.x - fx * 1.25, 0.22, pv.position.z - fz * 1.25, 0xBAE6FD);
+        K.Physics.spawnDust(pv.position.x - fx * 1.25, (pv.position.y || 0) + 0.16, pv.position.z - fz * 1.25, isSand ? 0xE2B87A : 0xBAE6FD);
       }
 
       // Periodic Lightning Flashes & Thunder in Heavy Storm

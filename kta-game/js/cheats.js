@@ -40,6 +40,13 @@ window.KALUPUR = window.KALUPUR || {};
       desc: 'Never take crash damage or get WASTED (Toggle ON/OFF).',
       toggleKey: 'godMode',
       badge: 'GOD MODE'
+    },
+    {
+      code: 'TESTALL',
+      aliases: ['SELFTEST', 'DIAG'],
+      name: 'Run Full Game Diagnostics',
+      desc: 'Runs live automated self-tests across all 34 namespaces, ZYRAC branding, physics & UI.',
+      badge: 'SELF-TEST'
     }
   ];
 
@@ -114,7 +121,7 @@ window.KALUPUR = window.KALUPUR || {};
         if (K.PoliceSystem) K.PoliceSystem.clearWanted();
         if (K.Combat) K.Combat.heal(100, 100);
         K.Player.addCash(5000);
-        if (K.Player.currentVehicle) K.Player.currentVehicle.flatTires = false;
+        if (K.Player.currentVehicle && K.Physics.repairVehicle) K.Physics.repairVehicle(K.Player.currentVehicle);
         if (K.Zyrac) K.Zyrac.summonZyracCar();
         this.dismissBustedOverlayIfOpen();
         this.syncUI();
@@ -126,10 +133,18 @@ window.KALUPUR = window.KALUPUR || {};
       if (found.code === 'HESOYAM') {
         if (K.Combat) K.Combat.heal(100, 100);
         K.Player.addCash(2500);
-        if (K.Player.currentVehicle) K.Player.currentVehicle.flatTires = false;
+        if (K.Player.currentVehicle && K.Physics.repairVehicle) K.Physics.repairVehicle(K.Player.currentVehicle);
         this.syncUI();
         K.UI.saveGame();
         this.showBanner('CHEAT ACTIVATED · HESOYAM', 'Full Health, Full Armor, Vehicle Fixed & +₹2,500!');
+        return true;
+      }
+
+      if (found.code === 'TESTALL') {
+        if (K.Diagnostics && K.Diagnostics.runAll) {
+          const rep = K.Diagnostics.runAll();
+          this.showBanner(`DIAGNOSTICS: ${rep.passed}/${rep.total} PASSED`, rep.failed === 0 ? 'All game systems, ZYRAC branding, physics & UI verified healthy!' : `${rep.failed} check(s) flagged — see browser console.`);
+        }
         return true;
       }
 
@@ -151,7 +166,7 @@ window.KALUPUR = window.KALUPUR || {};
     clearPoliceNow() {
       const hadStars = K.PoliceSystem && K.PoliceSystem.wantedStars > 0;
       if (K.PoliceSystem) K.PoliceSystem.clearWanted();
-      if (K.Player.currentVehicle) K.Player.currentVehicle.flatTires = false;
+      if (K.Player.currentVehicle && K.Physics.repairVehicle) K.Physics.repairVehicle(K.Player.currentVehicle);
       this.dismissBustedOverlayIfOpen();
       this.syncUI();
       this.showBanner(
@@ -164,7 +179,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.neverWanted = !!on;
       if (this.neverWanted) {
         if (K.PoliceSystem) K.PoliceSystem.clearWanted();
-        if (K.Player.currentVehicle) K.Player.currentVehicle.flatTires = false;
+        if (K.Player.currentVehicle && K.Physics.repairVehicle) K.Physics.repairVehicle(K.Player.currentVehicle);
         this.dismissBustedOverlayIfOpen();
       }
       this.syncUI();

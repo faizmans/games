@@ -26,6 +26,8 @@ window.KALUPUR = window.KALUPUR || {};
         K.Player.addVehicleSpec({
           type: 'Superbike',
           label: 'Kalupur Hayabusa GT',
+          city: 'ahmedabad',
+          targetRoot: K.World ? K.World.ahmedabadRoot : null,
           x: -2, z: -53,
           color: 0xE29B47,
           maxSpeed: 40, accel: 34, mass: 220,
@@ -41,6 +43,8 @@ window.KALUPUR = window.KALUPUR || {};
         K.Player.addVehicleSpec({
           type: 'Hypercar',
           label: 'Amdavad Apex V12',
+          city: 'ahmedabad',
+          targetRoot: K.World ? K.World.ahmedabadRoot : null,
           x: 4, z: -56,
           color: 0xE29B47,
           maxSpeed: 45, accel: 38, mass: 1240,
@@ -74,8 +78,11 @@ window.KALUPUR = window.KALUPUR || {};
       if (!m) return;
       const needCity = m.city || 'ahmedabad';
       if (K.World && K.World.activeCity !== needCity) {
-        K.World.flyTo(needCity, { free: true, shipRixa: true });
-        setTimeout(() => { if (K.World.activeCity === needCity) this.startMission(missionId); }, 3150);
+        K.World.flyTo(needCity, {
+          free: true,
+          shipRixa: true,
+          onArrive: () => this.startMission(missionId)
+        });
         return;
       }
       this.activeMission = m;
@@ -133,9 +140,22 @@ window.KALUPUR = window.KALUPUR || {};
 
     update(dt) {
       if (!this.activeMission) return;
+      if ((K.World && K.World.isFlyingTransition) || (K.Perf && K.Perf.modalOpen)) return;
+      const bustedEl = document.getElementById('busted-overlay');
+      const wastedEl = document.getElementById('wasted-overlay');
+      if ((bustedEl && !bustedEl.classList.contains('d-none')) || (wastedEl && !wastedEl.classList.contains('d-none'))) return;
+
       this.timer -= dt;
       if (this.timer <= 0) {
         this.failMission('Time ran out!');
+        return;
+      }
+
+      // Only evaluate checkpoints in the mission's target city!
+      const missionCity = this.activeMission.city || 'ahmedabad';
+      const activeCity = K.World ? K.World.activeCity : 'ahmedabad';
+      if (activeCity !== missionCity) {
+        this.updateHUD();
         return;
       }
 

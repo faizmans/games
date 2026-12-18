@@ -97,15 +97,96 @@ window.KALUPUR = window.KALUPUR || {};
       if (K.AudioFX) K.AudioFX.init(profile.muted);
     },
 
+    haptic(pattern = 14) {
+      try {
+        if (K.IS_MOBILE && navigator && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(pattern);
+        }
+      } catch (_) {}
+    },
+
+    triggerStuntBonus(title, cashReward, detail = '') {
+      if (cashReward > 0) K.Player.addCash(cashReward);
+      if (K.AudioFX && K.AudioFX.cash) K.AudioFX.cash();
+      this.haptic(16);
+      const pill = document.getElementById('stunt-combo-pill');
+      if (!pill) {
+        this.showToast(`${title}! +₹${cashReward}${detail ? ` (${detail})` : ''}`);
+        return;
+      }
+      const tEl = document.getElementById('stunt-combo-title');
+      const rEl = document.getElementById('stunt-combo-reward');
+      if (tEl) tEl.textContent = detail ? `${title} · ${detail}` : title;
+      if (rEl) rEl.textContent = `+₹${cashReward}`;
+      pill.classList.remove('d-none');
+      pill.classList.remove('pop');
+      void pill.offsetWidth;
+      pill.classList.add('pop');
+      clearTimeout(this.stuntTimer);
+      this.stuntTimer = setTimeout(() => pill.classList.add('d-none'), 2100);
+    },
+
     showToast(msg) {
       const area = document.getElementById('toast-area');
       if (!area) return;
+      const text = String(msg || '').trim();
+      if (!text) return;
+
+      const ttl = K.IS_MOBILE ? 2400 : 2800;
+      const maxVisible = K.IS_MOBILE ? 1 : 2;
+
+      const dismiss = (node) => {
+        if (!node || node._ktrLeaving) return;
+        node._ktrLeaving = true;
+        clearTimeout(node._ktrTimer);
+        node.classList.remove('is-visible');
+        node.classList.add('is-leaving');
+        setTimeout(() => { if (node.parentNode) node.remove(); }, 180);
+      };
+
+      // Deduplicate: if identical message is already active, refresh its timer instead of stacking!
+      const activeNodes = Array.from(area.children).filter((n) => !n._ktrLeaving);
+      const existing = activeNodes.find((n) => n.dataset.msg === text);
+      if (existing) {
+        clearTimeout(existing._ktrTimer);
+        existing.classList.remove('is-pulse');
+        void existing.offsetWidth;
+        existing.classList.add('is-pulse');
+        existing._ktrTimer = setTimeout(() => dismiss(existing), ttl);
+        return;
+      }
+
+      // Enforce strict compact cap (1 on mobile, 2 on desktop) so messages never stack over the 3D view!
+      while (activeNodes.length >= maxVisible) {
+        const oldest = activeNodes.shift();
+        dismiss(oldest);
+      }
+
       const div = document.createElement('div');
-      div.className = 'toast show align-items-center text-bg-dark border border-secondary mb-2';
-      div.style.pointerEvents = 'auto';
-      div.innerHTML = `<div class="d-flex"><div class="toast-body small">${msg}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>`;
+      div.className = 'ktr-toast';
+      div.dataset.msg = text;
+
+      const txtSpan = document.createElement('span');
+      txtSpan.className = 'ktr-toast-text';
+      txtSpan.textContent = text;
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'ktr-toast-close';
+      closeBtn.setAttribute('aria-label', 'Dismiss notification');
+      closeBtn.textContent = '×';
+      closeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dismiss(div);
+      });
+
+      div.addEventListener('click', () => dismiss(div));
+      div.appendChild(txtSpan);
+      div.appendChild(closeBtn);
       area.appendChild(div);
-      setTimeout(() => div.remove(), 3400);
+
+      requestAnimationFrame(() => div.classList.add('is-visible'));
+      div._ktrTimer = setTimeout(() => dismiss(div), ttl);
     },
 
     showAreaBanner(area) {
@@ -114,10 +195,17 @@ window.KALUPUR = window.KALUPUR || {};
       const el = document.getElementById('hud-area-name');
       if (el) el.innerHTML = `<i class="bi bi-geo-alt me-1"></i>${area}`;
       const banner = document.getElementById('area-banner');
-      document.getElementById('area-banner-title').textContent = area.toUpperCase();
-      banner.classList.add('show');
+      const titleEl = document.getElementById('area-banner-title');
+      if (titleEl) titleEl.textContent = area.toUpperCase();
+      if (banner) {
+        banner.classList.add('show');
+        document.body.classList.add('area-banner-open');
+      }
       clearTimeout(this.bannerTimeout);
-      this.bannerTimeout = setTimeout(() => banner.classList.remove('show'), 2200);
+      this.bannerTimeout = setTimeout(() => {
+        if (banner) banner.classList.remove('show');
+        document.body.classList.remove('area-banner-open');
+      }, 1900);
     },
 
     syncProfileHUD(p) {
@@ -203,7 +291,13 @@ window.KALUPUR = window.KALUPUR || {};
       const show = typeof forceState === 'boolean' ? forceState : menu.classList.contains('d-none');
       this.mobileMenuOpen = show;
       menu.classList.toggle('d-none', !show);
-      if (show && this.phoneOpen) this.togglePhone(false);
+      if (show) {
+        if (this.phoneOpen) this.togglePhone(false);
+        // Clear any active touch hold so car/walk stops cleanly while browsing the menu
+        this.touchInput.gas = false; this.touchInput.brake = false;
+        this.touchInput.steerLeft = false; this.touchInput.steerRight = false;
+        this.touchInput.steerAnalog = 0; this.touchInput.joyMag = 0;
+      }
       if (bd) bd.classList.toggle('d-none', !(show || (this.phoneOpen && this.touchVisible)));
     },
 
@@ -243,8 +337,16 @@ window.KALUPUR = window.KALUPUR || {};
         this.refreshPhoneUnlocks();
         document.getElementById('phone-cash-val').textContent = `₹${K.Player.cash}`;
         document.getElementById('phone-clear-wanted-btn').classList.toggle('d-none', K.PoliceSystem.wantedStars === 0);
-        const hasFlat = !!(K.Player.currentVehicle && K.Player.currentVehicle.flatTires);
-        document.getElementById('phone-repair-tires-btn').classList.toggle('d-none', !hasFlat);
+        const pv = K.Player.currentVehicle;
+        const needsFix = !!(pv && !pv.isTrain && (pv.flatTires || (typeof pv.hp === 'number' && pv.hp < 96)));
+        const repBtn = document.getElementById('phone-repair-tires-btn');
+        if (repBtn) {
+          repBtn.classList.toggle('d-none', !needsFix);
+          if (needsFix) {
+            const hpPct = typeof pv.hp === 'number' ? Math.round(pv.hp) : 100;
+            repBtn.textContent = hpPct < 96 ? `Repair Engine (${hpPct}%) & Tires (₹60)` : 'Patch Flat Tires (₹60)';
+          }
+        }
       }
     },
 
@@ -259,6 +361,7 @@ window.KALUPUR = window.KALUPUR || {};
 
     toggleStreetView(forceState) {
       this.streetViewMode = typeof forceState === 'boolean' ? forceState : !this.streetViewMode;
+      document.body.classList.toggle('streetview-active', this.streetViewMode);
       const btn = document.getElementById('btn-street-view');
       const bar = document.getElementById('streetview-bar');
       if (btn) btn.classList.toggle('active', this.streetViewMode);
@@ -437,9 +540,14 @@ window.KALUPUR = window.KALUPUR || {};
             </div>
           </div>`;
         tile.querySelector('[data-gps]').addEventListener('click', () => {
-          K.Map.setWaypoint(b.name, b.x, b.z);
-          this.showToast(`GPS set to ${b.name}`);
+          const targetCity = b.city || 'ahmedabad';
           this.togglePhone(false);
+          const setWp = () => {
+            K.Map.setWaypoint(b.name, b.x, b.z);
+            this.showToast(`GPS set to ${b.name}`);
+          };
+          if (K.World && K.World.ensureCity) K.World.ensureCity(targetCity, setWp);
+          else setWp();
         });
         tile.querySelector('[data-buy]').addEventListener('click', () => {
           K.Businesses.buyOrUpgrade(b.id);
@@ -503,9 +611,13 @@ window.KALUPUR = window.KALUPUR || {};
           </button>`;
         tile.querySelector('button').addEventListener('click', () => {
           if (unlocked) {
-            K.Map.setWaypoint(r.name, -6, -54);
-            this.showToast(`GPS set to your ${r.name} at Kalupur Tower!`);
             this.togglePhone(false);
+            const setWp = () => {
+              K.Map.setWaypoint(r.name, -6, -54);
+              this.showToast(`GPS set to your ${r.name} at Kalupur Tower!`);
+            };
+            if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', setWp);
+            else setWp();
           } else {
             K.Missions.unlockRideByPurchase(r.key, r.cost);
             this.refreshPhoneUnlocks();
@@ -562,9 +674,13 @@ window.KALUPUR = window.KALUPUR || {};
             </button>
           </div>`;
         tile.querySelector('[data-gps]').addEventListener('click', () => {
-          K.Map.setWaypoint(n.name, n.pos.x, n.pos.z);
-          this.showToast(`GPS set to ${n.name}`);
           this.togglePhone(false);
+          const setWp = () => {
+            K.Map.setWaypoint(n.name, n.pos.x, n.pos.z);
+            this.showToast(`GPS set to ${n.name}`);
+          };
+          if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', setWp);
+          else setWp();
         });
         tile.querySelector('[data-hang]').addEventListener('click', () => {
           if (!n.isFriend) K.NPCs.addPoints(n.id, 100);
@@ -595,11 +711,15 @@ window.KALUPUR = window.KALUPUR || {};
             ${isCurrent ? 'Active GPS Run...' : 'Accept Quick Gig'}
           </button>`;
         tile.querySelector('button').addEventListener('click', () => {
-          if (K.Missions.activeMission) K.Missions.abortMission();
-          this.activeGig = g;
-          K.Map.setWaypoint(g.title, g.x, g.z);
-          this.showToast(`Gig started: ${g.title} (+₹${g.reward})`);
           this.togglePhone(false);
+          const startG = () => {
+            if (K.Missions.activeMission) K.Missions.abortMission();
+            this.activeGig = g;
+            K.Map.setWaypoint(g.title, g.x, g.z);
+            this.showToast(`Gig started: ${g.title} (+₹${g.reward})`);
+          };
+          if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', startG);
+          else startG();
         });
         box.appendChild(tile);
       });
@@ -1006,17 +1126,51 @@ window.KALUPUR = window.KALUPUR || {};
         speedo.classList.remove('d-none');
         if (K.Multiplayer && K.Multiplayer.ridingAsPassenger) {
           document.getElementById('vehicle-label').textContent = `${K.Multiplayer.remote.name}'s ${K.Multiplayer.remote.vehType || 'Ride'}`;
-          document.getElementById('speed-val').textContent = Math.round(K.Multiplayer.remote.speed * 2.4);
+          document.getElementById('speed-val').textContent = Math.round(K.Multiplayer.remote.speed * 3.6);
           document.getElementById('drift-pill').classList.add('d-none');
           document.getElementById('flat-tire-pill').classList.add('d-none');
           document.getElementById('slick-pill').classList.add('d-none');
+          const dmgPill = document.getElementById('veh-dmg-pill');
+          if (dmgPill) dmgPill.classList.add('d-none');
+          const hpWrap = document.getElementById('veh-hp-wrap');
+          if (hpWrap) hpWrap.classList.add('d-none');
           document.getElementById('vehicle-passengers-note').innerHTML = `<i class="bi bi-people-fill text-info me-1"></i>Riding Passenger [E to Exit]`;
         } else {
-          document.getElementById('vehicle-label').textContent = K.Player.currentVehicle.label;
-          document.getElementById('speed-val').textContent = Math.round(K.Player.speed * 2.4);
-          document.getElementById('drift-pill').classList.toggle('d-none', !K.Player.currentVehicle.isDrifting);
-          document.getElementById('flat-tire-pill').classList.toggle('d-none', !K.Player.currentVehicle.flatTires);
-          document.getElementById('slick-pill').classList.toggle('d-none', !K.Weather.isWet() || K.Player.currentVehicle.isTrain || K.Player.currentVehicle.isWatercraft);
+          const cv = K.Player.currentVehicle;
+          document.getElementById('vehicle-label').textContent = cv.label;
+          const dispKmh = Math.round(K.Player.speed * 3.6);
+          document.getElementById('speed-val').textContent = dispKmh;
+          const sBar = document.getElementById('speedo-bar-fill');
+          if (sBar) {
+            const maxKmh = Math.max(40, Math.round((cv.maxSpeed || 30) * 3.6 * 1.25));
+            const pct = Math.min(100, Math.round((dispKmh / maxKmh) * 100));
+            sBar.style.width = `${pct}%`;
+            sBar.classList.toggle('is-nitro', pct > 78);
+          }
+          // Vehicle Engine Health Bar & Smoking / Stalled Badge
+          const showHp = !cv.isTrain && !cv.isWatercraft && !cv.isHelicopter;
+          const vHp = typeof cv.hp === 'number' ? Math.max(0, Math.min(100, Math.round(cv.hp))) : 100;
+          const hpWrap = document.getElementById('veh-hp-wrap');
+          const hpFill = document.getElementById('veh-hp-fill');
+          const hpTxt = document.getElementById('veh-hp-pct');
+          const dmgPill = document.getElementById('veh-dmg-pill');
+          if (hpWrap && hpFill) {
+            hpWrap.classList.toggle('d-none', !showHp);
+            hpFill.style.width = `${vHp}%`;
+            hpFill.className = 'veh-hp-fill ' + (vHp <= 35 ? 'is-crit' : vHp <= 65 ? 'is-warn' : 'is-ok');
+            if (hpTxt) hpTxt.textContent = `${vHp}%`;
+          }
+          if (dmgPill) {
+            const isCrit = showHp && vHp <= 65;
+            dmgPill.classList.toggle('d-none', !isCrit);
+            if (isCrit) {
+              dmgPill.textContent = vHp <= 0 ? 'STALLED' : vHp <= 35 ? 'CRITICAL' : 'SMOKING';
+              dmgPill.className = 'badge font-mono ' + (vHp <= 35 ? 'bg-danger' : 'bg-warning text-dark');
+            }
+          }
+          document.getElementById('drift-pill').classList.toggle('d-none', !cv.isDrifting);
+          document.getElementById('flat-tire-pill').classList.toggle('d-none', !cv.flatTires);
+          document.getElementById('slick-pill').classList.toggle('d-none', !K.Weather.isWet() || cv.isTrain || cv.isWatercraft);
           const flEl = document.getElementById('float-pill');
           if (flEl) {
             const floating = !!(K.Player.currentVehicle.isWatercraft || K.Player.currentVehicle.isFloating);
@@ -1038,7 +1192,7 @@ window.KALUPUR = window.KALUPUR || {};
         document.getElementById('hud-waypoint-name').textContent = K.Map.activeWaypoint.name;
         document.getElementById('hud-waypoint-dist').textContent = `${dist}m`;
         if (dist < 10 && !K.Missions.activeMission) {
-          if (this.activeGig && this.activeGig.title === K.Map.activeWaypoint.name) {
+          if (this.activeGig && !(K.World && K.World.isDubai()) && this.activeGig.title === K.Map.activeWaypoint.name) {
             K.Player.addCash(this.activeGig.reward);
             K.AudioFX.cash();
             this.showToast(`Gig Completed! Earned +₹${this.activeGig.reward}`);
@@ -1233,8 +1387,12 @@ window.KALUPUR = window.KALUPUR || {};
         if (K.Businesses) K.Businesses.syncOwned3DMarkers();
         if (homeChanged) {
           const sp = K.SPAWN_POINTS[this.profile.home] || K.SPAWN_POINTS['Kalupur Tower'];
-          K.Player.teleport(sp.x, sp.z);
-          K.Cat.callToPlayer(K.Player.position);
+          const goHome = () => {
+            K.Player.teleport(sp.x, sp.z);
+            K.Cat.callToPlayer(K.Player.position);
+          };
+          if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', goHome);
+          else goHome();
         }
         this.syncProfileHUD(this.profile);
         this.saveGame();
@@ -1280,17 +1438,28 @@ window.KALUPUR = window.KALUPUR || {};
       document.getElementById('phone-summon-boat').addEventListener('click', () => { K.Flood.summonWatercraft('Speedboat'); this.togglePhone(false); });
       document.getElementById('phone-start-boat-race').addEventListener('click', () => { K.Flood.startBoatRace(); this.togglePhone(false); });
       document.getElementById('phone-tp-atal').addEventListener('click', () => {
-        K.Player.teleport(-252, 22);
-        K.Cat.callToPlayer(K.Player.position);
-        this.showToast('Arrived at Atal Foot Overbridge — Sabarmati Riverfront!');
         this.togglePhone(false);
+        const goAtal = () => {
+          K.Player.teleport(-252, 22);
+          K.Cat.callToPlayer(K.Player.position);
+          this.showToast('Arrived at Atal Foot Overbridge — Sabarmati Riverfront!');
+        };
+        if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', goAtal);
+        else goAtal();
       });
-      document.getElementById('phone-atal-led').addEventListener('click', () => K.Riverfront.cycleLEDMode());
+      document.getElementById('phone-atal-led').addEventListener('click', () => {
+        if (K.World && K.World.isDubai() && K.Dubai) K.Dubai.cycleBurjLED();
+        else K.Riverfront.cycleLEDMode();
+      });
       document.getElementById('phone-tp-zyrac').addEventListener('click', () => {
-        K.Player.teleport(14, -36);
-        K.Cat.callToPlayer(K.Player.position);
-        this.showToast('Arrived at ZYRAC Software Studio & AI Lab (by Faiz)!');
         this.togglePhone(false);
+        const goHQ = () => {
+          K.Player.teleport(14, -36);
+          K.Cat.callToPlayer(K.Player.position);
+          this.showToast('Arrived at ZYRAC Software Studio & AI Lab (by Faiz)!');
+        };
+        if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', goHQ);
+        else goHQ();
       });
       document.getElementById('phone-spawn-zyrac-gt').addEventListener('click', () => {
         if (K.Zyrac) K.Zyrac.summonZyracCar();
@@ -1301,22 +1470,32 @@ window.KALUPUR = window.KALUPUR || {};
       });
       document.getElementById('m-btn-zyrac-hq').addEventListener('click', () => {
         this.toggleMobileDrawer(false);
-        K.Player.teleport(14, -36);
-        K.Cat.callToPlayer(K.Player.position);
-        this.showToast('Arrived at ZYRAC Software Studio HQ (by Faiz)!');
+        const goHQ = () => {
+          K.Player.teleport(14, -36);
+          K.Cat.callToPlayer(K.Player.position);
+          this.showToast('Arrived at ZYRAC Software Studio HQ (by Faiz)!');
+        };
+        if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', goHQ);
+        else goHQ();
       });
       document.getElementById('m-btn-zyrac-gt').addEventListener('click', () => {
         this.toggleMobileDrawer(false);
         if (K.Zyrac) K.Zyrac.summonZyracCar();
       });
-      document.getElementById('phone-atal-fountain').addEventListener('click', () => { K.Riverfront.triggerFountainAndKiteShow(); this.togglePhone(false); });
+      document.getElementById('phone-atal-fountain').addEventListener('click', () => {
+        this.togglePhone(false);
+        if (K.World && K.World.isDubai() && K.Dubai) K.Dubai.triggerFountainShow();
+        else K.Riverfront.triggerFountainAndKiteShow();
+      });
       document.getElementById('m-btn-atal-led').addEventListener('click', () => {
         this.toggleMobileDrawer(false);
-        K.Riverfront.cycleLEDMode();
+        if (K.World && K.World.isDubai() && K.Dubai) K.Dubai.cycleBurjLED();
+        else K.Riverfront.cycleLEDMode();
       });
       document.getElementById('m-btn-atal-fountain').addEventListener('click', () => {
         this.toggleMobileDrawer(false);
-        K.Riverfront.triggerFountainAndKiteShow();
+        if (K.World && K.World.isDubai() && K.Dubai) K.Dubai.triggerFountainShow();
+        else K.Riverfront.triggerFountainAndKiteShow();
       });
       document.querySelectorAll('[data-spawn-veh]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1558,6 +1737,13 @@ window.KALUPUR = window.KALUPUR || {};
         this.toggleMobileDrawer(false);
         if (this.phoneOpen) this.togglePhone(false);
         if (this.zyracModal) this.zyracModal.hide();
+        if (K.World && K.World.isDubai()) {
+          if (K.Player.currentVehicle) K.Player.toggleVehicle();
+          K.Player.teleport(268, -214);
+          K.Cat.callToPlayer(K.Player.position);
+          this.showToast('Arrived at DXB VIP Helipad! Press E / RIDE to fly ZYRAC Air-1 Chopper!');
+          return;
+        }
         if (K.Player.currentVehicle) K.Player.toggleVehicle();
         K.Player.position.set(28.5, 14.48, -36.5);
         K.Player.vel.set(0, 0, 0);
@@ -1580,21 +1766,49 @@ window.KALUPUR = window.KALUPUR || {};
       const mMetro = document.getElementById('m-btn-metro');
       if (mMetro) mMetro.addEventListener('click', () => {
         this.toggleMobileDrawer(false);
+        if (K.World && K.World.isDubai()) {
+          K.Player.teleport(-8, 0);
+          K.Cat.callToPlayer(K.Player.position);
+          this.showToast('Arrived at Dubai Metro Red Line (Burj Khalifa Station)! Board [E]!');
+          return;
+        }
         if (K.Metro) K.Metro.teleportToStation('kalupur');
       });
       const mKank = document.getElementById('m-btn-kankaria');
       if (mKank) mKank.addEventListener('click', () => {
         this.toggleMobileDrawer(false);
-        K.Player.teleport(170, 312);
-        K.Cat.callToPlayer(K.Player.position);
-        this.showToast('Arrived at Kankaria Lakefront, Naginawadi & Atal Express!');
+        const goKank = () => {
+          K.Player.teleport(170, 312);
+          K.Cat.callToPlayer(K.Player.position);
+          this.showToast('Arrived at Kankaria Lakefront, Naginawadi & Atal Express!');
+        };
+        if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', goKank);
+        else goKank();
       });
       const pHeli = document.getElementById('phone-spawn-zyrac-heli');
       if (pHeli) pHeli.addEventListener('click', () => { if (K.Aviation) K.Aviation.summonHelicopter(); this.togglePhone(false); });
       const pMetro = document.getElementById('phone-tp-metro');
-      if (pMetro) pMetro.addEventListener('click', () => { if (K.Metro) K.Metro.teleportToStation('kalupur'); this.togglePhone(false); });
+      if (pMetro) pMetro.addEventListener('click', () => {
+        this.togglePhone(false);
+        if (K.World && K.World.isDubai()) {
+          K.Player.teleport(-8, 0);
+          K.Cat.callToPlayer(K.Player.position);
+          this.showToast('Arrived at Dubai Metro Red Line! Board [E]!');
+          return;
+        }
+        if (K.Metro) K.Metro.teleportToStation('kalupur');
+      });
       const pKank = document.getElementById('phone-tp-kankaria');
-      if (pKank) pKank.addEventListener('click', () => { K.Player.teleport(170, 312); K.Cat.callToPlayer(K.Player.position); this.togglePhone(false); this.showToast('Arrived at Kankaria Lakefront!'); });
+      if (pKank) pKank.addEventListener('click', () => {
+        this.togglePhone(false);
+        const goKank = () => {
+          K.Player.teleport(170, 312);
+          K.Cat.callToPlayer(K.Player.position);
+          this.showToast('Arrived at Kankaria Lakefront!');
+        };
+        if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', goKank);
+        else goKank();
+      });
 
       const tChute = document.getElementById('t-chute-btn');
       if (tChute) {
@@ -1630,10 +1844,14 @@ window.KALUPUR = window.KALUPUR || {};
 
       const zmGoHq = document.getElementById('zm-go-hq');
       if (zmGoHq) zmGoHq.addEventListener('click', () => {
-        K.Player.teleport(14, -36);
-        K.Cat.callToPlayer(K.Player.position);
         if (this.zyracModal) this.zyracModal.hide();
-        this.showToast('Arrived at ZYRAC Software Studio HQ (by Faiz)!');
+        const goHQ = () => {
+          K.Player.teleport(14, -36);
+          K.Cat.callToPlayer(K.Player.position);
+          this.showToast('Arrived at ZYRAC Software Studio HQ (by Faiz)!');
+        };
+        if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', goHQ);
+        else goHQ();
       });
       const zmSpawnGt = document.getElementById('zm-spawn-gt');
       if (zmSpawnGt) zmSpawnGt.addEventListener('click', () => {
@@ -1774,10 +1992,16 @@ window.KALUPUR = window.KALUPUR || {};
       });
 
       document.getElementById('phone-repair-tires-btn').addEventListener('click', () => {
-        if (K.Player.currentVehicle && K.Player.currentVehicle.flatTires) {
+        const pv = K.Player.currentVehicle;
+        if (pv && (pv.flatTires || (typeof pv.hp === 'number' && pv.hp < 96))) {
           if (K.Player.cash >= 60) {
-            K.Player.cash -= 60; K.Player.currentVehicle.flatTires = false; this.saveGame(); this.togglePhone(false);
-            this.showToast('Tires patched! Back to full grip (-₹60)');
+            K.Player.cash -= 60;
+            if (K.Physics && K.Physics.repairVehicle) K.Physics.repairVehicle(pv);
+            else { pv.flatTires = false; pv.hp = 100; pv.wrecked = false; }
+            K.AudioFX.heal();
+            this.saveGame();
+            this.togglePhone(false);
+            this.showToast('Vehicle fully repaired & tires patched! (-₹60)');
           } else this.showToast('Need ₹60 — or pull into Imtiaz’s Garage for FREE!');
         }
       });

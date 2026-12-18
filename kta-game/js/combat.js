@@ -92,8 +92,14 @@ window.KALUPUR = window.KALUPUR || {};
       if (K.Missions && K.Missions.activeMission) K.Missions.failMission('You were WASTED!');
       const bill = Math.min(K.Player.cash, 120);
       K.Player.cash -= bill;
+      const inDubai = !!(K.World && K.World.isDubai());
       const desc = document.getElementById('wasted-desc');
-      if (desc) desc.textContent = `${reason} Discharged from Civil Hospital Outpost. Medical bill: ₹${bill}`;
+      if (desc) {
+        desc.textContent = inDubai
+          ? `${reason} Discharged from Dubai Healthcare Boulevard Clinic. Medical bill: ₹${bill}`
+          : `${reason} Discharged from Civil Hospital Outpost. Medical bill: ₹${bill}`;
+      }
+      if (K.UI && K.UI.haptic) K.UI.haptic([35, 30, 50]);
       document.getElementById('wasted-overlay').classList.remove('d-none');
     },
 
@@ -101,11 +107,16 @@ window.KALUPUR = window.KALUPUR || {};
       this.health = 100;
       this.armor = Math.max(this.armor, 25);
       document.getElementById('wasted-overlay').classList.add('d-none');
-      const sp = K.SPAWN_POINTS['Civil Hospital'];
+      const inDubai = !!(K.World && K.World.isDubai());
+      const sp = inDubai
+        ? (K.DUBAI_SPAWN_POINTS['Burj Khalifa'] || { x: 52, z: 4 })
+        : K.SPAWN_POINTS['Civil Hospital'];
       K.Player.teleport(sp.x, sp.z);
       K.Cat.callToPlayer(K.Player.position);
       K.UI.saveGame();
-      K.UI.showToast('Discharged from Civil Hospital Relief Outpost — Full Health restored!');
+      K.UI.showToast(inDubai
+        ? 'Discharged at Burj Khalifa Medical Plaza — Full Health restored!'
+        : 'Discharged from Civil Hospital Relief Outpost — Full Health restored!');
     },
 
     // Throw Sutli Bomb / Firecracker Distraction to Lure Police Away!
@@ -204,6 +215,14 @@ window.KALUPUR = window.KALUPUR || {};
         K.UI.showToast('Exit your vehicle first to launch the Mini-Drone!');
         return;
       }
+      if (next && K.Metro && K.Metro.isPlayerUnderground()) {
+        K.UI.showToast('Step outside the Underground Metro to fly the Mini-Drone!');
+        return;
+      }
+      if (next && K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) {
+        K.UI.showToast('Step outside ZYRAC Studio doors to launch the Mini-Drone!');
+        return;
+      }
       this.droneActive = next;
       const hud = document.getElementById('drone-hud');
       const btn = document.getElementById('gadget-drone-btn');
@@ -216,7 +235,7 @@ window.KALUPUR = window.KALUPUR || {};
         this.dronePitch = -0.25;
         this.droneMesh.visible = true;
         this.droneMesh.position.copy(this.dronePos);
-        K.UI.showToast('Mini-Drone launched! Fly over Kalupur & Manek Chowk!');
+        K.UI.showToast((K.World && K.World.isDubai()) ? 'Mini-Drone launched! Fly over Burj Khalifa & Palm Jumeirah!' : 'Mini-Drone launched! Fly over Kalupur & Manek Chowk!');
       } else {
         this.droneMesh.visible = false;
         K.UI.showToast('Mini-Drone recalled.');
@@ -225,6 +244,7 @@ window.KALUPUR = window.KALUPUR || {};
 
     // Destructible Roadside Stalls & Glass Storefront Windows
     buildDestructibles(scene) {
+      const targetRoot = (K.World && K.World.ahmedabadRoot) ? K.World.ahmedabadRoot : scene;
       const stallWood = new THREE.MeshStandardMaterial({ color: 0x92400E, roughness: 0.85 });
       const awningCols = [0xDC2626, 0x0284C7, 0x16A34A, 0xD97706];
       const stallCoords = [
@@ -245,9 +265,9 @@ window.KALUPUR = window.KALUPUR || {};
           const p = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 6), stallWood);
           p.position.set(px, 1.15, pz); g.add(p);
         });
-        scene.add(g);
+        targetRoot.add(g);
         this.destructibles.push({
-          kind: 'stall', mesh: g, pos: new THREE.Vector3(sx, 1.0, sz),
+          kind: 'stall', city: 'ahmedabad', mesh: g, pos: new THREE.Vector3(sx, 1.0, sz),
           r: 1.5, intact: true, respawnTimer: 0
         });
       });
@@ -269,9 +289,9 @@ window.KALUPUR = window.KALUPUR || {};
         pane.position.y = 1.65; g.add(pane);
         const frame = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 0.22), frameMat);
         frame.position.y = 2.98; g.add(frame);
-        scene.add(g);
+        targetRoot.add(g);
         this.destructibles.push({
-          kind: 'glass', mesh: g, pos: new THREE.Vector3(gx, 1.5, gz),
+          kind: 'glass', city: 'ahmedabad', mesh: g, pos: new THREE.Vector3(gx, 1.5, gz),
           r: 2.1, intact: true, respawnTimer: 0
         });
       });
@@ -319,9 +339,10 @@ window.KALUPUR = window.KALUPUR || {};
 
     checkSmashRadius(origin, radius, hitVel) {
       let smashed = false;
+      const activeCity = K.World ? K.World.activeCity : 'ahmedabad';
       for (let i = 0; i < this.destructibles.length; i++) {
         const d = this.destructibles[i];
-        if (!d.intact) continue;
+        if (!d.intact || (d.city || 'ahmedabad') !== activeCity) continue;
         if (Math.hypot(origin.x - d.pos.x, origin.z - d.pos.z) < radius + d.r) {
           this.smashDestructible(d, hitVel);
           smashed = true;
@@ -362,7 +383,7 @@ window.KALUPUR = window.KALUPUR || {};
         cr.mesh.rotation.x += dt * 7;
         if (Math.random() < 0.6) K.Physics.spawnDust(cr.pos.x, cr.pos.y + 0.18, cr.pos.z, 0xFEF08A);
         if (cr.fuseTimer <= 0) {
-          this.scene.remove(cr.mesh);
+          if (K.Perf) K.Perf.disposeObject(cr.mesh); else this.scene.remove(cr.mesh);
           this.explodeCracker(cr.pos);
           this.crackers.splice(i, 1);
         }
@@ -376,7 +397,7 @@ window.KALUPUR = window.KALUPUR || {};
         sp.mesh.position.addScaledVector(sp.vel, dt);
         sp.mesh.scale.setScalar(Math.max(0.05, sp.life));
         if (sp.life <= 0) {
-          this.scene.remove(sp.mesh);
+          if (K.Perf) K.Perf.disposeObject(sp.mesh); else this.scene.remove(sp.mesh);
           this.sparks.splice(i, 1);
         }
       }
@@ -395,7 +416,7 @@ window.KALUPUR = window.KALUPUR || {};
         db.mesh.rotation.x += db.rotVel.x * dt;
         db.mesh.rotation.y += db.rotVel.y * dt;
         if (db.life <= 0) {
-          this.scene.remove(db.mesh);
+          if (K.Perf) K.Perf.disposeObject(db.mesh); else this.scene.remove(db.mesh);
           this.debris.splice(i, 1);
         }
       }

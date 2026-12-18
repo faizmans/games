@@ -9,38 +9,38 @@ window.KALUPUR = window.KALUPUR || {};
       title: 'ZYRAC',
       sub: 'CUSTOM WEBSITES · MOBILE APPS · SAAS · AI',
       footer: 'zyrac.in  ·  @zyrac__  ·  HANDCRAFTED CODE',
-      bg1: '#090D16', bg2: '#0F172A', accent: '#38BDF8', highlight: '#E29B47'
+      bg1: '#111113', bg2: '#1C1917', accent: '#E85D04', highlight: '#FF7B29', lightCard: false
     },
     {
       kicker: 'NEW IN AHMEDABAD · CLASS 5 TO 12 STUDENTS',
       title: 'AI LAB BY ZYRAC',
       sub: 'PRACTICAL AI TOOLS & SMART STUDY WORKFLOWS',
       footer: 'IN-PERSON COACHING BY FAIZ  ·  zyrac.in',
-      bg1: '#0D111C', bg2: '#132238', accent: '#22D3EE', highlight: '#FACC15'
+      bg1: '#FFFFFF', bg2: '#FFF7ED', accent: '#E85D04', highlight: '#111113', lightCard: true
     },
     {
       kicker: 'NO TEMPLATES. NO WIX. 100% BESPOKE ENGINEERING.',
       title: 'BUILT BY ZYRAC',
       sub: 'WEBSITES · iOS & ANDROID · DESKTOP · AI AUTOMATIONS',
-      footer: 'DM @zyrac__  ·  zyrac.in  ·  AHMEDABAD',
-      bg1: '#0B0F19', bg2: '#1A1328', accent: '#60A5FA', highlight: '#F472B6'
+      footer: 'DM @zyrac__  ·  zyrac.in  ·  AHMEDABAD ↔ DUBAI',
+      bg1: '#111113', bg2: '#23140B', accent: '#E85D04', highlight: '#FFFFFF', lightCard: false
     },
     {
-      kicker: 'GROWING LOCAL BUSINESSES ACROSS AHMEDABAD',
-      title: 'ZYRAC DIGITAL',
+      kicker: 'GROWING LOCAL BUSINESSES · AHMEDABAD TO DUBAI',
+      title: 'ZYRAC GLOBAL',
       sub: 'STOREFRONTS · DASHBOARDS · WHATSAPP AUTOMATION',
-      footer: 'FOUNDED BY FAIZ  ·  OLD CITY TO RIVERFRONT',
-      bg1: '#091117', bg2: '#0F2429', accent: '#34D399', highlight: '#38BDF8'
+      footer: 'FOUNDED BY FAIZ  ·  zyrac.in  ·  @zyrac__',
+      bg1: '#141416', bg2: '#1F1612', accent: '#E85D04', highlight: '#FF7B29', lightCard: false
     }
   ];
 
-  // 5 Unlockable Custom ZYRAC Edition GT Car Liveries (unlocked by completing Studio walk-in clients!)
+  // 5 Unlockable Custom ZYRAC Edition GT Car Liveries (Signature Black & Orange is Default!)
   const ZYRAC_LIVERIES = [
-    { id: 'obsidian_cyan', name: 'Obsidian Cyan (Default)', reqClients: 0, bodyHex: 0x0EA5E9, glowHex: 0x38BDF8, textCol: '#38BDF8' },
-    { id: 'stealth_orange', name: 'Founder Stealth Black & Orange', reqClients: 1, bodyHex: 0x18181B, glowHex: 0xF97316, textCol: '#F97316' },
-    { id: 'apple_titanium', name: 'Liquid Titanium Silver', reqClients: 2, bodyHex: 0xCBD5E1, glowHex: 0x60A5FA, textCol: '#E2E8F0' },
-    { id: 'amdavad_neon', name: 'Amdavad Midnight Purple', reqClients: 3, bodyHex: 0x6D28D9, glowHex: 0xE879F9, textCol: '#E879F9' },
-    { id: 'founder_gold', name: '24K Sandstone Gold Founder', reqClients: 5, bodyHex: 0xE29B47, glowHex: 0xFACC15, textCol: '#FACC15' }
+    { id: 'zyrac_signature', name: 'ZYRAC Signature Black & Orange', reqClients: 0, bodyHex: 0x111113, glowHex: 0xE85D04, textCol: '#E85D04' },
+    { id: 'zyrac_blaze', name: 'ZYRAC Blaze Orange Edition', reqClients: 1, bodyHex: 0xE85D04, glowHex: 0xFFFFFF, textCol: '#FF7B29' },
+    { id: 'zyrac_arctic', name: 'ZYRAC Pure White & Orange', reqClients: 2, bodyHex: 0xF8FAFC, glowHex: 0xE85D04, textCol: '#FFFFFF' },
+    { id: 'zyrac_titanium', name: 'Carbon Graphite Stealth', reqClients: 3, bodyHex: 0x27272A, glowHex: 0xFF7B29, textCol: '#FF7B29' },
+    { id: 'founder_gold', name: '24K Founder Gold & Obsidian', reqClients: 5, bodyHex: 0xE29B47, glowHex: 0xE85D04, textCol: '#FACC15' }
   ];
 
   // Ahmedabad Shop-Owner Walk-In Client Briefs!
@@ -53,110 +53,89 @@ window.KALUPUR = window.KALUPUR || {};
     { name: 'Parent (AI Lab Inquiry)', brief: 'Enroll my Class 9 student into AI Lab by ZYRAC!', skin: '#d99b66', shirt: '#6366F1', pants: '#0F172A' }
   ];
 
-  function drawZyracLogoMark(ctx, cx, cy, size, accentHex) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    const r = size * 0.5;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
-    ctx.strokeStyle = accentHex;
-    ctx.lineWidth = Math.max(3, size * 0.065);
-    ctx.beginPath();
-    ctx.roundRect(-r, -r, size, size, size * 0.22);
-    ctx.fill();
-    ctx.stroke();
-
-    const p = size * 0.26;
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = Math.max(4, size * 0.11);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-p, -p);
-    ctx.lineTo(p, -p);
-    ctx.lineTo(-p, p);
-    ctx.lineTo(p, p);
-    ctx.stroke();
-
-    ctx.fillStyle = accentHex;
-    ctx.beginPath();
-    ctx.arc(p, -p, size * 0.065, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+  function drawZyracLogoMark(ctx, cx, cy, size, mode = 'card') {
+    if (K.Textures && K.Textures.drawZyracLogo) {
+      K.Textures.drawZyracLogo(ctx, cx, cy, size, { mode });
+    }
   }
 
   function createZyracBillboardTexture(slide) {
     return K.Textures.makeCanvasTexture(1024, 384, (ctx, W, H) => {
+      const isLight = !!slide.lightCard;
       const grd = ctx.createLinearGradient(0, 0, W, H);
       grd.addColorStop(0, slide.bg1);
       grd.addColorStop(1, slide.bg2);
       ctx.fillStyle = grd;
       ctx.fillRect(0, 0, W, H);
 
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      ctx.strokeStyle = isLight ? 'rgba(17, 17, 19, 0.06)' : 'rgba(232, 93, 4, 0.10)';
       ctx.lineWidth = 1.5;
       for (let x = 0; x < W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
       for (let y = 0; y < H; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
 
-      ctx.strokeStyle = slide.accent;
+      ctx.strokeStyle = '#E85D04';
       ctx.lineWidth = 8;
       ctx.strokeRect(10, 10, W - 20, H - 20);
-      ctx.fillStyle = slide.accent;
-      ctx.fillRect(10, 10, 14, H - 20);
+      ctx.fillStyle = '#E85D04';
+      ctx.fillRect(10, 10, 18, H - 20);
 
-      drawZyracLogoMark(ctx, 138, H * 0.5, 168, slide.accent);
+      drawZyracLogoMark(ctx, 144, H * 0.5, 176, isLight ? 'light' : 'card');
 
-      const tx = 262;
+      const tx = 266;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
 
-      ctx.fillStyle = slide.highlight;
+      ctx.fillStyle = isLight ? '#E85D04' : '#FF7B29';
       ctx.font = '700 22px "JetBrains Mono", monospace';
       ctx.fillText(slide.kicker, tx, 78);
 
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = isLight ? '#111113' : '#FFFFFF';
       ctx.font = '700 92px "Space Grotesk", sans-serif';
       ctx.fillText(slide.title, tx, 174);
 
-      ctx.fillStyle = '#CBD5E1';
+      ctx.fillStyle = isLight ? '#3F3F46' : '#E4E4E7';
       ctx.font = '600 28px Inter, sans-serif';
       ctx.fillText(slide.sub, tx, 258);
 
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.fillStyle = isLight ? '#111113' : '#E85D04';
       ctx.beginPath();
-      ctx.roundRect(tx, 298, W - tx - 44, 48, 12);
+      if (ctx.roundRect) ctx.roundRect(tx, 298, W - tx - 44, 48, 10);
+      else ctx.rect(tx, 298, W - tx - 44, 48);
       ctx.fill();
-      ctx.fillStyle = slide.accent;
+      ctx.fillStyle = '#FFFFFF';
       ctx.font = '700 22px "JetBrains Mono", monospace';
-      ctx.fillText(slide.footer, tx + 20, 323);
+      ctx.fillText(slide.footer, tx + 22, 323);
     });
   }
 
   function createZyracKioskTexture(variantIdx) {
-    const isLab = variantIdx % 2 === 1;
+    const isLight = variantIdx % 2 === 1;
     return K.Textures.makeCanvasTexture(256, 512, (ctx, W, H) => {
       const grd = ctx.createLinearGradient(0, 0, 0, H);
-      grd.addColorStop(0, '#090D16');
-      grd.addColorStop(1, isLab ? '#112238' : '#131826');
+      grd.addColorStop(0, isLight ? '#FFFFFF' : '#111113');
+      grd.addColorStop(1, isLight ? '#FFF7ED' : '#1F1510');
       ctx.fillStyle = grd;
       ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = isLab ? '#22D3EE' : '#38BDF8';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#E85D04';
+      ctx.lineWidth = 7;
       ctx.strokeRect(8, 8, W - 16, H - 16);
-      drawZyracLogoMark(ctx, W / 2, 118, 116, isLab ? '#22D3EE' : '#38BDF8');
+      drawZyracLogoMark(ctx, W / 2, 118, 122, isLight ? 'light' : 'card');
 
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = isLight ? '#111113' : '#FFFFFF';
       ctx.font = '700 44px "Space Grotesk", sans-serif';
-      ctx.fillText(isLab ? 'AI LAB' : 'ZYRAC', W / 2, 232);
-      ctx.fillStyle = '#E29B47';
+      ctx.fillText(isLight ? 'AI LAB' : 'ZYRAC', W / 2, 232);
+      ctx.fillStyle = '#E85D04';
       ctx.font = '700 18px "JetBrains Mono", monospace';
-      ctx.fillText(isLab ? 'BY ZYRAC · FAIZ' : 'SOFTWARE BY FAIZ', W / 2, 276);
-      ctx.fillStyle = '#CBD5E1';
-      ctx.font = '500 17px Inter, sans-serif';
-      ctx.fillText(isLab ? 'CLASS 5–12 AI' : 'WEBSITES & APPS', W / 2, 336);
-      ctx.fillText(isLab ? 'STUDY WORKFLOWS' : 'SAAS & AI TOOLS', W / 2, 366);
-      ctx.fillText('AHMEDABAD', W / 2, 396);
-      ctx.fillStyle = '#38BDF8';
+      ctx.fillText(isLight ? 'BY ZYRAC · FAIZ' : 'SOFTWARE BY FAIZ', W / 2, 276);
+      ctx.fillStyle = isLight ? '#3F3F46' : '#E4E4E7';
+      ctx.font = '600 17px Inter, sans-serif';
+      ctx.fillText(isLight ? 'CLASS 5–12 AI' : 'WEBSITES & APPS', W / 2, 336);
+      ctx.fillText(isLight ? 'STUDY WORKFLOWS' : 'SAAS & AI TOOLS', W / 2, 366);
+      ctx.fillText('AHMEDABAD · DUBAI', W / 2, 396);
+      ctx.fillStyle = '#E85D04';
+      ctx.fillRect(36, 434, W - 72, 42);
+      ctx.fillStyle = '#FFFFFF';
       ctx.font = '700 20px "JetBrains Mono", monospace';
       ctx.fillText('zyrac.in', W / 2, 456);
     });
@@ -165,27 +144,29 @@ window.KALUPUR = window.KALUPUR || {};
   function createPoleBannerTexture(isLab) {
     return K.Textures.makeCanvasTexture(128, 384, (ctx, W, H) => {
       const grd = ctx.createLinearGradient(0, 0, 0, H);
-      grd.addColorStop(0, '#090D16');
-      grd.addColorStop(1, isLab ? '#172554' : '#0C2438');
+      grd.addColorStop(0, isLab ? '#FFFFFF' : '#111113');
+      grd.addColorStop(1, isLab ? '#FFF7ED' : '#23130A');
       ctx.fillStyle = grd;
       ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = isLab ? '#FACC15' : '#38BDF8';
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#E85D04';
+      ctx.lineWidth = 6;
       ctx.strokeRect(5, 5, W - 10, H - 10);
-      drawZyracLogoMark(ctx, W / 2, 74, 72, isLab ? '#FACC15' : '#38BDF8');
+      drawZyracLogoMark(ctx, W / 2, 76, 76, isLab ? 'light' : 'card');
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = isLab ? '#111113' : '#FFFFFF';
       ctx.font = '700 26px "Space Grotesk", sans-serif';
-      ctx.fillText(isLab ? 'AI LAB' : 'ZYRAC', W / 2, 162);
-      ctx.fillStyle = isLab ? '#FACC15' : '#38BDF8';
+      ctx.fillText(isLab ? 'AI LAB' : 'ZYRAC', W / 2, 164);
+      ctx.fillStyle = '#E85D04';
       ctx.font = '700 14px "JetBrains Mono", monospace';
       ctx.fillText(isLab ? 'CLASS 5–12' : 'BY FAIZ', W / 2, 198);
-      ctx.fillStyle = '#CBD5E1';
+      ctx.fillStyle = isLab ? '#3F3F46' : '#E4E4E7';
       ctx.font = '600 14px Inter, sans-serif';
       ctx.fillText(isLab ? 'AI TOOLS' : 'WEBSITES', W / 2, 246);
       ctx.fillText(isLab ? 'COACHING' : 'APPS · AI', W / 2, 272);
-      ctx.fillStyle = '#38BDF8';
-      ctx.font = '700 16px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#E85D04';
+      ctx.fillRect(14, 320, W - 28, 34);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 15px "JetBrains Mono", monospace';
       ctx.fillText('zyrac.in', W / 2, 338);
     });
   }
@@ -278,16 +259,16 @@ window.KALUPUR = window.KALUPUR || {};
       const g = new THREE.Group();
       g.position.set(x, 0, z);
 
-      const darkMetal = new THREE.MeshStandardMaterial({ color: 0x0B0F19, roughness: 0.30, metalness: 0.78 });
-      const wallInterior = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55, metalness: 0.25 });
-      const glassMat = new THREE.MeshStandardMaterial({ color: 0x38BDF8, roughness: 0.08, metalness: 0.85, transparent: true, opacity: 0.28 });
-      const cyanGlow = new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
+      const darkMetal = new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.26, metalness: 0.76 });
+      const wallInterior = new THREE.MeshStandardMaterial({ color: 0x18181B, roughness: 0.52, metalness: 0.22 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.08, metalness: 0.82, transparent: true, opacity: 0.24 });
+      const cyanGlow = new THREE.MeshBasicMaterial({ color: 0xE85D04 });
       const warmWood = new THREE.MeshStandardMaterial({ color: 0x9A6B42, roughness: 0.65 });
 
       // Sleek Polished Dark-Slate Studio Floor inside HQ (16 x 12)
       const floorTex = T.makeCanvasTexture(256, 256, (ctx, W, H) => {
-        ctx.fillStyle = '#141B29'; ctx.fillRect(0, 0, W, H);
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)'; ctx.lineWidth = 2;
+        ctx.fillStyle = '#141416'; ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(232, 93, 4, 0.18)'; ctx.lineWidth = 2;
         for (let i = 0; i < W; i += 32) {
           ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, H); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(W, i); ctx.stroke();
@@ -330,12 +311,12 @@ window.KALUPUR = window.KALUPUR || {};
 
       // === UPPER TOWER FLOORS (y: 5.2 -> 14.2m) ===
       const upperTex = T.makeCanvasTexture(512, 256, (ctx, W, H) => {
-        ctx.fillStyle = '#111622'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#111113'; ctx.fillRect(0, 0, W, H);
         for (let row = 0; row < 2; row++) {
           for (let col = 0; col < 4; col++) {
             const wx = 20 + col * 122, wy = 24 + row * 114;
-            ctx.fillStyle = '#132A46'; ctx.fillRect(wx, wy, 102, 82);
-            ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 2; ctx.strokeRect(wx, wy, 102, 82);
+            ctx.fillStyle = '#221712'; ctx.fillRect(wx, wy, 102, 82);
+            ctx.strokeStyle = '#E85D04'; ctx.lineWidth = 2.5; ctx.strokeRect(wx, wy, 102, 82);
           }
         }
       });
@@ -355,16 +336,16 @@ window.KALUPUR = window.KALUPUR || {};
       // === INTERIOR 1: GLOWING Z LOGO FEATURE WALL (East Back Wall inside HQ!) ===
       const featTex = T.makeCanvasTexture(512, 256, (ctx, W, H) => {
         const grd = ctx.createLinearGradient(0, 0, W, H);
-        grd.addColorStop(0, '#090D16'); grd.addColorStop(1, '#10213A');
+        grd.addColorStop(0, '#111113'); grd.addColorStop(1, '#1E140E');
         ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
-        ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, W - 16, H - 16);
-        drawZyracLogoMark(ctx, 118, H / 2, 148, '#38BDF8');
+        ctx.strokeStyle = '#E85D04'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, W - 16, H - 16);
+        drawZyracLogoMark(ctx, 118, H / 2, 148, 'card');
         ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 64px "Space Grotesk", sans-serif';
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         ctx.fillText('ZYRAC', 214, 102);
-        ctx.fillStyle = '#38BDF8'; ctx.font = '700 18px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#E85D04'; ctx.font = '700 18px "JetBrains Mono", monospace';
         ctx.fillText('FOUNDED BY FAIZ · zyrac.in', 216, 154);
-        ctx.fillStyle = '#FACC15'; ctx.font = '600 16px Inter, sans-serif';
+        ctx.fillStyle = '#E4E4E7'; ctx.font = '600 16px Inter, sans-serif';
         ctx.fillText('CUSTOM CODE · APPS · AI LAB', 216, 188);
       });
       const featWall = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 3.4), new THREE.MeshBasicMaterial({ map: featTex }));
@@ -380,7 +361,7 @@ window.KALUPUR = window.KALUPUR || {};
         leg.position.set(0, 0.43, lz); deskGrp.add(leg);
       });
       // Dual Glowing Curved Dev Monitors (VS Code + Live ZYRAC Preview!)
-      const mon1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.64, 1.18), new THREE.MeshBasicMaterial({ map: createCodeMonitorTexture('VS CODE · ZYRAC.IN', '#38BDF8') }));
+      const mon1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.64, 1.18), new THREE.MeshBasicMaterial({ map: createCodeMonitorTexture('VS CODE · ZYRAC.IN', '#E85D04') }));
       mon1.position.set(0.25, 1.38, -0.65); mon1.rotation.y = 0.18;
       const mon2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.64, 1.18), new THREE.MeshBasicMaterial({ map: createCodeMonitorTexture('AI AUTOMATION · LIVE', '#4ADE80') }));
       mon2.position.set(0.25, 1.38, 0.65); mon2.rotation.y = -0.18;
@@ -390,7 +371,7 @@ window.KALUPUR = window.KALUPUR || {};
       g.add(deskGrp);
 
       // === INTERIOR 3: AI LAB BY ZYRAC CLASSROOM (North Wing inside HQ!) ===
-      const labScreen = T.createShopBoard('AI LAB BY ZYRAC · CLASS 5–12', 'PRACTICAL AI TOOLS & SMART STUDY WORKFLOWS', '#0B1324', '#FACC15', 7.8, 2.2);
+      const labScreen = T.createZyracBrandedBoard('AI LAB BY ZYRAC · CLASS 5–12', 'PRACTICAL AI TOOLS & SMART STUDY', 7.8, 2.2, { invert: true });
       labScreen.position.set(-0.6, 2.8, -5.45); g.add(labScreen);
 
       [-3.2, -0.4, 2.4].forEach((dx, idx) => {
@@ -409,10 +390,10 @@ window.KALUPUR = window.KALUPUR || {};
       // === INTERIOR 4: ROOFTOP HELIPAD ELEVATOR PAD (SE Corner inside HQ!) ===
       const elevPad = new THREE.Mesh(
         new THREE.RingGeometry(1.05, 1.48, 24),
-        new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
+        new THREE.MeshBasicMaterial({ color: 0xE85D04, transparent: true, opacity: 0.90, side: THREE.DoubleSide })
       );
       elevPad.rotation.x = -Math.PI / 2; elevPad.position.set(5.8, 0.20, 4.4); g.add(elevPad);
-      const elevSign = T.createShopBoard('ROOFTOP HELIPAD LIFT', 'PRESS T → ZYRAC AIR-1 CHOPPER', '#090D16', '#38BDF8', 3.4, 0.85);
+      const elevSign = T.createZyracBrandedBoard('ROOFTOP HELIPAD LIFT', 'PRESS T → ZYRAC AIR-1 CHOPPER', 3.4, 0.85);
       elevSign.position.set(5.8, 2.35, 5.42); elevSign.rotation.y = Math.PI; g.add(elevSign);
 
       // Interactive Consultation Ring inside HQ!
@@ -428,25 +409,24 @@ window.KALUPUR = window.KALUPUR || {};
       roofDeck.position.y = 14.22; roofDeck.receiveShadow = true; g.add(roofDeck);
 
       const heliTex = T.makeCanvasTexture(512, 512, (ctx, W, H) => {
-        ctx.fillStyle = '#0F172A'; ctx.fillRect(0, 0, W, H);
-        ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 18;
+        ctx.fillStyle = '#111113'; ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#E85D04'; ctx.lineWidth = 18;
         ctx.beginPath(); ctx.arc(W / 2, H / 2, 215, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 10; ctx.setLineDash([28, 16]);
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 8; ctx.setLineDash([26, 16]);
         ctx.beginPath(); ctx.arc(W / 2, H / 2, 185, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 210px "Space Grotesk", sans-serif';
+        drawZyracLogoMark(ctx, W / 2, H / 2 - 18, 220, 'dark');
+        ctx.fillStyle = '#E85D04'; ctx.font = 'bold 32px "JetBrains Mono", monospace';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('H', W / 2, H / 2 - 10);
-        ctx.fillStyle = '#38BDF8'; ctx.font = 'bold 34px "JetBrains Mono", monospace';
         ctx.fillText('ZYRAC HELIPAD · AIR-1', W / 2, H - 56);
       });
       const helipadDisc = new THREE.Mesh(new THREE.CircleGeometry(5.3, 32), new THREE.MeshBasicMaterial({ map: heliTex }));
       helipadDisc.rotation.x = -Math.PI / 2; helipadDisc.position.set(-0.5, 14.50, 0); g.add(helipadDisc);
 
-      // 8 Blinking Cyan Perimeter Helipad Lights
+      // 8 Blinking ZYRAC Orange Perimeter Helipad Lights
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
-        const lMat = new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
+        const lMat = new THREE.MeshBasicMaterial({ color: 0xE85D04 });
         const l = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), lMat);
         l.position.set(-0.5 + Math.cos(a) * 5.45, 14.58, Math.sin(a) * 5.45);
         g.add(l);
@@ -459,8 +439,9 @@ window.KALUPUR = window.KALUPUR || {};
 
       // Rotating 3D Glowing Z Monogram Mast shifted neatly to NE roof corner so Helipad is 100% clear!
       const emblemTex = T.makeCanvasTexture(256, 256, (ctx, W, H) => {
-        ctx.fillStyle = '#090D16'; ctx.fillRect(0, 0, W, H);
-        drawZyracLogoMark(ctx, W / 2, H / 2, 224, '#38BDF8');
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#E85D04'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, W - 12, H - 12);
+        drawZyracLogoMark(ctx, W / 2, H / 2, 224, 'light');
       });
       const emblemBox = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 2.6), new THREE.MeshBasicMaterial({ map: emblemTex }));
       emblemBox.position.set(6.2, 18.2, -4.4); g.add(emblemBox);
@@ -468,24 +449,24 @@ window.KALUPUR = window.KALUPUR || {};
 
       const holoRing = new THREE.Mesh(
         new THREE.TorusGeometry(3.2, 0.08, 10, 32),
-        new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.72 })
+        new THREE.MeshBasicMaterial({ color: 0xE85D04, transparent: true, opacity: 0.78 })
       );
       holoRing.position.set(6.2, 18.2, -4.4); holoRing.rotation.x = Math.PI / 2.6; g.add(holoRing);
       this.holoRing = holoRing;
 
       const skyBeam = new THREE.Mesh(
         new THREE.CylinderGeometry(0.85, 1.9, 44, 16, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+        new THREE.MeshBasicMaterial({ color: 0xE85D04, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
       );
       skyBeam.position.set(6.2, 37, -4.4); g.add(skyBeam);
 
       const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 2.4, 10), darkMetal);
       pedestal.position.set(6.2, 15.6, -4.4); g.add(pedestal);
 
-      // Exterior Fascia Signage
-      const frontBoard = T.createShopBoard('ZYRAC STUDIO · WALK IN!', 'CUSTOM WEBSITES · AI LAB · ROOFTOP HELIPAD', '#090D16', '#38BDF8', 11.4, 2.2);
+      // Exterior Fascia Signage (Official ZYRAC Black + Orange + White + Logo!)
+      const frontBoard = T.createZyracBrandedBoard('ZYRAC STUDIO · WALK IN!', 'CUSTOM WEBSITES · AI LAB · HELIPAD', 11.4, 2.2);
       frontBoard.position.set(-8.15, 5.4, 0); frontBoard.rotation.y = -Math.PI / 2; g.add(frontBoard);
-      const labBoard = T.createShopBoard('AI LAB BY ZYRAC · CLASS 5–12', 'PRACTICAL AI COACHING · AHMEDABAD', '#0B1324', '#FACC15', 13.6, 2.2);
+      const labBoard = T.createZyracBrandedBoard('AI LAB BY ZYRAC · CLASS 5–12', 'PRACTICAL AI COACHING · zyrac.in', 13.6, 2.2, { invert: true });
       labBoard.position.set(0, 5.4, 6.15); g.add(labBoard);
 
       scene.add(g);
@@ -663,8 +644,8 @@ window.KALUPUR = window.KALUPUR || {};
     // =====================================================================
     makeBillboardPanel(w, h, doubleSided = true) {
       const grp = new THREE.Group();
-      const frameMat = new THREE.MeshStandardMaterial({ color: 0x0F172A, metalness: 0.82, roughness: 0.25 });
-      const ledMat = new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x111113, metalness: 0.82, roughness: 0.24 });
+      const ledMat = new THREE.MeshBasicMaterial({ color: 0xE85D04 });
       this.ledBorders.push(ledMat);
 
       const box = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, h + 0.6, 0.45), frameMat);
@@ -771,9 +752,9 @@ window.KALUPUR = window.KALUPUR || {};
 
     buildZyracAirship(scene) {
       const g = new THREE.Group();
-      const hullMat = new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.25, metalness: 0.65 });
-      const finMat = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.35, metalness: 0.72 });
-      const cyanMat = new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
+      const hullMat = new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.24, metalness: 0.68 });
+      const finMat = new THREE.MeshStandardMaterial({ color: 0x1C1917, roughness: 0.32, metalness: 0.72 });
+      const cyanMat = new THREE.MeshBasicMaterial({ color: 0xE85D04 });
       this.ledBorders.push(cyanMat);
 
       const body = new THREE.Mesh(new THREE.SphereGeometry(5.2, 24, 16), hullMat);
@@ -797,7 +778,7 @@ window.KALUPUR = window.KALUPUR || {};
       const rightScreen = new THREE.Mesh(new THREE.PlaneGeometry(16.5, 5.6), scrMat);
       rightScreen.position.set(5.32, 0, 0); rightScreen.rotation.y = Math.PI / 2;
       g.add(leftScreen, rightScreen);
-      const noseBeacon = K.Textures.createGlowSprite('#38BDF8');
+      const noseBeacon = K.Textures.createGlowSprite('#E85D04');
       noseBeacon.scale.set(6.5, 6.5, 1); noseBeacon.position.set(0, 0, 14.5); g.add(noseBeacon);
 
       g.position.set(-80, 48, -20);
@@ -807,8 +788,8 @@ window.KALUPUR = window.KALUPUR || {};
 
     buildZyracRiverYacht(scene) {
       const g = new THREE.Group();
-      const hullMat = new THREE.MeshStandardMaterial({ color: 0x0B0F19, roughness: 0.2, metalness: 0.72 });
-      const cyanMat = new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
+      const hullMat = new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.2, metalness: 0.72 });
+      const cyanMat = new THREE.MeshBasicMaterial({ color: 0xE85D04 });
       this.ledBorders.push(cyanMat);
       [-1.4, 1.4].forEach((px) => {
         const pontoon = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.65, 9.5), hullMat);
@@ -828,11 +809,11 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     buildDeliveryDrones(scene) {
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0F172A, metalness: 0.78, roughness: 0.25 });
-      const cyanMat = new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x111113, metalness: 0.78, roughness: 0.25 });
+      const cyanMat = new THREE.MeshBasicMaterial({ color: 0xE85D04 });
       const pkgTex = K.Textures.makeCanvasTexture(128, 128, (ctx, W, H) => {
-        ctx.fillStyle = '#090D16'; ctx.fillRect(0, 0, W, H);
-        drawZyracLogoMark(ctx, W / 2, H / 2, 110, '#38BDF8');
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+        drawZyracLogoMark(ctx, W / 2, H / 2, 110, 'light');
       });
       const pkgMat = new THREE.MeshBasicMaterial({ map: pkgTex });
       const routes = [
@@ -877,17 +858,24 @@ window.KALUPUR = window.KALUPUR || {};
         }
       });
 
-      const sideBadge = K.Textures.createShopBoard('ZYRAC · zyrac.in', 'SOFTWARE BY FAIZ', '#090D16', '#38BDF8', 1.65, 0.34);
+      const sideBadge = K.Textures.createZyracBrandedBoard('ZYRAC · zyrac.in', 'SOFTWARE BY FAIZ', 1.68, 0.36);
       sideBadge.position.set(1.05, 0.46, 0.05); sideBadge.rotation.y = Math.PI / 2;
       const sideBadgeL = sideBadge.clone();
       sideBadgeL.position.set(-1.05, 0.46, 0.05); sideBadgeL.rotation.y = -Math.PI / 2;
 
-      const glowMat = new THREE.MeshBasicMaterial({ color: liv.glowHex, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+      const hoodTex = K.Textures.makeCanvasTexture(128, 128, (ctx, W, H) => {
+        drawZyracLogoMark(ctx, W / 2, H / 2, 118, 'card');
+      }, 'zyrac_gt_hood_emblem');
+      const hoodEmblem = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.64), new THREE.MeshBasicMaterial({ map: hoodTex, transparent: true }));
+      hoodEmblem.rotation.x = -Math.PI / 2;
+      hoodEmblem.position.set(0, 0.84, 1.25);
+
+      const glowMat = new THREE.MeshBasicMaterial({ color: liv.glowHex, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
       this.zyracCarGlowMat = glowMat;
       const underGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.4), glowMat);
       underGlow.rotation.x = -Math.PI / 2; underGlow.position.y = 0.14;
 
-      vObj.mesh.add(sideBadge, sideBadgeL, underGlow);
+      vObj.mesh.add(sideBadge, sideBadgeL, hoodEmblem, underGlow);
       this.zyracCar = vObj;
     },
 
@@ -897,15 +885,27 @@ window.KALUPUR = window.KALUPUR || {};
       const sx = K.Player.position.x + Math.sin(yaw) * 4.8;
       const sz = K.Player.position.z + Math.cos(yaw) * 4.8;
       const tmp = { x: sx, z: sz };
-      K.Physics.resolveCircleWorld(tmp, 1.6, null);
-      const gi = K.Riverfront ? K.Riverfront.getGroundInfo(tmp.x, tmp.z, K.Player.position.y) : { y: 0 };
+      K.Physics.resolveCircleWorld(tmp, 1.6, null, K.Player.position.y);
+      const gi = K.Riverfront ? K.Riverfront.getGroundInfo(tmp.x, tmp.z, K.Player.position.y) : { y: 0.125 };
+      const activeCity = K.World ? K.World.activeCity : 'ahmedabad';
+      const activeRoot = (K.World && K.World.getActiveRoot) ? K.World.getActiveRoot() : this.scene;
       if (!this.zyracCar) {
-        this.spawnZyracEditionCar(this.scene, tmp.x, tmp.z);
+        this.spawnZyracEditionCar(activeRoot, tmp.x, tmp.z);
       } else {
+        if (this.zyracCar.mesh && activeRoot && this.zyracCar.mesh.parent !== activeRoot) {
+          activeRoot.add(this.zyracCar.mesh);
+        }
+        this.zyracCar.city = activeCity;
         this.zyracCar.position.set(tmp.x, gi.y, tmp.z);
         this.zyracCar.vel.set(0, 0, 0);
+        this.zyracCar.vy = 0;
         this.zyracCar.rotationY = yaw;
-        this.zyracCar.flatTires = false;
+        if (K.Physics && K.Physics.repairVehicle) K.Physics.repairVehicle(this.zyracCar);
+        else this.zyracCar.flatTires = false;
+        if (this.zyracCar.mesh) {
+          this.zyracCar.mesh.position.set(tmp.x, gi.y, tmp.z);
+          this.zyracCar.mesh.rotation.set(0, yaw, 0, 'YXZ');
+        }
       }
       K.UI.showToast('Summoned ZYRAC Edition GT (by Faiz)! Press E / RIDE to drive!');
     },
@@ -958,15 +958,15 @@ window.KALUPUR = window.KALUPUR || {};
             wc.rig.root.rotation.y = Math.PI / 2;
             if (K.Characters.applyRealisticGait) K.Characters.applyRealisticGait(wc.rig, 0, 0, t, { blend: 0 });
           } else if (wc.state === 'leaving') {
-            this.scene.remove(wc.rig.root);
+            if (K.Perf) K.Perf.disposeObject(wc.rig.root); else this.scene.remove(wc.rig.root);
             this.walkinClient = null;
             this.walkinRespawnTimer = 4.0;
           }
         }
       }
 
-      // Blinking Cyan Perimeter Helipad Lights
-      const pulseHeli = Math.sin(t * 5.0) > 0 ? 0x38BDF8 : 0x0C4A6E;
+      // Blinking ZYRAC Orange Perimeter Helipad Lights
+      const pulseHeli = Math.sin(t * 5.0) > 0 ? 0xE85D04 : 0x5C2202;
       for (let i = 0; i < this.helipadLights.length; i++) this.helipadLights[i].color.setHex(pulseHeli);
 
       if (this.rotEmblem) {

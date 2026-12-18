@@ -384,7 +384,7 @@ window.KALUPUR = window.KALUPUR || {};
     buildStuntRamp(scene, x, z, rotY, w, l, h) {
       const ramp = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, l), new THREE.MeshStandardMaterial({ color: 0xE29B47, roughness: 0.55, metalness: 0.35 }));
       ramp.position.set(x, h * 0.42, z); ramp.rotation.set(-0.34, rotY, 0, 'YXZ'); ramp.castShadow = true; scene.add(ramp);
-      K.Physics.stuntRamps.push({ x, z, radius: Math.max(w, l) * 0.65, launchVy: 9.2 });
+      K.Physics.stuntRamps.push({ x, z, radius: Math.max(w, l) * 0.65, launchVy: 9.2, dirX: Math.sin(rotY), dirZ: Math.cos(rotY) });
     },
 
     addStreetLamp(scene, x, z) {
@@ -1033,6 +1033,7 @@ window.KALUPUR = window.KALUPUR || {};
 
     // Public Signal Query for Accurate Traffic Vehicle Red-Light Stopping!
     isRedLightAhead(x, z, fx, fz) {
+      if (K.World && K.World.isDubai()) return false;
       for (let i = 0; i < this.trafficSignals.length; i++) {
         const s = this.trafficSignals[i];
         const dx = s.x - x, dz = s.z - z;

@@ -198,6 +198,11 @@ window.KALUPUR = window.KALUPUR || {};
       });
     },
 
+    resetForCitySwitch() {
+      this.cancelAutopilot();
+      this.spotIndex = 0;
+    },
+
     setActive(on) {
       this.active = !!on;
       this.cancelAutopilot();

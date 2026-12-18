@@ -175,8 +175,28 @@ window.KALUPUR = window.KALUPUR || {};
         return { y: RIVER_BED_Y, slopeX: 0, slopeZ: 0, surface: 'riverbed' };
       }
 
-      // 7. Standard City / Upper Promenade Ground
-      return { y: 0.0, slopeX: 0, slopeZ: 0, surface: 'ground' };
+      // 7. Standard City Asphalt / Sidewalk / Upper Promenade Ground (y = 0.125m on roads & pavements!)
+      return { y: this.getRoadSurfaceY(x, z, K.KALUPUR_ROADS), slopeX: 0, slopeZ: 0, surface: 'ground' };
+    },
+
+    getRoadSurfaceY(x, z, roads) {
+      if (!roads) return 0.0;
+      for (let i = 0; i < roads.length; i++) {
+        const rd = roads[i];
+        const hw = (rd.width || 10) * 0.5 + 1.8;
+        const hwSq = hw * hw;
+        const pts = rd.pts;
+        for (let j = 0; j < pts.length - 1; j++) {
+          const ax = pts[j][0], az = pts[j][1];
+          const bx = pts[j + 1][0], bz = pts[j + 1][1];
+          const abx = bx - ax, abz = bz - az;
+          const l2 = abx * abx + abz * abz || 1;
+          const t = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / l2));
+          const dx = x - (ax + t * abx), dz = z - (az + t * abz);
+          if (dx * dx + dz * dz <= hwSq) return 0.125;
+        }
+      }
+      return 0.0;
     },
 
     // Physical Guardrails on Atal Bridge, Road Bridge, and Riverfront Retaining Walls
@@ -1065,7 +1085,7 @@ window.KALUPUR = window.KALUPUR || {};
         lt.mesh.position.y += lt.vy * dt;
         lt.mesh.position.x += Math.sin(t + lt.phase) * 0.8 * dt;
         if (lt.life <= 0) {
-          this.scene.remove(lt.mesh);
+          if (K.Perf) K.Perf.disposeObject(lt.mesh); else this.scene.remove(lt.mesh);
           this.lanterns.splice(i, 1);
         }
       }

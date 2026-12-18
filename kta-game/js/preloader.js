@@ -3,53 +3,41 @@ window.KALUPUR = window.KALUPUR || {};
 (function (K) {
   'use strict';
 
-  const DESKTOP_FIELD_NOTES = [
-    'Press H near Tankshal Market or Kalupur Tower — pedestrians step aside for your horn.',
-    'Walk straight through the sliding glass doors of ZYRAC HQ to ship client websites or take the lift to the rooftop helipad.',
-    'Board the 3-Car Blue Line Metro via the glowing street escalators near Ahmedabad Junction.',
-    'Switch to Street View [G] for 360-degree eye-level walking, optical zoom, and cockpit driving.',
-    'Automated traffic & KTR Rixa Patrol follow real roads via A* routing — while you can drive anywhere! Built purely for play & entertainment.',
-    'Fly direct from Kalupur (AMD) to Dubai (DXB) via Phone → Travel or SVPI Airport Gate — even ship your KTR Turbo Rixa #01!'
+  const COCKPIT_TIPS = K.IS_MOBILE ? [
+    'Tap HORN or WIPER right here — or hit START ENGINE when meter drops!',
+    'Menu button (top-right) flies you straight from Ahmedabad to Dubai.',
+    'COOL mode keeps Retina HD razor-sharp while keeping your phone cool.',
+    'Hold DRIFT or hit ramps in KTR Turbo Rixa #01 for live cash combos!'
+  ] : [
+    'Click glass for WIPER or hit HORN — press [Enter] to fire the engine!',
+    'Hop into KTR Turbo Rixa #01 [E] or fly direct to Burj Khalifa, Dubai.',
+    'Walk into ZYRAC Studio HQ [T] or take the lift to the Rooftop Helipad.',
+    'Press [G] for 360° Street View, [C] for Mini-Drone Cam, [U] for Weather.'
   ];
 
-  const MOBILE_FIELD_NOTES = [
-    'Touch anywhere on the bottom-left to walk — push past the outer ring to auto-sprint.',
-    'Drag anywhere on the screen to look 360° around Kalupur — double-tap to recenter the camera.',
-    'Tap the circular minimap anytime to open the full map and fast-travel to Atal Bridge, ZYRAC HQ, or Kankaria Lake.',
-    'While driving, slide your left thumb across the arrows or tap STICK for smooth analog steering.',
-    'Walk into ZYRAC HQ through the sliding glass doors and tap ACT to ship websites or ride up to the helipad.',
-    'Tap Fly Dubai in Menu or Phone → Travel to explore Burj Khalifa, Palm Jumeirah & Dubai Marina! Cool Mode keeps phones ice-cold.'
-  ];
+  // Authentic 7-segment display bitmasks [a, b, c, d, e, f, g]
+  const SEG_MAP = {
+    '0': [1, 1, 1, 1, 1, 1, 0],
+    '1': [0, 1, 1, 0, 0, 0, 0],
+    '2': [1, 1, 0, 1, 1, 0, 1],
+    '3': [1, 1, 1, 1, 0, 0, 1],
+    '4': [0, 1, 1, 0, 0, 1, 1],
+    '5': [1, 0, 1, 1, 0, 1, 1],
+    '6': [1, 0, 1, 1, 1, 1, 1],
+    '7': [1, 1, 1, 0, 0, 0, 0],
+    '8': [1, 1, 1, 1, 1, 1, 1],
+    '9': [1, 1, 1, 1, 0, 1, 1]
+  };
 
-  const FIELD_NOTES = K.IS_MOBILE ? MOBILE_FIELD_NOTES : DESKTOP_FIELD_NOTES;
-
-  // Key blueprint landmarks highlighted on the live drafting canvas
-  const MAP_PINS = [
-    { label: 'KALUPUR TOWER', x: -6, z: -68, col: '#E29B47', major: true },
-    { label: 'ZYRAC HQ', x: 24, z: -40, col: '#38BDF8', major: true },
-    { label: 'ATAL BRIDGE', x: -350, z: 22, col: '#38BDF8', major: true },
-    { label: 'AHMEDABAD JN', x: 204, z: 48, col: '#F4F1EA', major: true },
-    { label: 'KANKARIA LAKE', x: 274, z: 312, col: '#22D3EE', major: true },
-    { label: 'MANEK CHOWK', x: -44, z: 196, col: '#F97316', major: false },
-    { label: 'MANDIR 1822', x: -146, z: -86, col: '#F5B041', major: false },
-    { label: 'DARWAZA', x: 145, z: -112, col: '#D95D39', major: false },
-    { label: 'TANKSHAL', x: -76, z: 84, col: '#E29B47', major: false },
-    { label: 'JHULTA MINARA', x: 186, z: 168, col: '#E29B47', major: false }
-  ];
-
-  // Citizen crowd cluster centers that ripple onto the blueprint when people load
-  const CITIZEN_CLUSTERS = [
-    { x: -10, z: -62, n: 10 },
-    { x: -104, z: 70, n: 10 },
-    { x: 142, z: 106, n: 8 },
-    { x: 186, z: 50, n: 10 },
-    { x: -44, z: 188, n: 11 },
-    { x: -62, z: -146, n: 7 },
-    { x: -142, z: -62, n: 6 },
-    { x: 36, z: 124, n: 7 },
-    { x: -350, z: 22, n: 7 },
-    { x: 274, z: 312, n: 8 },
-    { x: 24, z: -40, n: 6 }
+  // Polygon paths for a single crisp beveled 7-segment digit (32x40 cell)
+  const SEG_POLYS = [
+    '5,2 25,2 22,6 8,6',       // a (top)
+    '26,3 29,6 27,18 23,16',   // b (top-right)
+    '25,21 27,34 23,37 21,23', // c (bottom-right)
+    '5,38 23,38 20,34 8,34',   // d (bottom)
+    '4,21 8,23 6,34 2,36',     // e (bottom-left)
+    '5,3 9,6 7,17 3,19',       // f (top-left)
+    '6,19 24,19 22,22 7,22'    // g (middle)
   ];
 
   const Preloader = {
@@ -60,43 +48,44 @@ window.KALUPUR = window.KALUPUR || {};
     canvas: null,
     ctx: null,
     startTime: 0,
-
+    lastNow: 0,
     targetPct: 0,
     displayPct: 0,
-    stageIdx: 0,
-    stats: { landmarks: 0, people: 0, vehicles: 0, modules: 0 },
-    targetStats: { landmarks: 0, people: 0, vehicles: 0, modules: 0 },
-    citizenDots: [],
-    noteIdx: 0,
-    noteTimer: null,
+    lastRenderedInt: -1,
+    cssW: 0,
+    cssH: 0,
+    tipIdx: 0,
+    tipTimer: null,
     onEnterCallback: null,
+
+    // Interactive Cockpit Physics State
+    parallaxX: 0,
+    parallaxY: 0,
+    targetParX: 0,
+    targetParY: 0,
+    charmAngle: 0.12,
+    charmVel: 0,
+    wiperActive: false,
+    wiperPhase: 0,
+    wiperAngle: -1.18,
+    highBeamAlpha: 0,
+    droplets: [],
+    ledCells: [],
+    segElems: [],
 
     init() {
       this.active = true;
       this.ready = false;
       this.dismissed = false;
       this.startTime = performance.now();
+      this.lastNow = this.startTime;
       this.targetPct = 4;
       this.displayPct = 0;
-      this.stageIdx = 0;
+      this.lastRenderedInt = -1;
 
-      // Pre-generate deterministic citizen coordinates for the live crowd ripple layer
-      this.citizenDots = [];
-      let seed = 1337;
-      const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-      CITIZEN_CLUSTERS.forEach((cl) => {
-        for (let i = 0; i < cl.n; i++) {
-          const ang = rand() * Math.PI * 2;
-          const rad = 4 + rand() * 24;
-          this.citizenDots.push({
-            x: cl.x + Math.cos(ang) * rad,
-            z: cl.z + Math.sin(ang) * rad,
-            delay: rand() * 0.85,
-            phase: rand() * Math.PI * 2,
-            isHero: i === 0 && rand() > 0.55
-          });
-        }
-      });
+      this.buildLedStrip();
+      this.buildSevenSegmentSvg();
+      this.seedDroplets();
 
       this.canvas = document.getElementById('pre-blueprint-canvas');
       if (this.canvas) {
@@ -105,38 +94,57 @@ window.KALUPUR = window.KALUPUR || {};
         window.addEventListener('resize', () => { if (this.active) this.resizeCanvas(); });
       }
 
-      // Bind Enter Kalupur button & keyboard shortcut
-      const enterBtn = document.getElementById('pre-enter-btn');
-      if (enterBtn) {
-        enterBtn.addEventListener('click', () => this.enterWorld());
+      // Interactive Windshield: Tap glass to sweep wiper, move pointer for cockpit parallax!
+      const bay = document.getElementById('pre-windshield-bay');
+      if (bay) {
+        bay.addEventListener('pointermove', (e) => {
+          const r = bay.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) {
+            const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+            const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+            this.charmVel += (nx - this.targetParX) * 1.6;
+            this.targetParX = nx;
+            this.targetParY = ny;
+          }
+        }, { passive: true });
+        bay.addEventListener('click', (e) => {
+          if (e.target && e.target.closest('a, button')) return;
+          this.triggerWiper(true);
+        });
       }
+
+      const wiperBtn = document.getElementById('pre-wiper-btn');
+      if (wiperBtn) wiperBtn.addEventListener('click', () => this.triggerWiper(true));
+
+      const hornBtn = document.getElementById('pre-horn-btn');
+      if (hornBtn) hornBtn.addEventListener('click', () => this.triggerHorn());
+
+      const enterBtn = document.getElementById('pre-enter-btn');
+      if (enterBtn) enterBtn.addEventListener('click', () => this.enterWorld());
+
       window.addEventListener('keydown', (e) => {
-        if (!this.active || !this.ready || this.dismissed) return;
-        if (e.code === 'Enter' || e.code === 'Space') {
+        if (!this.active || this.dismissed) return;
+        if (this.ready && (e.code === 'Enter' || e.code === 'Space')) {
           e.preventDefault();
           this.enterWorld();
+        } else if (e.code === 'KeyH') {
+          this.triggerHorn();
         }
       });
 
-      // Thermal mode selector pills right inside the preloader
       ['cool', 'balanced', 'ultra'].forEach((modeId) => {
         const btn = document.getElementById(`pre-perf-${modeId}`);
         if (!btn) return;
         btn.addEventListener('click', () => {
           if (K.Perf) K.Perf.setMode(modeId, true);
           this.syncPerfPills(modeId);
+          this.playClickTone(540, true);
         });
       });
 
-      // Rotate authentic Kalupur field notes
-      this.renderFieldNote();
-      this.noteTimer = setInterval(() => {
-        if (!this.active) { clearInterval(this.noteTimer); return; }
-        this.noteIdx = (this.noteIdx + 1) % FIELD_NOTES.length;
-        this.renderFieldNote();
-      }, 4200);
+      // Kick off one welcoming initial wiper sweep as the windshield clears!
+      setTimeout(() => { if (this.active) this.triggerWiper(false); }, 320);
 
-      // Start smooth blueprint drafting loop
       const loop = (now) => {
         if (!this.active) return;
         this.renderFrame(now);
@@ -145,30 +153,151 @@ window.KALUPUR = window.KALUPUR || {};
       this.rafId = requestAnimationFrame(loop);
     },
 
+    buildLedStrip() {
+      const strip = document.getElementById('pre-led-strip');
+      if (!strip) return;
+      strip.innerHTML = '';
+      this.ledCells = [];
+      for (let i = 0; i < 20; i++) {
+        const d = document.createElement('span');
+        d.className = 'pre-led-cell' + (i >= 17 ? ' is-peak' : '');
+        strip.appendChild(d);
+        this.ledCells.push(d);
+      }
+    },
+
+    buildSevenSegmentSvg() {
+      const svg = document.getElementById('pre-seg-svg');
+      if (!svg) return;
+      const NS = 'http://www.w3.org/2000/svg';
+      svg.innerHTML = '';
+      this.segElems = [];
+      for (let d = 0; d < 3; d++) {
+        const grp = document.createElementNS(NS, 'g');
+        grp.setAttribute('transform', `translate(${d * 36 + 2}, 0)`);
+        const polys = [];
+        for (let s = 0; s < 7; s++) {
+          const p = document.createElementNS(NS, 'polygon');
+          p.setAttribute('points', SEG_POLYS[s]);
+          p.setAttribute('fill', '#1E1815');
+          grp.appendChild(p);
+          polys.push(p);
+        }
+        svg.appendChild(grp);
+        this.segElems.push(polys);
+      }
+      this.updateSevenSegment(0);
+    },
+
+    updateSevenSegment(num) {
+      const clamped = Math.max(0, Math.min(100, Math.round(num)));
+      if (clamped === this.lastRenderedInt) return;
+      this.lastRenderedInt = clamped;
+
+      const str = String(clamped).padStart(3, '0');
+      for (let d = 0; d < 3; d++) {
+        const mask = SEG_MAP[str[d]] || SEG_MAP['0'];
+        const isLeadingZero = (d === 0 && clamped < 100) || (d === 1 && clamped < 10);
+        const polys = this.segElems[d];
+        if (!polys) continue;
+        for (let s = 0; s < 7; s++) {
+          if (isLeadingZero) {
+            polys[s].setAttribute('fill', '#161312');
+          } else {
+            polys[s].setAttribute('fill', mask[s] ? (clamped === 100 ? '#FFFFFF' : '#E85D04') : '#1E1815');
+          }
+        }
+      }
+
+      const pctEl = document.getElementById('pre-pct-num');
+      if (pctEl) pctEl.textContent = String(clamped);
+      const barEl = document.getElementById('pre-bar-fill');
+      if (barEl) barEl.style.width = `${clamped}%`;
+
+      const litCount = Math.round((clamped / 100) * this.ledCells.length);
+      for (let i = 0; i < this.ledCells.length; i++) {
+        this.ledCells[i].classList.toggle('is-lit', i < litCount);
+      }
+    },
+
+    seedDroplets() {
+      this.droplets = [];
+      for (let i = 0; i < 34; i++) {
+        this.droplets.push({
+          nx: 0.06 + Math.random() * 0.88,
+          ny: 0.14 + Math.random() * 0.78,
+          r: 1.4 + Math.random() * 2.4,
+          alpha: 0.22 + Math.random() * 0.35
+        });
+      }
+    },
+
+    triggerWiper(fromUser = false) {
+      if (this.wiperActive) return;
+      this.wiperActive = true;
+      this.wiperPhase = 0;
+      this.charmVel += (Math.random() > 0.5 ? 1 : -1) * 1.4;
+      const btn = document.getElementById('pre-wiper-btn');
+      if (btn) {
+        btn.classList.add('is-pressed');
+        setTimeout(() => btn.classList.remove('is-pressed'), 220);
+      }
+      this.playClickTone(320, fromUser);
+    },
+
+    triggerHorn() {
+      this.highBeamAlpha = 1.0;
+      this.charmVel += (Math.random() > 0.5 ? 1 : -1) * 3.8;
+      const btn = document.getElementById('pre-horn-btn');
+      if (btn) {
+        btn.classList.add('is-pressed');
+        setTimeout(() => btn.classList.remove('is-pressed'), 220);
+      }
+      try {
+        if (K.AudioFX && K.AudioFX.horn) K.AudioFX.horn('Auto-Rickshaw');
+      } catch (_) {}
+      try {
+        if (K.IS_MOBILE && navigator && navigator.vibrate) navigator.vibrate(18);
+      } catch (_) {}
+    },
+
+    playClickTone(freq, allowUnlock = false) {
+      try {
+        if (!K.AudioFX || K.AudioFX.muted) return;
+        const c = allowUnlock && K.AudioFX.ensure ? K.AudioFX.ensure() : K.AudioFX.ctx;
+        if (!c) return;
+        const fire = () => {
+          const osc = c.createOscillator(), g = c.createGain();
+          osc.connect(g); g.connect(K.AudioFX.getOut ? K.AudioFX.getOut() : c.destination);
+          const now = c.currentTime;
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(freq, now);
+          g.gain.setValueAtTime(0.032, now);
+          g.gain.exponentialRampToValueAtTime(0.0005, now + 0.045);
+          osc.start(now); osc.stop(now + 0.05);
+        };
+        if (c.state === 'suspended' && allowUnlock) {
+          c.resume().then(fire).catch(() => {});
+        } else if (c.state === 'running') {
+          fire();
+        }
+      } catch (_) {}
+    },
+
     resizeCanvas() {
       if (!this.canvas) return;
-      const rect = this.canvas.parentElement.getBoundingClientRect();
+      const bay = this.canvas.parentElement;
+      const rect = bay ? bay.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight * 0.55 };
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.max(260, Math.floor(rect.width));
-      const h = Math.max(190, Math.floor(rect.height));
-      if (this.canvas.width !== w * dpr || this.canvas.height !== h * dpr) {
-        this.canvas.width = w * dpr;
-        this.canvas.height = h * dpr;
+      const w = Math.max(240, Math.floor(rect.width));
+      const h = Math.max(150, Math.floor(rect.height));
+      if (this.canvas.width !== Math.floor(w * dpr) || this.canvas.height !== Math.floor(h * dpr)) {
+        this.canvas.width = Math.floor(w * dpr);
+        this.canvas.height = Math.floor(h * dpr);
       }
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.cssW = w;
       this.cssH = h;
-    },
-
-    renderFieldNote() {
-      const el = document.getElementById('pre-field-note');
-      if (!el) return;
-      el.style.opacity = '0';
-      setTimeout(() => {
-        if (!el) return;
-        el.textContent = FIELD_NOTES[this.noteIdx];
-        el.style.opacity = '1';
-      }, 180);
     },
 
     syncPerfPills(activeMode) {
@@ -178,39 +307,18 @@ window.KALUPUR = window.KALUPUR || {};
       });
     },
 
-    // Yield 1 real animation frame so browser paints smooth drafting progress between heavy 3D builds!
     nextFrame() {
       return new Promise((resolve) => {
-        requestAnimationFrame(() => setTimeout(resolve, 14));
+        requestAnimationFrame(() => setTimeout(resolve, 12));
       });
     },
 
-    setStage(pct, codeTag, headline, subline, stageIdx, statPatch) {
+    setStage(pct, _codeTag, headline, subline) {
       this.targetPct = Math.max(this.targetPct, Math.min(100, pct));
-      if (typeof stageIdx === 'number') this.stageIdx = stageIdx;
-      if (statPatch) Object.assign(this.targetStats, statPatch);
-
-      const tagEl = document.getElementById('pre-stage-code');
       const headEl = document.getElementById('pre-stage-title');
       const subEl = document.getElementById('pre-stage-sub');
-      if (tagEl) tagEl.textContent = codeTag;
-      if (headEl) headEl.textContent = headline;
-      if (subEl) subEl.textContent = subline;
-
-      // Append concise ledger entry
-      const logEl = document.getElementById('pre-ledger-list');
-      if (logEl) {
-        // Mark previous active item as done
-        logEl.querySelectorAll('.pre-ledger-item.is-active').forEach((n) => {
-          n.classList.remove('is-active');
-          n.classList.add('is-done');
-        });
-        const row = document.createElement('div');
-        row.className = 'pre-ledger-item is-active';
-        row.innerHTML = `<span class="pre-led-dot"></span><span class="pre-led-code">${codeTag}</span><span class="pre-led-txt">${headline}</span>`;
-        logEl.appendChild(row);
-        while (logEl.children.length > 5) logEl.removeChild(logEl.firstChild);
-      }
+      if (headEl && headline) headEl.textContent = headline.toUpperCase();
+      if (subEl && subline) subEl.textContent = subline;
     },
 
     markReady(onEnter) {
@@ -218,277 +326,322 @@ window.KALUPUR = window.KALUPUR || {};
       this.targetPct = 100;
       this.onEnterCallback = onEnter;
       if (K.Perf) this.syncPerfPills(K.Perf.mode);
-      const coolBtn = document.getElementById('pre-perf-cool');
-      if (coolBtn && K.IS_MOBILE) coolBtn.textContent = 'Cool · Best';
 
-      const logEl = document.getElementById('pre-ledger-list');
-      if (logEl) {
-        logEl.querySelectorAll('.pre-ledger-item.is-active').forEach((n) => {
-          n.classList.remove('is-active');
-          n.classList.add('is-done');
-        });
-      }
+      // Flip the physical FOR HIRE metal flag DOWN to HIRED!
+      const flag = document.getElementById('pre-meter-flag');
+      const flagTxt = document.getElementById('pre-flag-text');
+      const lamp = document.getElementById('pre-meter-lamp');
+      const stTxt = document.getElementById('pre-meter-state');
+      if (flag) flag.classList.add('is-down');
+      if (flagTxt) flagTxt.textContent = 'HIRED';
+      if (lamp) lamp.classList.add('is-hired');
+      if (stTxt) stTxt.textContent = 'READY';
 
-      const tagEl = document.getElementById('pre-stage-code');
       const headEl = document.getElementById('pre-stage-title');
       const subEl = document.getElementById('pre-stage-sub');
-      if (tagEl) tagEl.textContent = 'READY · 380001';
-      if (headEl) headEl.textContent = 'Kalupur Theft Rixa Is Live';
-      if (subEl) subEl.textContent = K.IS_MOBILE ? 'Touch controls, Cool thermal mode & 110+ citizens ready.' : 'All 31 modules, Kalupur + Dubai dual-realm engine, Right-Hand Drive & Anti-Heat governor compiled.';
+      if (headEl) headEl.textContent = 'METER DOWN · READY';
+      if (subEl) subEl.textContent = COCKPIT_TIPS[0];
+
+      this.tipTimer = setInterval(() => {
+        if (!this.active) { clearInterval(this.tipTimer); return; }
+        this.tipIdx = (this.tipIdx + 1) % COCKPIT_TIPS.length;
+        if (subEl) subEl.textContent = COCKPIT_TIPS[this.tipIdx];
+      }, 4200);
 
       const enterBtn = document.getElementById('pre-enter-btn');
-      const perfBox = document.getElementById('pre-perf-row');
       if (enterBtn) {
         enterBtn.disabled = false;
         enterBtn.classList.add('is-ready');
       }
-      if (perfBox) perfBox.classList.add('is-ready');
+      this.charmVel += 2.2;
     },
 
     enterWorld() {
       if (!this.ready || this.dismissed) return;
       this.dismissed = true;
-
-      // Unlock WebAudio cleanly on this real user gesture!
-      try { if (K.AudioFX) K.AudioFX.ensure(); } catch (_) {}
+      try {
+        if (K.AudioFX) {
+          K.AudioFX.ensure();
+          if (K.AudioFX.missionComplete) K.AudioFX.missionComplete();
+        }
+      } catch (_) {}
+      try {
+        if (K.IS_MOBILE && navigator && navigator.vibrate) navigator.vibrate([18, 25, 32]);
+      } catch (_) {}
 
       const root = document.getElementById('zyrac-preloader');
       if (root) root.classList.add('is-exiting');
       document.body.classList.remove('preloader-active');
 
-      if (typeof this.onEnterCallback === 'function') {
-        this.onEnterCallback();
-      }
+      if (typeof this.onEnterCallback === 'function') this.onEnterCallback();
 
       setTimeout(() => {
         this.active = false;
         if (this.rafId) cancelAnimationFrame(this.rafId);
-        if (this.noteTimer) clearInterval(this.noteTimer);
+        if (this.tipTimer) clearInterval(this.tipTimer);
         if (root) root.remove();
-      }, 760);
+      }, 560);
     },
 
-    // =====================================================================
-    // LIVE ARCHITECTURAL CARTOGRAPHY BLUEPRINT RENDERER (REAL MAP GEOMETRY!)
-    // =====================================================================
     renderFrame(now) {
-      // Smoothly ease displayed percentage & telemetry counters
-      this.displayPct += (this.targetPct - this.displayPct) * 0.14;
-      if (this.targetPct === 100 && this.displayPct > 99.6) this.displayPct = 100;
+      const dt = Math.min(0.05, Math.max(0.004, (now - this.lastNow) * 0.001));
+      this.lastNow = now;
+      const t = (now - this.startTime) * 0.001;
 
-      const pctRound = Math.round(this.displayPct);
-      const pctEl = document.getElementById('pre-pct-num');
-      const barEl = document.getElementById('pre-bar-fill');
-      if (pctEl) pctEl.textContent = String(pctRound).padStart(3, '0');
-      if (barEl) barEl.style.width = `${this.displayPct.toFixed(1)}%`;
+      this.displayPct += (this.targetPct - this.displayPct) * Math.min(1, dt * 8.5);
+      if (this.targetPct === 100 && this.displayPct > 99.4) this.displayPct = 100;
+      this.updateSevenSegment(this.displayPct);
 
-      ['landmarks', 'people', 'vehicles', 'modules'].forEach((k) => {
-        this.stats[k] += (this.targetStats[k] - this.stats[k]) * 0.18;
-        const el = document.getElementById(`pre-stat-${k}`);
-        if (el) el.textContent = Math.round(this.stats[k]);
-      });
+      // Update cockpit parallax & hanging charm pendulum physics
+      this.parallaxX += (this.targetParX - this.parallaxX) * Math.min(1, dt * 6);
+      this.parallaxY += (this.targetParY - this.parallaxY) * Math.min(1, dt * 6);
+      const bump = Math.sin(t * 2.9) * 0.18 + Math.sin(t * 7.1) * 0.06;
+      const charmAcc = -24 * this.charmAngle - 2.6 * this.charmVel + bump;
+      this.charmVel += charmAcc * dt;
+      this.charmAngle = Math.max(-0.68, Math.min(0.68, this.charmAngle + this.charmVel * dt));
+
+      // Update high-beam decay
+      if (this.highBeamAlpha > 0) this.highBeamAlpha = Math.max(0, this.highBeamAlpha - dt * 2.6);
+
+      // Update windshield wiper arc (-1.18 rad -> +1.18 rad -> -1.18 rad)
+      if (this.wiperActive) {
+        this.wiperPhase += dt * 1.55;
+        if (this.wiperPhase >= 1) {
+          this.wiperActive = false;
+          this.wiperPhase = 0;
+          this.wiperAngle = -1.18;
+        } else {
+          const swing = Math.sin(this.wiperPhase * Math.PI);
+          this.wiperAngle = -1.18 + swing * 2.36;
+        }
+      }
 
       if (!this.ctx || !this.cssW) return;
-      const ctx = this.ctx;
-      const W = this.cssW, H = this.cssH;
-      const t = (now - this.startTime) * 0.001;
-      const p = this.displayPct / 100;
+      const ctx = this.ctx, W = this.cssW, H = this.cssH;
+      const px = this.parallaxX * 14;
+      const py = this.parallaxY * 7;
+      const vpX = W * 0.5 - px;
+      const horY = H * 0.56 - py;
 
-      ctx.clearRect(0, 0, W, H);
+      // 1. Crisp Architectural Twilight Sky (Matte Charcoal -> Terracotta -> Vivid ZYRAC Orange Horizon)
+      const sky = ctx.createLinearGradient(0, 0, 0, horY + 10);
+      sky.addColorStop(0.0, '#0B0B0E');
+      sky.addColorStop(0.54, '#18141A');
+      sky.addColorStop(0.84, '#4B1F0F');
+      sky.addColorStop(1.0, '#E85D04');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
 
-      // Fit world bounds [-535..485] x [-195..470] cleanly with aspect preservation
-      const worldMinX = -535, worldW = 1020;
-      const worldMinZ = -195, worldH = 665;
-      const pad = Math.min(W, H) * 0.09;
-      const scale = Math.min((W - pad * 2) / worldW, (H - pad * 2) / worldH);
-      const ox = (W - worldW * scale) * 0.5;
-      const oy = (H - worldH * scale) * 0.5;
-      const toXY = (wx, wz) => [ox + (wx - worldMinX) * scale, oy + (wz - worldMinZ) * scale];
+      // Clean Geometric Setting Sun Disc behind Kalupur Horizon
+      const sunR = Math.min(W, H) * 0.14;
+      ctx.fillStyle = 'rgba(232, 93, 4, 0.34)';
+      ctx.beginPath(); ctx.arc(vpX, horY, sunR * 1.65, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FF7B29';
+      ctx.beginPath(); ctx.arc(vpX, horY, sunR * 0.72, Math.PI, 0); ctx.fill();
 
-      // 1. Subtle Architectural Drafting Grid
-      ctx.strokeStyle = 'rgba(244, 241, 234, 0.045)';
-      ctx.lineWidth = 1;
-      const step = 28;
+      // Subtle Crisp Stars in upper sky
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+      for (let i = 0; i < 24; i++) {
+        const sx = ((i * 89.7) % W);
+        const sy = ((i * 37.3) % (horY * 0.52));
+        ctx.globalAlpha = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(t * 1.8 + i));
+        ctx.fillRect(sx, sy, 1.5, 1.5);
+      }
+      ctx.globalAlpha = 1;
+
+      // 2. Horizon Landmarks: Old City Pols (Left) · Kalupur Tower (Center) · Atal Arch & Burj Spire (Right)
+      const sScale = Math.min(1.0, H / 380);
+      ctx.fillStyle = '#0E0E12';
+      ctx.fillRect(0, horY, W, H - horY);
+
+      // Stepped Old City Rooftops
+      for (let i = 0; i < 16; i++) {
+        const bx = (i / 16) * W - px * 0.4;
+        const bw = W / 15;
+        const bh = (18 + ((i * 41) % 38)) * sScale;
+        ctx.fillStyle = '#111115';
+        ctx.fillRect(bx, horY - bh, bw, bh + 2);
+      }
+
+      // Kalupur Clock Tower centered near vanishing point
+      const ktX = vpX - W * 0.08;
+      const ktH = 66 * sScale;
+      ctx.fillStyle = '#09090B';
+      ctx.fillRect(ktX - 9 * sScale, horY - ktH, 18 * sScale, ktH + 2);
       ctx.beginPath();
-      for (let gx = (W % step) * 0.5; gx < W; gx += step) { ctx.moveTo(gx, 0); ctx.lineTo(gx, H); }
-      for (let gy = (H % step) * 0.5; gy < H; gy += step) { ctx.moveTo(0, gy); ctx.lineTo(W, gy); }
+      ctx.moveTo(ktX - 11 * sScale, horY - ktH);
+      ctx.lineTo(ktX, horY - ktH - 18 * sScale);
+      ctx.lineTo(ktX + 11 * sScale, horY - ktH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(ktX, horY - ktH * 0.72, 3.6 * sScale, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Atal Bridge Geometric Rib Arch (Mid-Right)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(vpX + W * 0.06, horY);
+      ctx.quadraticCurveTo(vpX + W * 0.22, horY - 40 * sScale, vpX + W * 0.36, horY);
       ctx.stroke();
 
-      // 2. Stage >= 0.08: Sabarmati River Contour & Kankaria Lake Basin
-      const waterProg = Math.max(0, Math.min(1, (p - 0.05) / 0.25));
-      if (waterProg > 0) {
-        const [rx0, ry0] = toXY(-418, -185);
-        const [rx1, ry1] = toXY(-282, 240);
-        ctx.fillStyle = `rgba(56, 189, 248, ${(0.09 * waterProg).toFixed(3)})`;
-        ctx.fillRect(rx0, ry0, rx1 - rx0, (ry1 - ry0) * waterProg);
-        ctx.strokeStyle = `rgba(56, 189, 248, ${(0.34 * waterProg).toFixed(3)})`;
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.moveTo(rx0, ry0); ctx.lineTo(rx0, ry0 + (ry1 - ry0) * waterProg);
-        ctx.moveTo(rx1, ry0); ctx.lineTo(rx1, ry0 + (ry1 - ry0) * waterProg);
-        ctx.stroke();
-
-        // Kankaria Circular Lake + Naginawadi Island
-        const [kx, ky] = toXY(274, 312);
-        const kr = 82 * scale;
-        ctx.fillStyle = `rgba(56, 189, 248, ${(0.08 * waterProg).toFixed(3)})`;
-        ctx.beginPath(); ctx.arc(kx, ky, kr, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * waterProg); ctx.stroke();
-        if (waterProg > 0.85) {
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(226, 155, 71, 0.55)';
-          ctx.beginPath(); ctx.arc(kx, ky, 23 * scale, 0, Math.PI * 2); ctx.stroke();
-        }
+      // Burj Khalifa Needle Silhouette (Far Right)
+      const bkX = vpX + W * 0.39;
+      ctx.fillStyle = '#09090B';
+      ctx.fillRect(bkX - 7 * sScale, horY - 38 * sScale, 14 * sScale, 40 * sScale);
+      ctx.fillRect(bkX - 4 * sScale, horY - 68 * sScale, 8 * sScale, 32 * sScale);
+      ctx.fillRect(bkX - 1.5 * sScale, horY - 102 * sScale, 3 * sScale, 36 * sScale);
+      if (Math.sin(t * 4) > 0) {
+        ctx.fillStyle = '#E85D04';
+        ctx.beginPath(); ctx.arc(bkX, horY - 103 * sScale, 2.2, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 3. Stage >= 0.14: Real Kalupur Road Network Drafting Itself Stroke-by-Stroke!
-      const roadProg = Math.max(0, Math.min(1, (p - 0.12) / 0.34));
-      if (roadProg > 0 && K.KALUPUR_ROADS) {
-        const totalRoads = K.KALUPUR_ROADS.length;
-        const drawnFloat = roadProg * totalRoads;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        for (let i = 0; i < totalRoads; i++) {
-          const frac = Math.max(0, Math.min(1, drawnFloat - i));
-          if (frac <= 0) break;
-          const rd = K.KALUPUR_ROADS[i];
-          ctx.strokeStyle = rd.divider ? 'rgba(226, 155, 71, 0.58)' : 'rgba(244, 241, 234, 0.28)';
-          ctx.lineWidth = Math.max(1.1, rd.width * scale * 0.42);
+      // 3. 1ST-PERSON PERSPECTIVE KALUPUR ROAD (Scrolling smoothly into the horizon!)
+      const roadWBot = W * 0.92;
+      const roadWTop = W * 0.07;
+      ctx.fillStyle = '#151519';
+      ctx.beginPath();
+      ctx.moveTo(vpX - roadWTop * 0.5, horY);
+      ctx.lineTo(vpX + roadWTop * 0.5, horY);
+      ctx.lineTo(vpX + roadWBot * 0.5, H);
+      ctx.lineTo(vpX - roadWBot * 0.5, H);
+      ctx.closePath();
+      ctx.fill();
+
+      // High-Beam Headlight Cone on Road when HORN is tapped!
+      if (this.highBeamAlpha > 0.01) {
+        const hb = ctx.createLinearGradient(vpX, H, vpX, horY);
+        hb.addColorStop(0, `rgba(255, 245, 214, ${0.46 * this.highBeamAlpha})`);
+        hb.addColorStop(1, 'rgba(255, 245, 214, 0)');
+        ctx.fillStyle = hb;
+        ctx.beginPath();
+        ctx.moveTo(vpX - roadWTop * 0.9, horY);
+        ctx.lineTo(vpX + roadWTop * 0.9, horY);
+        ctx.lineTo(vpX + roadWBot * 0.44, H);
+        ctx.lineTo(vpX - roadWBot * 0.44, H);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Crisp Perspective Curb Lines (ZYRAC Orange Left/Right Edge Stripes)
+      ctx.strokeStyle = 'rgba(232, 93, 4, 0.72)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(vpX - roadWTop * 0.5, horY); ctx.lineTo(vpX - roadWBot * 0.5, H);
+      ctx.moveTo(vpX + roadWTop * 0.5, horY); ctx.lineTo(vpX + roadWBot * 0.5, H);
+      ctx.stroke();
+
+      // Scrolling Depth-Projected Center Dashes + Passing Streetlamps!
+      const speed = this.ready ? 1.35 : 0.72;
+      const scroll = (t * speed) % 1;
+      for (let i = 0; i < 8; i++) {
+        const z1 = (i + (1 - scroll)) / 8;
+        const z2 = Math.min(1, z1 + 0.055);
+        const y1 = horY + Math.pow(z1, 2.2) * (H - horY);
+        const y2 = horY + Math.pow(z2, 2.2) * (H - horY);
+        const w1 = 1 + Math.pow(z1, 2.0) * 6;
+
+        // Center road dash
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.fillRect(vpX - w1 * 0.5, y1, w1, Math.max(1.5, y2 - y1));
+
+        // Left & Right Streetlamp Poles rushing past!
+        const edgeX = (roadWTop * 0.5 + (roadWBot * 0.5 - roadWTop * 0.5) * Math.pow(z1, 2.2)) * 1.06;
+        const poleH = (12 + Math.pow(z1, 2.0) * 95) * sScale;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = 1 + z1 * 1.4;
+        [-1, 1].forEach((side) => {
+          const lx = vpX + side * edgeX;
           ctx.beginPath();
-          const segs = rd.pts.length - 1;
-          for (let s = 0; s < segs; s++) {
-            const sFrac = Math.max(0, Math.min(1, frac * segs - s));
-            if (sFrac <= 0) break;
-            const [x1, y1] = toXY(rd.pts[s][0], rd.pts[s][1]);
-            const [x2, y2] = toXY(rd.pts[s + 1][0], rd.pts[s + 1][1]);
-            if (s === 0) ctx.moveTo(x1, y1);
-            ctx.lineTo(x1 + (x2 - x1) * sFrac, y1 + (y2 - y1) * sFrac);
-          }
+          ctx.moveTo(lx, y1);
+          ctx.lineTo(lx, y1 - poleH);
           ctx.stroke();
-        }
-      }
-
-      // 4. Stage >= 0.28: Kalupur Historic Red-Line District Border
-      const borderProg = Math.max(0, Math.min(1, (p - 0.26) / 0.24));
-      if (borderProg > 0 && K.KALUPUR_MAP_BORDER) {
-        const pts = K.KALUPUR_MAP_BORDER;
-        const count = Math.floor(borderProg * (pts.length - 1));
-        ctx.save();
-        ctx.strokeStyle = 'rgba(217, 93, 57, 0.72)';
-        ctx.lineWidth = 1.4;
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        for (let i = 0; i <= count; i++) {
-          const [bx, by] = toXY(pts[i].x, pts[i].z);
-          if (i === 0) ctx.moveTo(bx, by); else ctx.lineTo(bx, by);
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 5. Stage >= 0.44: Atal Foot Overbridge & Underground Blue Line Metro Spine
-      const infraProg = Math.max(0, Math.min(1, (p - 0.42) / 0.20));
-      if (infraProg > 0) {
-        const [ax1, ay1] = toXY(-446, 22);
-        const [ax2, ay2] = toXY(-254, 22);
-        ctx.strokeStyle = '#38BDF8';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(ax1, ay1);
-        ctx.lineTo(ax1 + (ax2 - ax1) * infraProg, ay1);
-        ctx.stroke();
-
-        // Underground Blue Line Metro Spine
-        const [mx1, my1] = toXY(186, -162);
-        const [mx2, my2] = toXY(186, 266);
-        ctx.save();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
-        ctx.lineWidth = 1.6;
-        ctx.setLineDash([5, 4]);
-        ctx.beginPath();
-        ctx.moveTo(mx1, my1);
-        ctx.lineTo(mx1, my1 + (my2 - my1) * infraProg);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 6. Stage >= 0.65: Real Living Kalupur Crowds Rippling onto the Blueprint!
-      const crowdProg = Math.max(0, Math.min(1, (p - 0.64) / 0.24));
-      if (crowdProg > 0) {
-        for (let i = 0; i < this.citizenDots.length; i++) {
-          const cd = this.citizenDots[i];
-          if (crowdProg < cd.delay) continue;
-          const fade = Math.min(1, (crowdProg - cd.delay) * 5);
-          const [cx, cy] = toXY(cd.x + Math.sin(t * 0.9 + cd.phase) * 2.2, cd.z + Math.cos(t * 0.8 + cd.phase) * 2.2);
-          ctx.fillStyle = cd.isHero
-            ? `rgba(250, 204, 21, ${(0.88 * fade).toFixed(3)})`
-            : `rgba(244, 241, 234, ${(0.55 * fade).toFixed(3)})`;
+          ctx.fillStyle = side < 0 ? '#FF7B29' : '#FFF7ED';
           ctx.beginPath();
-          ctx.arc(cx, cy, cd.isHero ? 2.2 : 1.4, 0, Math.PI * 2);
+          ctx.arc(lx - side * 4 * z1, y1 - poleH, 1.2 + z1 * 2.8, 0, Math.PI * 2);
           ctx.fill();
-        }
-      }
-
-      // 7. Stage >= 0.34: Architectural Landmark Pins & Crisp Coordinate Labels
-      const pinProg = Math.max(0, Math.min(1, (p - 0.34) / 0.36));
-      if (pinProg > 0) {
-        const showMajorOnly = W < 420;
-        ctx.font = '600 9px "JetBrains Mono", monospace';
-        ctx.textBaseline = 'middle';
-        MAP_PINS.forEach((pin, idx) => {
-          if (showMajorOnly && !pin.major) return;
-          const threshold = idx / MAP_PINS.length;
-          if (pinProg < threshold) return;
-          const appear = Math.min(1, (pinProg - threshold) * 5);
-          const [px, py] = toXY(pin.x, pin.z);
-
-          // Expanding brass registration ping on first appearance
-          if (appear < 1) {
-            ctx.strokeStyle = pin.col;
-            ctx.globalAlpha = 1 - appear;
-            ctx.lineWidth = 1.2;
-            ctx.beginPath();
-            ctx.arc(px, py, 3 + appear * 14, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.globalAlpha = 1;
-          }
-
-          // Subtle live pulse on ZYRAC HQ & Kalupur Tower
-          if (pin.label === 'ZYRAC HQ' || pin.label === 'KALUPUR TOWER') {
-            const pulse = (t * 0.7 + idx * 0.5) % 1;
-            ctx.strokeStyle = pin.col;
-            ctx.globalAlpha = (1 - pulse) * 0.38;
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.arc(px, py, 4 + pulse * 12, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.globalAlpha = 1;
-          }
-
-          ctx.fillStyle = pin.col;
-          ctx.beginPath();
-          ctx.arc(px, py, pin.major ? 3.2 : 2.3, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Crisp offset drafting label
-          ctx.fillStyle = `rgba(244, 241, 234, ${(0.82 * appear).toFixed(3)})`;
-          const alignRight = pin.x > 160;
-          ctx.textAlign = alignRight ? 'right' : 'left';
-          ctx.fillText(pin.label, px + (alignRight ? -7 : 7), py - 1);
         });
       }
 
-      // 8. Subtle Vertical Architectural Survey Scanline sweeping across blueprint while building
-      if (!this.ready) {
-        const scanX = ((t * 110) % (W + 80)) - 40;
-        const grad = ctx.createLinearGradient(scanX - 36, 0, scanX + 4, 0);
-        grad.addColorStop(0, 'rgba(226, 155, 71, 0)');
-        grad.addColorStop(1, 'rgba(226, 155, 71, 0.14)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(scanX - 36, 0, 40, H);
-        ctx.strokeStyle = 'rgba(226, 155, 71, 0.35)';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(scanX, 0); ctx.lineTo(scanX, H); ctx.stroke();
+      // 4. Windshield Glass Mist Droplets (Wiped away cleanly by the wiper blade!)
+      const pivX = W * 0.5;
+      const pivY = H + 6;
+      const bladeLen = Math.min(W * 0.52, H * 0.88);
+      for (let i = 0; i < this.droplets.length; i++) {
+        const dr = this.droplets[i];
+        const dx = dr.nx * W, dy = dr.ny * H;
+        if (this.wiperActive) {
+          const dist = Math.hypot(dx - pivX, dy - pivY);
+          const ang = Math.atan2(dx - pivX, pivY - dy);
+          if (dist < bladeLen && Math.abs(ang - this.wiperAngle) < 0.18) {
+            dr.alpha = 0.0;
+          }
+        } else if (dr.alpha < 0.34) {
+          dr.alpha = Math.min(0.34, dr.alpha + dt * 0.045);
+        }
+        if (dr.alpha > 0.02) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${dr.alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(dx, dy, dr.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
+
+      // 5. AUTHENTIC BAJAJ RE SINGLE CENTER-MOUNTED WINDSHIELD WIPER BLADE!
+      ctx.save();
+      ctx.translate(pivX, pivY);
+      ctx.rotate(this.wiperAngle);
+      ctx.strokeStyle = '#09090B';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -bladeLen); ctx.stroke();
+      ctx.strokeStyle = '#3F3F46';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(0, -bladeLen * 0.28); ctx.lineTo(0, -bladeLen * 0.98); ctx.stroke();
+      ctx.restore();
+
+      // 6. SWINGING REARVIEW MIRROR & HANGING ZYRAC ORANGE CHARM (REAL PENDULUM PHYSICS!)
+      const mirX = W * 0.5 + px * 0.35;
+      const mirY = Math.max(44, H * 0.14);
+      // Mirror mount stalk
+      ctx.fillStyle = '#09090B';
+      ctx.fillRect(mirX - 3, 0, 6, mirY);
+      // Mirror body housing
+      ctx.fillStyle = '#111113';
+      ctx.strokeStyle = '#2E2E36';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(mirX - 42, mirY - 9, 84, 18, 4);
+      else ctx.rect(mirX - 42, mirY - 9, 84, 18);
+      ctx.fill(); ctx.stroke();
+      // Subtle amber sunset reflection inside mirror glass
+      ctx.fillStyle = 'rgba(232, 93, 4, 0.22)';
+      ctx.fillRect(mirX - 36, mirY - 5, 72, 10);
+
+      // Hanging cord & Official ZYRAC Orange Tag Charm swinging underneath!
+      ctx.save();
+      ctx.translate(mirX, mirY + 9);
+      ctx.rotate(this.charmAngle);
+      const cordLen = Math.min(34, H * 0.13);
+      ctx.strokeStyle = '#D4D4D8';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, cordLen); ctx.stroke();
+      // Sleek matte black & vivid orange tag charm
+      ctx.fillStyle = '#111113';
+      ctx.strokeStyle = '#E85D04';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-10, cordLen, 20, 20, 3);
+      else ctx.rect(-10, cordLen, 20, 20);
+      ctx.fill(); ctx.stroke();
+      if (K.Textures && K.Textures.drawZyracLogo) {
+        K.Textures.drawZyracLogo(ctx, 0, cordLen + 10, 14, { mode: 'dark', border: false });
+      } else {
+        ctx.fillStyle = '#E85D04';
+        ctx.fillRect(-5, cordLen + 8, 10, 4);
+      }
+      ctx.restore();
     }
   };
 

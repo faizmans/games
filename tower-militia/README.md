@@ -1,5 +1,7 @@
 # Jetpack Militia
 
+A game by **Zyrac Software** (black and orange brand) · [zyrac.in](https://zyrac.in) · Instagram [@zyrac___](https://www.instagram.com/zyrac___)
+
 A side-view jetpack shooter for 1 to 6 players, with arenas inspired by Kalupur, Ahmedabad. It runs in the browser with no build step and no server code.
 
 ## Files
@@ -24,7 +26,7 @@ Share the `https://` address it gives you. After an update, upload the new files
 
 ## Playing
 
-1. Enter a name, then choose suit colour, gun, area, weather, match time and bots.
+1. The menu has three tabs: **Play** (name, suit, gun, area, weather, time, bots), **Friends** (host, join, offline) and **Controls** (phone control settings).
 2. **New players:** tap **30-second practice**. **New players:** tap **30-second practice**. **Solo:** tap **Start match**.
 3. **With friends:** the host taps **Host a room** and shares the link, QR code or room code. Friends tap **Join room**. The host then taps **Start match**.
 
@@ -50,7 +52,7 @@ Share the `https://` address it gives you. After an update, upload the new files
 | Emotes | 1, 2, 3 | ☺ |
 | Rematch (host) | Enter | tap the scoreboard |
 
-Settings on the menu change control size and height, fire threshold, auto-aim, left-handed sticks and performance mode.
+**Phone controls:** sticks float under your thumbs (turn this off in the menu to keep them fixed). Menu > Phone controls > **Move and resize buttons** lets you drag any button or stick, resize each one with the slider, and saves your layout on that phone. You can also change overall size, see-through level, auto-aim, left-handed mode and performance mode.
 
 ## Rules
 
@@ -88,7 +90,7 @@ Settings on the menu change control size and height, fire threshold, auto-aim, l
 
 ## Limitations
 
-- Tested in headless Chromium on one machine (two players, room code with a local test server, offline pairing, phone-sized screen). **Not tested on real phones, real networks, iPhone Safari or the public PeerJS service.** Sound has not been listened to.
+- Tested in headless Chromium with simulated phones (six phone and tablet sizes, two-thumb touch, menu tabs, results screen, portrait pause, practice mode, all seven maps in monsoon, room-code and offline multiplayer, drop and rejoin). **Not tested on real phones, real networks, iPhone Safari or the public PeerJS service.** Sound has not been listened to.
 - Room codes need the internet and the free public PeerJS service. Some mobile or office networks block direct connections.
 - The host runs the game and is trusted: there is no cheat protection, and the match ends if the host leaves.
 - Offline players do not rejoin automatically. The offline cache can be cleared by the browser.

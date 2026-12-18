@@ -319,6 +319,7 @@ window.KALUPUR = window.KALUPUR || {};
     init(scene, profile, worldRoot) {
       const heroContainer = worldRoot || scene;
       this.scene = scene;
+      this.worldRoot = heroContainer;
       this.worldHeroes = [];
       this.squadIds = [];
       this.fxList = [];
@@ -407,9 +408,10 @@ window.KALUPUR = window.KALUPUR || {};
       const wh = this.worldHeroes.find((h) => h.id === heroId);
       if (!wh) return;
       const idx = this.squadIds.indexOf(heroId);
+      const homeContainer = this.worldRoot || (K.World && K.World.ahmedabadRoot) || this.scene;
       if (idx !== -1) {
         this.squadIds.splice(idx, 1);
-        if (wh.inVehicle) { wh.inVehicle = false; this.scene.add(wh.rig.root); wh.rig.setSeated(false); }
+        if (wh.inVehicle) { wh.inVehicle = false; homeContainer.add(wh.rig.root); wh.rig.setSeated(false); }
         wh.pos.copy(wh.homePos); wh.rig.root.position.copy(wh.homePos);
         this.refreshHeroBadge(wh, false);
         K.UI.showToast(`${wh.name} returned to ${wh.area}.`);
@@ -418,7 +420,7 @@ window.KALUPUR = window.KALUPUR || {};
       if (this.squadIds.length >= 3) {
         const old = this.worldHeroes.find((h) => h.id === this.squadIds.shift());
         if (old) {
-          if (old.inVehicle) { old.inVehicle = false; this.scene.add(old.rig.root); old.rig.setSeated(false); }
+          if (old.inVehicle) { old.inVehicle = false; homeContainer.add(old.rig.root); old.rig.setSeated(false); }
           old.pos.copy(old.homePos); old.rig.root.position.copy(old.homePos);
           this.refreshHeroBadge(old, false);
         }
@@ -430,7 +432,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     refreshHeroBadge(wh, isSquad) {
-      wh.rig.root.remove(wh.badge);
+      if (K.Perf) K.Perf.disposeObject(wh.badge); else wh.rig.root.remove(wh.badge);
       wh.badge = makeHeroBadge(wh.name, wh.universe, isSquad);
       wh.badge.position.set(0, 2.25, 0);
       wh.rig.root.add(wh.badge);
@@ -622,11 +624,13 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     applyAreaImpact(origin, radius, pushX, pushZ) {
+      const inDubai = !!(K.World && K.World.isDubai());
       if (K.Combat) K.Combat.checkSmashRadius(origin, radius, new THREE.Vector3(pushX, 0, pushZ));
-      K.Map.scatterPigeons(origin, radius + 12);
+      if (!inDubai && K.Map) K.Map.scatterPigeons(origin, radius + 12);
 
-      // Push vehicles & police cruisers in blast radius
-      const allV = K.Player.vehicles.concat(K.Traffic.vehicles).concat(K.PoliceSystem.cruisers);
+      // Push active-city vehicles & police cruisers in blast radius
+      const cityVehs = K.Player.getActiveCityVehicles ? K.Player.getActiveCityVehicles() : K.Player.vehicles;
+      const allV = cityVehs.concat(K.Traffic.vehicles).concat(K.PoliceSystem.cruisers);
       for (let i = 0; i < allV.length; i++) {
         const v = allV[i];
         if (v.isTrain) continue;
@@ -641,8 +645,11 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
 
-      // Knock back nearby ambient pedestrians (skipping hero allies)
-      K.NPCs.ambientList.concat(K.Crowds ? K.Crowds.citizens : []).forEach((hum) => {
+      // Knock back nearby active-city pedestrians (supports both Ahmedabad & Dubai!)
+      const pedPool = inDubai
+        ? (K.Dubai && K.Dubai.citizens ? K.Dubai.citizens : [])
+        : K.NPCs.ambientList.concat(K.Crowds ? K.Crowds.citizens : []);
+      pedPool.forEach((hum) => {
         const dx = hum.pos.x - origin.x, dz = hum.pos.z - origin.z;
         const d = Math.hypot(dx, dz);
         if (d < radius && hum.knockdownTimer <= 0) {
@@ -731,12 +738,15 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
         if (fx.life <= 0) {
-          this.scene.remove(fx.mesh);
+          if (K.Perf) K.Perf.disposeObject(fx.mesh); else this.scene.remove(fx.mesh);
           this.fxList.splice(i, 1);
         }
       }
 
-      // Update All 16 World Heroes & Recruited Hero Squad
+      // World Heroes reside in Ahmedabad — skip updates while exploring Dubai
+      if (K.World && K.World.isDubai()) return;
+
+      // Update All 20 World Heroes & Recruited Hero Squad
       for (let i = 0; i < this.worldHeroes.length; i++) {
         const wh = this.worldHeroes[i];
         if (!wh.rig.root.visible) continue;
@@ -744,7 +754,8 @@ window.KALUPUR = window.KALUPUR || {};
         if (wh.speechTimer > 0) {
           wh.speechTimer -= dt;
           if (wh.speechTimer <= 0 && wh.speechSprite) {
-            wh.rig.root.remove(wh.speechSprite); wh.speechSprite = null;
+            if (K.Perf) K.Perf.disposeObject(wh.speechSprite); else wh.rig.root.remove(wh.speechSprite);
+            wh.speechSprite = null;
           }
         }
 
@@ -752,11 +763,10 @@ window.KALUPUR = window.KALUPUR || {};
         if (sqIdx !== -1) {
           const angleOff = (sqIdx - 1) * 1.1;
           const distBack = 2.6 + sqIdx * 0.7;
-          const target = new THREE.Vector3(
-            K.Player.position.x - Math.sin(K.Player.rotationY + angleOff) * distBack,
-            wh.canFly && this.isFlying ? K.Player.position.y : 0,
-            K.Player.position.z - Math.cos(K.Player.rotationY + angleOff) * distBack
-          );
+          const tx = K.Player.position.x - Math.sin(K.Player.rotationY + angleOff) * distBack;
+          const tz = K.Player.position.z - Math.cos(K.Player.rotationY + angleOff) * distBack;
+          const sqG = K.Riverfront ? K.Riverfront.getGroundInfo(tx, tz, (K.Player.position.y || 0) + 0.5) : { y: 0.125 };
+          const target = new THREE.Vector3(tx, wh.canFly && this.isFlying ? K.Player.position.y : sqG.y, tz);
           const dx = target.x - wh.pos.x, dz = target.z - wh.pos.z, dist = Math.hypot(dx, dz);
           if (dist > 34) {
             wh.pos.copy(target);
@@ -788,7 +798,7 @@ window.KALUPUR = window.KALUPUR || {};
           wh.chatTimer -= dt;
           if (wh.chatTimer <= 0 && d < 14) {
             wh.chatTimer = 11 + Math.random() * 9;
-            if (wh.speechSprite) wh.rig.root.remove(wh.speechSprite);
+            if (wh.speechSprite) { if (K.Perf) K.Perf.disposeObject(wh.speechSprite); else wh.rig.root.remove(wh.speechSprite); }
             const sp = K.Textures.createSpeechSprite(wh.quote);
             sp.position.set(0, 2.72, 0);
             wh.rig.root.add(sp);

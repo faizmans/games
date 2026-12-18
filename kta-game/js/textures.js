@@ -14,8 +14,8 @@ window.KALUPUR = window.KALUPUR || {};
     drawFn(ctx, w, h);
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = K.IS_MOBILE ? 2 : 4;
-    if (cacheKey) TEX_CACHE[cacheKey] = tex;
+    tex.anisotropy = K.IS_MOBILE ? 4 : 8;
+    if (cacheKey) { tex._ktrShared = true; TEX_CACHE[cacheKey] = tex; }
     return tex;
   }
 
@@ -409,8 +409,123 @@ window.KALUPUR = window.KALUPUR || {};
     return sp;
   }
 
+  // Official ZYRAC Brand Palette & Pixel-Exact 3-Band Geometric Z Logo (from favicon-192.png)
+  const ZYRAC_BRAND = {
+    orange: '#E85D04',
+    orangeBright: '#FF7B29',
+    orangeHex: 0xE85D04,
+    black: '#111113',
+    blackHex: 0x111113,
+    white: '#FFFFFF',
+    whiteHex: 0xFFFFFF
+  };
+
+  function drawZyracLogo(ctx, cx, cy, size, opts = {}) {
+    const mode = opts.mode || 'card'; // 'card' (white tile + black/orange Z), 'light' (black/orange Z), 'dark' (white/orange Z)
+    ctx.save();
+    ctx.translate(cx, cy);
+    const half = size * 0.5;
+
+    if (mode === 'card' || mode === 'darkCard') {
+      const r = size * 0.18;
+      ctx.fillStyle = mode === 'darkCard' ? '#111113' : '#FFFFFF';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-half, -half, size, size, r);
+      else ctx.rect(-half, -half, size, size);
+      ctx.fill();
+      if (opts.border !== false) {
+        ctx.strokeStyle = '#E85D04';
+        ctx.lineWidth = Math.max(2, size * 0.055);
+        ctx.stroke();
+      }
+    }
+
+    const s = (mode === 'card' || mode === 'darkCard') ? size * 0.84 : size;
+    const ox = -s * 0.5;
+    const oy = -s * 0.5;
+    const barColor = (mode === 'dark' || mode === 'darkCard') ? '#FFFFFF' : '#111113';
+
+    // 1. Top Slanted Bar (exact vertices from favicon-192.png)
+    ctx.fillStyle = barColor;
+    ctx.beginPath();
+    ctx.moveTo(ox + s * 0.161, oy + s * 0.120);
+    ctx.lineTo(ox + s * 0.854, oy + s * 0.120);
+    ctx.lineTo(ox + s * 0.766, oy + s * 0.354);
+    ctx.lineTo(ox + s * 0.161, oy + s * 0.354);
+    ctx.closePath();
+    ctx.fill();
+
+    // 2. Middle Vivid ZYRAC Orange Zigzag Bar (#E85D04)
+    ctx.fillStyle = '#E85D04';
+    ctx.beginPath();
+    ctx.moveTo(ox + s * 0.161, oy + s * 0.411);
+    ctx.lineTo(ox + s * 0.812, oy + s * 0.411);
+    ctx.lineTo(ox + s * 0.732, oy + s * 0.526);
+    ctx.lineTo(ox + s * 0.854, oy + s * 0.526);
+    ctx.lineTo(ox + s * 0.854, oy + s * 0.604);
+    ctx.lineTo(ox + s * 0.255, oy + s * 0.604);
+    ctx.lineTo(ox + s * 0.339, oy + s * 0.484);
+    ctx.lineTo(ox + s * 0.161, oy + s * 0.484);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Bottom Slanted Bar
+    ctx.fillStyle = barColor;
+    ctx.beginPath();
+    ctx.moveTo(ox + s * 0.250, oy + s * 0.661);
+    ctx.lineTo(ox + s * 0.854, oy + s * 0.661);
+    ctx.lineTo(ox + s * 0.854, oy + s * 0.875);
+    ctx.lineTo(ox + s * 0.161, oy + s * 0.875);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function createZyracBrandedBoard(title, sub, w, h, opts = {}) {
+    const cacheKey = `zyrac_board:${title}|${sub}|${opts.invert ? 1 : 0}`;
+    const tex = makeCanvasTexture(640, 144, (ctx, W, H) => {
+      const darkBg = !opts.invert;
+      const grd = ctx.createLinearGradient(0, 0, W, H);
+      if (darkBg) {
+        grd.addColorStop(0, '#111113');
+        grd.addColorStop(1, '#1C1917');
+      } else {
+        grd.addColorStop(0, '#FFFFFF');
+        grd.addColorStop(1, '#FFF7ED');
+      }
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = '#E85D04';
+      ctx.fillRect(0, 0, 14, H);
+      ctx.strokeStyle = '#E85D04';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+
+      drawZyracLogo(ctx, 74, H * 0.5, 92, { mode: darkBg ? 'card' : 'light', border: false });
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = darkBg ? '#FFFFFF' : '#111113';
+      ctx.font = '700 36px "Space Grotesk", sans-serif';
+      ctx.fillText(title, 138, H * 0.37);
+
+      ctx.fillStyle = '#E85D04';
+      ctx.font = '700 21px "JetBrains Mono", monospace';
+      ctx.fillText(sub, 138, H * 0.72);
+    }, cacheKey);
+    return new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map: tex })
+    );
+  }
+
+  K.ZYRAC_BRAND = ZYRAC_BRAND;
   K.Textures = {
     makeCanvasTexture,
+    drawZyracLogo,
+    createZyracBrandedBoard,
     createShopBoard,
     createOldCityBuildingTexture,
     createSandstoneTexture,

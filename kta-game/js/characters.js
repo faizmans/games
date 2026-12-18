@@ -378,7 +378,8 @@ window.KALUPUR = window.KALUPUR || {};
 
     addVehicleSpec(spec) {
       const mesh = spec.type === 'KTR Turbo Rixa' ? K.Vehicles.buildKtrTurboRixaMesh() : K.Vehicles.buildDetailedVehicleMesh(spec.type, spec.color);
-      mesh.position.set(spec.x, spec.y || 0, spec.z);
+      const initY = spec.y !== undefined ? spec.y : (K.Riverfront ? K.Riverfront.getGroundInfo(spec.x, spec.z, 0.6).y : 0.125);
+      mesh.position.set(spec.x, initY, spec.z);
       mesh.rotation.y = spec.rotationY || 0;
       const cityTag = spec.city || (K.World ? K.World.activeCity : 'ahmedabad');
       const rootTarget = spec.targetRoot || (K.World ? (cityTag === 'dubai' ? K.World.dubaiRoot : K.World.ahmedabadRoot) : this.scene);
@@ -387,10 +388,10 @@ window.KALUPUR = window.KALUPUR || {};
         ...spec,
         city: cityTag,
         mesh,
-        position: new THREE.Vector3(spec.x, spec.y || 0, spec.z),
+        position: new THREE.Vector3(spec.x, initY, spec.z),
         vel: new THREE.Vector3(),
         vy: 0, suspY: 0, suspVel: 0, rotationY: spec.rotationY || 0, steerAngle: 0,
-        isDrifting: false, flatTires: false, lightsOn: true,
+        isDrifting: false, flatTires: false, hp: 100, wrecked: false, lightsOn: true,
         wheels: mesh.userData.wheels, frontWheelPivots: mesh.userData.frontWheelPivots,
         headlights: mesh.userData.headlights, brakeLights: mesh.userData.brakeLights,
         lightBeams: mesh.userData.lightBeams
@@ -482,14 +483,9 @@ window.KALUPUR = window.KALUPUR || {};
         const vIdx = this.vehicles.indexOf(old);
         if (vIdx !== -1) this.vehicles.splice(vIdx, 1);
         if (old.mesh) {
-          if (old.mesh.parent) old.mesh.parent.remove(old.mesh);
+          if (K.Perf && K.Perf.disposeObject) K.Perf.disposeObject(old.mesh);
+          else if (old.mesh.parent) old.mesh.parent.remove(old.mesh);
           else this.scene.remove(old.mesh);
-          old.mesh.traverse((ch) => {
-            if (ch.isMesh) {
-              if (ch.geometry) ch.geometry.dispose();
-              if (ch.material && !Array.isArray(ch.material)) ch.material.dispose();
-            }
-          });
         }
       }
     },
@@ -505,6 +501,14 @@ window.KALUPUR = window.KALUPUR || {};
         return;
       }
       if (typeKey === 'River Cruise') {
+        if (K.World && K.World.isDubai() && K.Dubai && K.Dubai.yacht) {
+          const yt = K.Dubai.yacht;
+          yt.position.set(-152, -0.58, 175);
+          yt.vel.set(0, 0, 0);
+          K.UI.showToast('Dubai Marina Super Yacht docked at Pier! Teleporting you to the Marina...');
+          this.teleport(-132, 175);
+          return;
+        }
         if (K.Riverfront && K.Riverfront.cruiseBoat) {
           const cb = K.Riverfront.cruiseBoat;
           cb.position.set(-312, Math.max(-1.9, K.Flood ? K.Flood.waterLevel : 0), 82);
@@ -531,7 +535,8 @@ window.KALUPUR = window.KALUPUR || {};
       const sz = this.position.z + Math.cos(yaw) * 4.5;
       const tmp = { x: sx, z: sz };
       K.Physics.resolveCircleWorld(tmp, 1.8, null, this.position.y);
-      if (K.Riverfront) K.Riverfront.constrainEntity(tmp, 1.8, null, this.position.y, true);
+      if (K.World && K.World.isDubai() && K.Dubai) K.Dubai.constrainEntity(tmp, 1.8, null, this.position.y);
+      else if (K.Riverfront) K.Riverfront.constrainEntity(tmp, 1.8, null, this.position.y, true);
 
       const gInfo = K.Riverfront ? K.Riverfront.getGroundInfo(tmp.x, tmp.z, this.position.y) : { y: 0 };
       const catalog = {
@@ -615,7 +620,21 @@ window.KALUPUR = window.KALUPUR || {};
             K.UI.syncMobileControlMode();
             return { action: 'bailout', vehicle: v };
           }
-          safePos = v.position.clone().add(new THREE.Vector3(-2.4, 0, 0));
+          // Ledge-safe & height-aware rooftop/ground helicopter exit check
+          const heliOffsets = [
+            new THREE.Vector3(-2.4, 0, 0), new THREE.Vector3(2.4, 0, 0),
+            new THREE.Vector3(0, 0, -2.6), new THREE.Vector3(0, 0, 2.6)
+          ];
+          for (const off of heliOffsets) {
+            const cand = v.position.clone().add(off.applyAxisAngle(new THREE.Vector3(0, 1, 0), v.rotationY));
+            const candG = K.Riverfront ? K.Riverfront.getGroundInfo(cand.x, cand.z, v.position.y + 0.5) : { y: gCheck.y };
+            if (Math.abs(candG.y - gCheck.y) < 1.8 && K.Physics.isSpotClear(cand.x, cand.z, 0.55, v.position.y)) {
+              cand.y = candG.y;
+              safePos = cand;
+              break;
+            }
+          }
+          if (!safePos) safePos = new THREE.Vector3(v.position.x, gCheck.y, v.position.z);
         } else if (v.isDubaiMetro) {
           safePos = new THREE.Vector3(-8.2, 7.5, Math.max(-235, Math.min(225, v.position.z)));
         } else if (v.isMetro) {
@@ -627,14 +646,24 @@ window.KALUPUR = window.KALUPUR || {};
           // Step safely back onto Ahmedabad Junction Platform 1
           safePos = new THREE.Vector3(210.5, 0, Math.max(-50, Math.min(110, v.position.z)));
         } else {
+          const baseG = K.Riverfront ? K.Riverfront.getGroundInfo(v.position.x, v.position.z, v.position.y + 0.4) : { y: v.position.y };
           const sideOffsets = [
             new THREE.Vector3(-1.85, 0, 0), new THREE.Vector3(1.85, 0, 0),
             new THREE.Vector3(0, 0, -2.5), new THREE.Vector3(0, 0, 2.5)
           ];
+          let fallbackClear = null;
           for (const off of sideOffsets) {
             const cand = v.position.clone().add(off.applyAxisAngle(new THREE.Vector3(0, 1, 0), v.rotationY));
-            if (K.Physics.isSpotClear(cand.x, cand.z, 0.5)) { safePos = cand; break; }
+            if (!K.Physics.isSpotClear(cand.x, cand.z, 0.5, v.position.y)) continue;
+            if (!fallbackClear) fallbackClear = cand;
+            const candG = K.Riverfront ? K.Riverfront.getGroundInfo(cand.x, cand.z, v.position.y + 0.5) : { y: baseG.y };
+            if (Math.abs(candG.y - baseG.y) < 1.6) {
+              cand.y = candG.y;
+              safePos = cand;
+              break;
+            }
           }
+          if (!safePos && fallbackClear) safePos = fallbackClear;
         }
         if (!safePos) safePos = v.position.clone();
 
@@ -655,14 +684,14 @@ window.KALUPUR = window.KALUPUR || {};
         const near = this.findNearestVehicle(4.6);
         if (!near) return null;
         if (near.isPolice && near.cops) {
-          near.cops.forEach((c) => near.mesh.remove(c.root));
+          near.cops.forEach((c) => { if (K.Perf) K.Perf.disposeObject(c.root); else near.mesh.remove(c.root); });
           near.cops = [];
           K.PoliceSystem.reportCrime(2);
         }
         if (near.isTraffic) {
           // Street Takeover: eject NPC driver and claim ANY moving AMTS Bus, Auto-Rickshaw, Car, Scooter or Tempo!
           if (near.driverRig) {
-            near.mesh.remove(near.driverRig.root);
+            if (K.Perf) K.Perf.disposeObject(near.driverRig.root); else near.mesh.remove(near.driverRig.root);
             near.driverRig = null;
           }
           const tIdx = K.Traffic.vehicles.indexOf(near);
@@ -672,6 +701,11 @@ window.KALUPUR = window.KALUPUR || {};
           if (!this.vehicles.includes(near)) this.vehicles.push(near);
           K.NPCs.panicNearby(near.position, 14);
           K.UI.showToast(`Hijacked ${near.label}! Driver: "Arey bhai meri gaadi!!"`);
+        }
+        // Reset Ant-Man Giant/Tiny size back to 1.0x when boarding a vehicle so driver fits cleanly inside cabin!
+        if (K.Superheroes && K.Superheroes.antSizeStage !== 0) {
+          K.Superheroes.antSizeStage = 0;
+          if (this.rig && this.rig.root) this.rig.root.scale.setScalar(1.0);
         }
         this.currentVehicle = near;
         this.inVehicle = true;
@@ -705,7 +739,8 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
 
-      K.NPCs.list.concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []).forEach((n) => {
+      const punchPool = (K.World && K.World.isDubai() && K.Dubai) ? (K.Dubai.citizens || []) : K.NPCs.list.concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []);
+      punchPool.forEach((n) => {
         if (!n.inVehicle && n.knockdownTimer <= 0 && n.pos.distanceTo(this.position) < reach) {
           const force = isBat ? 12.5 : 7.8;
           n.knockdownTimer = isBat ? 6.0 : 4.5;
@@ -731,11 +766,14 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     teleport(x, z) {
+      if (K.Aviation && K.Aviation.skydiving) K.Aviation.endSkydive();
+      if (K.Superheroes) K.Superheroes.isFlying = false;
       if (this.currentVehicle) {
         if (this.currentVehicle.isTrain) this.toggleVehicle();
         else {
           this.currentVehicle.position.set(x, 0, z);
           this.currentVehicle.vel.set(0, 0, 0);
+          this.currentVehicle.vy = 0;
           this.currentVehicle.mesh.position.set(x, 0, z);
         }
       }
@@ -743,6 +781,8 @@ window.KALUPUR = window.KALUPUR || {};
       if (this.currentVehicle) { this.currentVehicle.position.y = tpG.y; this.currentVehicle.mesh.position.y = tpG.y; }
       this.position.set(x, tpG.y, z);
       this.vel.set(0, 0, 0);
+      this.vy = 0;
+      this.isGrounded = true;
       if (!this.currentVehicle) this.rig.root.position.copy(this.position);
     },
 
@@ -764,14 +804,27 @@ window.KALUPUR = window.KALUPUR || {};
           v.position.x += v.vel.x * dt;
           v.position.z += v.vel.z * dt;
           const ig = K.Riverfront ? K.Riverfront.getGroundInfo(v.position.x, v.position.z, v.position.y) : { y: 0 };
-          if (!v.isFloating && (v.position.y > ig.y + 0.05 || (v.vy && v.vy > 0))) {
-            v.vy = (v.vy || 0) - 24 * dt;
-            v.position.y += v.vy * dt;
-            if (v.position.y <= ig.y) {
-              v.position.y = ig.y;
-              if (Math.abs(v.vy) > 4.5) { v.vy = -v.vy * 0.28; K.AudioFX.crash(0.45); }
-              else v.vy = 0;
+          if (!v.isFloating) {
+            if (v.position.y > ig.y + 0.08 || (v.vy && v.vy > 0)) {
+              v.vy = (v.vy || 0) - 24 * dt;
+              v.position.y += v.vy * dt;
+              if (v.position.y <= ig.y) {
+                v.position.y = ig.y;
+                if (Math.abs(v.vy) > 4.5) { v.vy = -v.vy * 0.28; K.AudioFX.crash(0.45); }
+                else v.vy = 0;
+              }
+            } else if (Math.abs(v.position.y - ig.y) > 0.004) {
+              v.position.y += (ig.y - v.position.y) * Math.min(1, dt * 14);
+              v.vy = 0;
             }
+          }
+          // Emit light engine smoke on damaged parked vehicles too (low frequency for zero mobile heat)
+          if (typeof v.hp === 'number' && v.hp <= 65 && Math.random() < (v.hp <= 35 ? 0.14 : 0.06)) {
+            const isRearEng = (v.type === 'Auto-Rickshaw' || v.type === 'KTR Turbo Rixa');
+            const eSign = isRearEng ? -1.05 : 1.25;
+            const sx = v.position.x + Math.sin(v.rotationY) * eSign;
+            const sz = v.position.z + Math.cos(v.rotationY) * eSign;
+            K.Physics.spawnDust(sx, (v.position.y || 0) + 0.85, sz, v.hp <= 35 ? 0x27272A : 0x94A3B8);
           }
         }
       }
@@ -863,10 +916,12 @@ window.KALUPUR = window.KALUPUR || {};
           return;
         }
 
-        // Free Auto-Repair at Imtiaz's Garage on Jayanti Dalal Rd
-        if (v.flatTires && Math.hypot(v.position.x + 206, v.position.z - 58) < 7.0) {
-          v.flatTires = false;
-          K.UI.showToast("Imtiaz patched your tires for FREE!");
+        // Free Full Auto-Repair (Engine + Tires) at Imtiaz's Garage on Jayanti Dalal Rd (Ahmedabad only!)
+        const needsImtiaz = v.flatTires || (typeof v.hp === 'number' && v.hp < 96);
+        if (activeCity === 'ahmedabad' && needsImtiaz && Math.hypot(v.position.x + 206, v.position.z - 58) < 7.5) {
+          K.Physics.repairVehicle(v);
+          K.AudioFX.heal();
+          K.UI.showToast("Imtiaz rebuilt your engine & patched tires for FREE!");
         }
 
         const wMode = K.Weather.getMode();
@@ -876,16 +931,19 @@ window.KALUPUR = window.KALUPUR || {};
         let fwdVel = v.vel.x * fwdX + v.vel.z * fwdZ;
         let latVel = v.vel.x * rightX + v.vel.z * rightZ;
 
-        const flatMult = v.flatTires ? 0.52 : 1.0;
+        if (typeof v.hp !== 'number') v.hp = 100;
+        const dmgMult = v.hp <= 0 ? 0.16 : (v.hp <= 35 ? 0.72 : (v.hp <= 65 ? 0.90 : 1.0));
+        const flatMult = (v.flatTires ? 0.52 : 1.0) * dmgMult;
+        const effBoost = v.hp <= 0 ? 1.0 : boost;
         let braking = false;
         if (gas) {
-          fwdVel += v.accel * boost * flatMult * dt;
+          fwdVel += v.accel * effBoost * flatMult * dt;
         } else if (brakeOrRev) {
           if (fwdVel > 0.7) {
             fwdVel -= v.accel * 1.9 * wMode.brakeMult * dt;
             braking = true;
           } else {
-            fwdVel -= v.accel * 0.62 * dt;
+            fwdVel -= v.accel * 0.62 * dmgMult * dt;
           }
         } else {
           fwdVel *= Math.pow(0.24, dt);
@@ -896,7 +954,7 @@ window.KALUPUR = window.KALUPUR || {};
           braking = true;
         }
 
-        const maxSpd = v.maxSpeed * boost * flatMult;
+        const maxSpd = v.maxSpeed * effBoost * flatMult;
         fwdVel = Math.max(-maxSpd * 0.4, Math.min(maxSpd, fwdVel));
 
         // Surface-Aware Pacejka-Inspired Tire Traction (Asphalt vs Wet vs Stone vs Go-Kart Slicks!)
@@ -927,7 +985,22 @@ window.KALUPUR = window.KALUPUR || {};
           K.Map.scatterPigeons(v.position, 14);
         }
         if (v.flatTires && Math.abs(fwdVel) > 3 && Math.random() < 0.35) {
-          K.Physics.spawnDust(v.position.x - fwdX * 1.1, 0.18, v.position.z - fwdZ * 1.1, 0x27272A);
+          K.Physics.spawnDust(v.position.x - fwdX * 1.1, (v.position.y || 0) + 0.18, v.position.z - fwdZ * 1.1, 0x27272A);
+        }
+        // Progressive Engine Smoke & Sparks based on Vehicle Health (Rear hatch on Rixas, Front hood on cars!)
+        if (typeof v.hp === 'number' && v.hp <= 65) {
+          const smokeChance = v.hp <= 0 ? 0.58 : (v.hp <= 35 ? 0.36 : 0.18);
+          if (Math.random() < smokeChance) {
+            const isRearEng = (v.type === 'Auto-Rickshaw' || v.type === 'KTR Turbo Rixa');
+            const eSign = isRearEng ? -1.05 : (v.type === 'AMTS Bus' ? -2.4 : 1.25);
+            const sx = v.position.x + fwdX * eSign + (Math.random() - 0.5) * 0.25;
+            const sz = v.position.z + fwdZ * eSign + (Math.random() - 0.5) * 0.25;
+            const sy = (v.position.y || 0) + (isRearEng ? 0.92 : 0.88);
+            const col = v.hp <= 0
+              ? (Math.random() < 0.32 ? 0xEF4444 : 0x18181B)
+              : (v.hp <= 35 ? (Math.random() < 0.20 ? 0xF97316 : 0x27272A) : 0x94A3B8);
+            K.Physics.spawnDust(sx, sy, sz, col);
+          }
         }
 
         const wobble = v.flatTires && Math.abs(fwdVel) > 3 ? Math.sin(performance.now() * 0.015) * 0.14 : 0;
@@ -974,11 +1047,17 @@ window.KALUPUR = window.KALUPUR || {};
         v.position.x += v.vel.x * dt;
         v.position.z += v.vel.z * dt;
 
-        if (Math.abs(v.position.y) < 0.35 && Math.abs(fwdVel) > 6.5) {
+        v.rampCooldown = Math.max(0, (v.rampCooldown || 0) - dt);
+        const curGroundY = (curG && typeof curG.y === 'number') ? curG.y : 0;
+        if (v.rampCooldown <= 0 && Math.abs(v.position.y - curGroundY) < 0.42 && fwdVel > 6.5) {
           for (let r = 0; r < K.Physics.stuntRamps.length; r++) {
             const rp = K.Physics.stuntRamps[r];
             if (Math.hypot(v.position.x - rp.x, v.position.z - rp.z) < rp.radius) {
-              v.vy = rp.launchVy; v.position.y = 0.08; break;
+              if (rp.dirX !== undefined && (nFwdX * rp.dirX + nFwdZ * rp.dirZ) < 0.45) continue;
+              v.vy = rp.launchVy;
+              v.position.y = Math.max(v.position.y, curGroundY + 0.08);
+              v.rampCooldown = 0.55;
+              break;
             }
           }
         }
@@ -1013,14 +1092,25 @@ window.KALUPUR = window.KALUPUR || {};
 
         if (!v.isFloating) {
           if (v.position.y > gInfo.y + 0.22 || v.vy > 0.5) {
+            v.airTime = (v.airTime || 0) + dt;
             v.vy -= 24 * dt;
             v.position.y += v.vy * dt;
             if (v.position.y <= gInfo.y) {
               v.position.y = gInfo.y;
-              if (v.vy < -4.5) { v.suspVel = Math.max(-4.2, v.vy * 0.34); K.Physics.triggerShake(Math.min(0.48, Math.abs(v.vy) * 0.05)); }
+              if (v.vy < -4.5) {
+                v.suspVel = Math.max(-4.2, v.vy * 0.34);
+                K.Physics.triggerShake(Math.min(0.48, Math.abs(v.vy) * 0.05));
+                if (K.UI && K.UI.haptic) K.UI.haptic(22);
+              }
+              if ((v.airTime || 0) >= 0.48 && K.UI && K.UI.triggerStuntBonus) {
+                const bonus = Math.min(250, Math.round(65 + v.airTime * 110));
+                K.UI.triggerStuntBonus('BIG AIR STUNT', bonus, `${v.airTime.toFixed(1)}s Airtime`);
+              }
+              v.airTime = 0;
               v.vy = 0;
             }
           } else {
+            v.airTime = 0;
             // Hug the bridge arch / ramp deck cleanly and apply uphill/downhill gravitational force!
             v.position.y += (gInfo.y - v.position.y) * Math.min(1, dt * 18);
             v.vy = 0;
@@ -1040,9 +1130,10 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
         v.suspVel += (-95 * v.suspY - 12 * v.suspVel) * dt;
-        v.suspY += v.suspVel * dt;
+        v.suspY = Math.max(-0.02, Math.min(0.18, v.suspY + v.suspVel * dt));
 
-        v.wheels.forEach((w) => (w.rotation.x += fwdVel * dt * 2.5));
+        const wRad = (v.type === 'Scooter') ? 0.26 : (v.type === 'Auto-Rickshaw' || v.type === 'KTR Turbo Rixa' || v.type === 'Go-Kart') ? 0.28 : (v.type === 'Superbike') ? 0.32 : (v.type === 'AMTS Bus' || v.type === 'Desert Buggy') ? 0.44 : 0.34;
+        v.wheels.forEach((w) => (w.rotation.x += (fwdVel * dt) / wRad));
         const forkAngle = v.steerAngle * ((v.type === 'Auto-Rickshaw' || v.type === 'KTR Turbo Rixa') ? 0.82 : 0.65);
         v.frontWheelPivots.forEach((p) => (p.rotation.y = forkAngle));
         if (v.mesh && v.mesh.userData) {
@@ -1063,6 +1154,30 @@ window.KALUPUR = window.KALUPUR || {};
         this.rotationY = v.rotationY;
         this.speed = Math.hypot(v.vel.x, v.vel.z);
         this.isMoving = this.speed > 0.4;
+
+        // Top-Rated Arcade Stunt, Drift & Near-Miss Combo Engine!
+        if (v.isDrifting && Math.abs(latVel) > 2.2) {
+          v.driftSec = (v.driftSec || 0) + dt;
+        } else if ((v.driftSec || 0) >= 0.72) {
+          const dBonus = Math.min(180, Math.round(25 + v.driftSec * 42));
+          if (K.UI && K.UI.triggerStuntBonus) K.UI.triggerStuntBonus('CLEAN DRIFT', dBonus, `${v.driftSec.toFixed(1)}s Slide`);
+          v.driftSec = 0;
+        } else {
+          v.driftSec = Math.max(0, (v.driftSec || 0) - dt * 2.5);
+        }
+        v.nearMissCd = Math.max(0, (v.nearMissCd || 0) - dt);
+        if (this.speed > 17.5 && v.nearMissCd <= 0 && K.Traffic && K.Traffic.vehicles) {
+          const tList = K.Traffic.vehicles;
+          for (let ti = 0; ti < tList.length; ti++) {
+            const tv = tList[ti];
+            const d = Math.hypot(v.position.x - tv.position.x, v.position.z - tv.position.z);
+            if (d > 2.0 && d < 3.45 && Math.abs((v.position.y || 0) - (tv.position.y || 0)) < 1.5) {
+              v.nearMissCd = 2.4;
+              if (K.UI && K.UI.triggerStuntBonus) K.UI.triggerStuntBonus('NEAR MISS', 30, `${Math.round(this.speed * 3.6)} km/h`);
+              break;
+            }
+          }
+        }
 
         // Live Engine RPM Synthesizer Update
         K.AudioFX.updateEngine(this.speed / v.maxSpeed, gas || brakeOrRev, boost > 1);
@@ -1421,11 +1536,11 @@ window.KALUPUR = window.KALUPUR || {};
 
     feed() {
       K.AudioFX.meow('eat'); this.spawnHearts(); this.addBond(30); this.mood = 'Enjoying milk';
-      if (this.bowlMesh) this.scene.remove(this.bowlMesh);
+      if (this.bowlMesh) { if (K.Perf) K.Perf.disposeObject(this.bowlMesh); else this.scene.remove(this.bowlMesh); }
       const bowl = new THREE.Group();
       bowl.add(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0xD95D39, roughness: 0.5 })));
       bowl.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.085, 12), new THREE.MeshBasicMaterial({ color: 0xFFFFFF })));
-      bowl.position.set(this.position.x + 0.32, 0.16, this.position.z + 0.22);
+      bowl.position.set(this.position.x + 0.32, (this.position.y || 0) + 0.06, this.position.z + 0.22);
       this.scene.add(bowl); this.bowlMesh = bowl; this.bowlTimer = 6.5;
     },
 
@@ -1449,6 +1564,14 @@ window.KALUPUR = window.KALUPUR || {};
 
     callToPlayer(pPos) {
       this.fetchingBall = false;
+      if (this.ballMesh) {
+        if (K.Perf) K.Perf.disposeObject(this.ballMesh); else this.scene.remove(this.ballMesh);
+        this.ballMesh = null; this.ballPos = null;
+      }
+      if (this.bowlMesh) {
+        if (K.Perf) K.Perf.disposeObject(this.bowlMesh); else this.scene.remove(this.bowlMesh);
+        this.bowlMesh = null; this.bowlTimer = 0;
+      }
       this.position.set(pPos.x + 1.3, pPos.y || 0, pPos.z + 1.0);
       this.mesh.position.copy(this.position);
       K.AudioFX.meow('purr');
@@ -1457,11 +1580,11 @@ window.KALUPUR = window.KALUPUR || {};
     update(dt, t, player) {
       for (let i = this.hearts.length - 1; i >= 0; i--) {
         const h = this.hearts[i]; h.life -= dt; h.sprite.position.y += h.vy * dt; h.sprite.material.opacity = Math.max(0, h.life);
-        if (h.life <= 0) { this.scene.remove(h.sprite); this.hearts.splice(i, 1); }
+        if (h.life <= 0) { if (K.Perf) K.Perf.disposeObject(h.sprite); else this.scene.remove(h.sprite); this.hearts.splice(i, 1); }
       }
       if (this.bowlTimer > 0) {
         this.bowlTimer -= dt;
-        if (this.bowlTimer <= 0 && this.bowlMesh) { this.scene.remove(this.bowlMesh); this.bowlMesh = null; }
+        if (this.bowlTimer <= 0 && this.bowlMesh) { if (K.Perf) K.Perf.disposeObject(this.bowlMesh); else this.scene.remove(this.bowlMesh); this.bowlMesh = null; }
       }
       if (this.ballMesh && this.ballPos) {
         if (this.ballPos.y > 0.24 || Math.abs(this.ballVel.y) > 0.1) {
@@ -1498,10 +1621,14 @@ window.KALUPUR = window.KALUPUR || {};
       if (this.fetchingBall && this.ballPos) {
         const dx = this.ballPos.x - this.position.x, dz = this.ballPos.z - this.position.z, d = Math.hypot(dx, dz);
         if (d < 0.55) {
-          this.fetchingBall = false; this.scene.remove(this.ballMesh); this.ballMesh = null; this.ballPos = null;
+          this.fetchingBall = false;
+          if (K.Perf) K.Perf.disposeObject(this.ballMesh); else this.scene.remove(this.ballMesh);
+          this.ballMesh = null; this.ballPos = null;
           this.spawnHearts(); this.addBond(15); K.AudioFX.meow('purr'); K.UI.showToast('Your cat brought the ball back!');
         } else {
           this.position.x += (dx / d) * 7.8 * dt; this.position.z += (dz / d) * 7.8 * dt;
+          const fg = K.Riverfront ? K.Riverfront.getGroundInfo(this.position.x, this.position.z, (player.position.y || 0) + 0.5) : { y: 0.125 };
+          this.position.y = fg.y;
           this.rotationY = Math.atan2(dx, dz); this.trotCycle += dt * 18;
           const sw = Math.sin(this.trotCycle) * 0.65;
           this.parts.legs[0].rotation.x = sw; this.parts.legs[1].rotation.x = -sw;
@@ -1861,16 +1988,17 @@ window.KALUPUR = window.KALUPUR || {};
       const idx = this.hangoutIds.indexOf(npcId);
       const npc = this.list.find((n) => n.id === npcId);
       if (!npc) return { action: 'none' };
+      const homeRoot = (K.World && K.World.ahmedabadRoot) ? K.World.ahmedabadRoot : this.scene;
       if (idx !== -1) {
         this.hangoutIds.splice(idx, 1);
-        if (npc.inVehicle) { npc.inVehicle = false; this.scene.add(npc.rig.root); npc.rig.setSeated(false); }
+        if (npc.inVehicle) { npc.inVehicle = false; homeRoot.add(npc.rig.root); npc.rig.setSeated(false); }
         npc.pos.copy(npc.homePos); npc.rig.root.position.copy(npc.homePos);
         return { action: 'removed', npc };
       }
       if (this.hangoutIds.length >= 2) {
         const oldNpc = this.list.find((n) => n.id === this.hangoutIds.shift());
         if (oldNpc) {
-          if (oldNpc.inVehicle) { oldNpc.inVehicle = false; this.scene.add(oldNpc.rig.root); oldNpc.rig.setSeated(false); }
+          if (oldNpc.inVehicle) { oldNpc.inVehicle = false; homeRoot.add(oldNpc.rig.root); oldNpc.rig.setSeated(false); }
           oldNpc.pos.copy(oldNpc.homePos); oldNpc.rig.root.position.copy(oldNpc.homePos);
         }
       }
@@ -1929,12 +2057,16 @@ window.KALUPUR = window.KALUPUR || {};
     update(dt, t, player) {
       for (let i = 0; i < this.list.length; i++) {
         const npc = this.list[i];
+        const homeRoot = (K.World && K.World.ahmedabadRoot) ? K.World.ahmedabadRoot : this.scene;
         if (npc.speechTimer > 0) {
           npc.speechTimer -= dt;
-          if (npc.speechTimer <= 0 && npc.speechSprite) { npc.rig.root.remove(npc.speechSprite); npc.speechSprite = null; }
+          if (npc.speechTimer <= 0 && npc.speechSprite) {
+            if (K.Perf) K.Perf.disposeObject(npc.speechSprite); else npc.rig.root.remove(npc.speechSprite);
+            npc.speechSprite = null;
+          }
         }
         if (npc.knockdownTimer > 0) {
-          if (npc.inVehicle) { npc.inVehicle = false; this.scene.add(npc.rig.root); npc.rig.setSeated(false); }
+          if (npc.inVehicle) { npc.inVehicle = false; homeRoot.add(npc.rig.root); npc.rig.setSeated(false); }
           this.stepKnockdown(npc, dt);
           continue;
         }
@@ -1946,8 +2078,10 @@ window.KALUPUR = window.KALUPUR || {};
           npc.rig.root.position.copy(seat); npc.rig.root.rotation.set(0, 0, 0); npc.pos.copy(v.position);
           continue;
         } else if (npc.inVehicle) {
-          npc.inVehicle = false; this.scene.add(npc.rig.root); npc.rig.setSeated(false);
-          npc.pos.set(player.position.x + (hangIdx === 0 ? -1.4 : 1.4), 0, player.position.z - 1.2);
+          npc.inVehicle = false; homeRoot.add(npc.rig.root); npc.rig.setSeated(false);
+          const ex = player.position.x + (hangIdx === 0 ? -1.4 : 1.4), ez = player.position.z - 1.2;
+          const eg = K.Riverfront ? K.Riverfront.getGroundInfo(ex, ez, (player.position.y || 0) + 0.5) : { y: 0.125 };
+          npc.pos.set(ex, eg.y, ez);
         }
 
         if (hangIdx !== -1) {

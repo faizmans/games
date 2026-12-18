@@ -77,7 +77,7 @@ window.KALUPUR = window.KALUPUR || {};
       for (let i = this.cruisers.length - 1; i >= 0; i--) {
         const pc = this.cruisers[i];
         if (K.Player.currentVehicle === pc) continue;
-        this.scene.remove(pc.mesh);
+        if (K.Perf) K.Perf.disposeObject(pc.mesh); else this.scene.remove(pc.mesh);
         this.cruisers.splice(i, 1);
       }
       this.clearRoadblocks();
@@ -87,11 +87,11 @@ window.KALUPUR = window.KALUPUR || {};
     clearRoadblocks() {
       for (let i = this.roadblocks.length - 1; i >= 0; i--) {
         const rb = this.roadblocks[i];
-        this.scene.remove(rb.group);
+        if (K.Perf) K.Perf.disposeObject(rb.group); else this.scene.remove(rb.group);
         rb.barricadeProps.forEach((bp) => {
           const idx = K.Physics.props.indexOf(bp);
           if (idx !== -1) K.Physics.props.splice(idx, 1);
-          this.scene.remove(bp.mesh);
+          if (K.Perf) K.Perf.disposeObject(bp.mesh); else this.scene.remove(bp.mesh);
         });
       }
       this.roadblocks = [];
@@ -181,9 +181,15 @@ window.KALUPUR = window.KALUPUR || {};
 
     despawnChopper() {
       if (!this.chopper) return;
-      this.scene.remove(this.chopper.mesh);
-      this.scene.remove(this.chopper.cone);
-      this.scene.remove(this.chopper.groundSpot);
+      if (K.Perf) {
+        K.Perf.disposeObject(this.chopper.mesh);
+        K.Perf.disposeObject(this.chopper.cone);
+        K.Perf.disposeObject(this.chopper.groundSpot);
+      } else {
+        this.scene.remove(this.chopper.mesh);
+        this.scene.remove(this.chopper.cone);
+        this.scene.remove(this.chopper.groundSpot);
+      }
       this.chopper = null;
     },
 
@@ -212,7 +218,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.cruisers.push({
         type: inDxb ? 'Dubai Super Patrol' : 'Police Interceptor', city: inDxb ? 'dubai' : 'ahmedabad', label: inDxb ? 'KTR Dubai Super-Patrol' : 'KTR Patrol Cruiser', isPolice: true, mesh,
         position: new THREE.Vector3(best.x, spawnY, best.z), vel: new THREE.Vector3(),
-        vy: 0, suspY: 0, suspVel: 0, flatTires: false, lightsOn: true,
+        vy: 0, suspY: 0, suspVel: 0, flatTires: false, hp: 100, wrecked: false, lightsOn: true,
         rotationY: best.rotY || 0,
         currentEdgeId: best.edgeId ?? -1,
         roadPath: [],
@@ -328,11 +334,12 @@ window.KALUPUR = window.KALUPUR || {};
         if (K.Player.currentVehicle === pc) continue;
         if (K.Anime && K.Anime.isFrozenAt(pc.position.x, pc.position.z)) continue;
 
-        if (!pc.isFloating && (pc.position.y > 0 || (pc.vy && pc.vy > 0))) {
+        const pcGnd = K.Riverfront ? K.Riverfront.getGroundInfo(pc.position.x, pc.position.z, pc.position.y + 0.5).y : 0.125;
+        if (!pc.isFloating && (pc.position.y > pcGnd + 0.12 || (pc.vy && pc.vy > 0))) {
           pc.vy = (pc.vy || 0) - 24 * dt;
           pc.position.y += pc.vy * dt;
-          if (pc.position.y <= 0) {
-            pc.position.y = 0;
+          if (pc.position.y <= pcGnd) {
+            pc.position.y = pcGnd;
             if (Math.abs(pc.vy) > 5) { pc.vy = -pc.vy * 0.28; K.AudioFX.crash(0.6); }
             else pc.vy = 0;
           }
@@ -345,87 +352,163 @@ window.KALUPUR = window.KALUPUR || {};
         const aimZ = distracted ? K.Combat.distractionPos.z : K.Player.position.z;
         const distToPlayer = Math.hypot(K.Player.position.x - pc.position.x, K.Player.position.z - pc.position.z);
 
-        // STRICT ROAD-ONLY A* POLICE PURSUIT (Police NEVER leave drivable roads, even when Player drives off-road!)
+        // HYBRID A* ROAD + DYNAMIC OFF-ROAD PATROL PURSUIT!
+        // Cruisers route cleanly via A* roads at long range, then jump curbs onto grass, promenades & desert sand to chase off-road players!
         let navX = aimX, navZ = aimZ;
         let holdAtRoadCurb = false;
+        let offRoadMode = false;
+
+        const goalG = K.Riverfront ? K.Riverfront.getGroundInfo(aimX, aimZ, K.Player.position.y + 0.5) : { y: 0.125 };
+        const goalWave = K.Flood ? K.Flood.getWaveHeight(aimX, aimZ) : -99;
+        const targetIsDryOffRoad = (goalWave < goalG.y + 0.55) && ((K.Player.position.y || 0) > -2.4) && (Math.abs((K.Player.position.y || 0) - (pc.position.y || 0)) < 3.6);
 
         if (rg && rg.ready) {
           const pcSnap = rg.projectToRoad(pc.position.x, pc.position.z, pc.currentEdgeId ?? -1);
           const goalSnap = rg.projectToRoad(aimX, aimZ, -1);
           if (pcSnap) pc.currentEdgeId = pcSnap.edgeId;
 
-          // Recompute A* road route cleanly every 0.45s
-          pc.pathTimer = (pc.pathTimer || 0) - dt;
-          if (pc.pathTimer <= 0 && goalSnap) {
-            pc.pathTimer = 0.45 + i * 0.08;
-            pc.roadPath = rg.findPath(pc.position.x, pc.position.z, goalSnap.x, goalSnap.z, 8.0);
+          const playerOffRoad = !!(goalSnap && !goalSnap.inDrivableArea);
+          const distAim = Math.hypot(aimX - pc.position.x, aimZ - pc.position.z);
+
+          // Engage Off-Road Pursuit when player ducks off-road within 58m on drivable dry ground!
+          if (playerOffRoad && targetIsDryOffRoad && distAim < 58) {
+            offRoadMode = true;
+            pc.offRoadPursuit = true;
+          } else if (!playerOffRoad && distAim > 20 && pcSnap && pcSnap.inDrivableArea) {
+            pc.offRoadPursuit = false;
+          } else if (pc.offRoadPursuit && targetIsDryOffRoad && distAim < 68) {
+            offRoadMode = true;
+          } else {
+            pc.offRoadPursuit = false;
           }
 
-          if (goalSnap && pcSnap && pcSnap.edgeId === goalSnap.edgeId) {
-            // Same road segment! Drive straight along the road to intercept right at the closest road point to Player!
-            const flankLane = ((i % 3) - 1) * Math.min(1.8, goalSnap.halfWidth * 0.25);
-            const e = goalSnap.edge;
-            const lx = e.dz, lz = -e.dx;
-            navX = goalSnap.x + lx * flankLane;
-            navZ = goalSnap.z + lz * flankLane;
-            // If Player is hiding off-road and PCR reached the closest roadside point, hold perimeter on the road!
-            if (!goalSnap.inDrivableArea && Math.hypot(navX - pc.position.x, navZ - pc.position.z) < 4.5) {
-              holdAtRoadCurb = true;
+          if (offRoadMode) {
+            // Direct tactical flanking intercept across grass, plazas, riverfront & Dubai sand!
+            const flankAngle = ((i % 3) - 1) * 0.42;
+            const aimAng = Math.atan2(aimX - pc.position.x, aimZ - pc.position.z) + (distAim > 11 ? flankAngle * 0.35 : 0);
+            navX = pc.position.x + Math.sin(aimAng) * Math.min(distAim, 18);
+            navZ = pc.position.z + Math.cos(aimAng) * Math.min(distAim, 18);
+          } else {
+            // Standard high-speed A* road routing across intersections & bridges
+            pc.pathTimer = (pc.pathTimer || 0) - dt;
+            if (pc.pathTimer <= 0 && goalSnap) {
+              pc.pathTimer = 0.45 + i * 0.08;
+              pc.roadPath = rg.findPath(pc.position.x, pc.position.z, goalSnap.x, goalSnap.z, 8.0);
             }
-          } else if (pc.roadPath && pc.roadPath.length > 0) {
-            // Advance past nodes we've already reached
-            while (pc.roadPath.length > 1) {
-              const nd = rg.nodes[pc.roadPath[0]];
-              if (Math.hypot(nd.x - pc.position.x, nd.z - pc.position.z) < 8.5) {
-                pc.roadPath.shift();
-              } else {
-                break;
+
+            if (goalSnap && pcSnap && pcSnap.edgeId === goalSnap.edgeId) {
+              const flankLane = ((i % 3) - 1) * Math.min(1.8, goalSnap.halfWidth * 0.25);
+              const e = goalSnap.edge;
+              const lx = e.dz, lz = -e.dx;
+              navX = goalSnap.x + lx * flankLane;
+              navZ = goalSnap.z + lz * flankLane;
+              if (!goalSnap.inDrivableArea && !targetIsDryOffRoad && Math.hypot(navX - pc.position.x, navZ - pc.position.z) < 4.5) {
+                holdAtRoadCurb = true;
               }
-            }
-            const nextNode = rg.nodes[pc.roadPath[0]];
-            if (pc.roadPath.length >= 2) {
-              const e = rg.getEdgeBetween(pc.roadPath[0], pc.roadPath[1]);
-              if (e) {
-                const lp = rg.getLanePoint(pc.roadPath[0], pc.roadPath[1], e.id, 0.2, 0.16);
-                navX = lp.x; navZ = lp.z;
-              } else {
-                navX = nextNode.x; navZ = nextNode.z;
+            } else if (pc.roadPath && pc.roadPath.length > 0) {
+              while (pc.roadPath.length > 1) {
+                const nd = rg.nodes[pc.roadPath[0]];
+                if (Math.hypot(nd.x - pc.position.x, nd.z - pc.position.z) < 8.5) {
+                  pc.roadPath.shift();
+                } else {
+                  break;
+                }
+              }
+              const nextNode = rg.nodes[pc.roadPath[0]];
+              if (pc.roadPath.length >= 2) {
+                const e = rg.getEdgeBetween(pc.roadPath[0], pc.roadPath[1]);
+                if (e) {
+                  const lp = rg.getLanePoint(pc.roadPath[0], pc.roadPath[1], e.id, 0.2, 0.16);
+                  navX = lp.x; navZ = lp.z;
+                } else {
+                  navX = nextNode.x; navZ = nextNode.z;
+                }
+              } else if (goalSnap) {
+                const dToLast = Math.hypot(nextNode.x - pc.position.x, nextNode.z - pc.position.z);
+                if (dToLast < 9.0) {
+                  navX = goalSnap.x; navZ = goalSnap.z;
+                  if (!goalSnap.inDrivableArea && !targetIsDryOffRoad && Math.hypot(navX - pc.position.x, navZ - pc.position.z) < 4.5) {
+                    holdAtRoadCurb = true;
+                  }
+                } else {
+                  navX = nextNode.x; navZ = nextNode.z;
+                }
               }
             } else if (goalSnap) {
-              const dToLast = Math.hypot(nextNode.x - pc.position.x, nextNode.z - pc.position.z);
-              if (dToLast < 9.0) {
-                navX = goalSnap.x; navZ = goalSnap.z;
-                if (!goalSnap.inDrivableArea && Math.hypot(navX - pc.position.x, navZ - pc.position.z) < 4.5) {
-                  holdAtRoadCurb = true;
-                }
-              } else {
-                navX = nextNode.x; navZ = nextNode.z;
-              }
+              navX = goalSnap.x; navZ = goalSnap.z;
             }
-          } else if (goalSnap) {
-            navX = goalSnap.x; navZ = goalSnap.z;
           }
         }
 
         const toNavX = navX - pc.position.x;
         const toNavZ = navZ - pc.position.z;
         const distToNav = Math.hypot(toNavX, toNavZ);
-        // When holding perimeter at the road curb overlooking an off-road player, face the road or angle headlights toward player
-        const targetYaw = holdAtRoadCurb
+        let targetYaw = holdAtRoadCurb
           ? Math.atan2(K.Player.position.x - pc.position.x, K.Player.position.z - pc.position.z)
           : Math.atan2(toNavX, toNavZ);
+
+        // Dual-Whisker Obstacle & Water Avoidance during Off-Road Pursuit!
+        let reversingOut = false;
+        if (offRoadMode) {
+          pc.unstuckTimer = Math.max(0, (pc.unstuckTimer || 0) - dt);
+          const curSpd = Math.hypot(pc.vel.x, pc.vel.z);
+          if (curSpd < 1.35 && distToPlayer > 4.5 && pc.unstuckTimer <= 0) {
+            pc.stuckAccum = (pc.stuckAccum || 0) + dt;
+            if (pc.stuckAccum > 0.85) {
+              pc.stuckAccum = 0;
+              pc.unstuckTimer = 0.72;
+              pc.unstuckDir = (i % 2 === 0 ? 1 : -1);
+            }
+          } else if (curSpd >= 1.35) {
+            pc.stuckAccum = 0;
+          }
+
+          if (pc.unstuckTimer > 0) {
+            reversingOut = true;
+          } else {
+            const probeDist = 5.4;
+            const probeSafe = (ang) => {
+              const px = pc.position.x + Math.sin(ang) * probeDist;
+              const pz = pc.position.z + Math.cos(ang) * probeDist;
+              if (!K.Physics.isSpotClear(px, pz, 1.35, pc.position.y || 0)) return false;
+              const pg = K.Riverfront ? K.Riverfront.getGroundInfo(px, pz, (pc.position.y || 0) + 0.5) : { y: 0 };
+              const pw = K.Flood ? K.Flood.getWaveHeight(px, pz) : -99;
+              return pw < pg.y + 0.55;
+            };
+            if (!probeSafe(targetYaw)) {
+              const leftClear = probeSafe(targetYaw + 0.52);
+              const rightClear = probeSafe(targetYaw - 0.52);
+              if (leftClear && !rightClear) targetYaw += 0.65;
+              else if (rightClear && !leftClear) targetYaw -= 0.65;
+              else targetYaw += (i % 2 === 0 ? 0.92 : -0.92);
+            }
+          }
+        }
 
         let diff = targetYaw - pc.rotationY;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
 
-        pc.steerAngle = Math.max(-0.55, Math.min(0.55, diff));
-        pc.rotationY += Math.max(-2.9 * dt, Math.min(2.9 * dt, diff));
+        if (reversingOut) {
+          pc.steerAngle = (pc.unstuckDir || 1) * 0.5;
+          pc.rotationY += (pc.unstuckDir || 1) * 1.9 * dt;
+        } else {
+          pc.steerAngle = Math.max(-0.55, Math.min(0.55, diff));
+          pc.rotationY += Math.max(-3.1 * dt, Math.min(3.1 * dt, diff));
+        }
 
-        const chaseSpeed = Math.min(27, 15.5 + this.wantedStars * 2.1);
+        // Wrecked & damaged KTR Patrol cruisers emit engine smoke and lose pursuit speed!
+        if (typeof pc.hp !== 'number') pc.hp = 100;
+        if (pc.hp <= 65 && Math.random() < (pc.hp <= 0 ? 0.42 : pc.hp <= 35 ? 0.24 : 0.12)) {
+          const fx = Math.sin(pc.rotationY), fz = Math.cos(pc.rotationY);
+          const col = pc.hp <= 0 ? (Math.random() < 0.28 ? 0xEF4444 : 0x18181B) : (pc.hp <= 35 ? 0x27272A : 0x94A3B8);
+          K.Physics.spawnDust(pc.position.x + fx * 1.25, (pc.position.y || 0) + 0.88, pc.position.z + fz * 1.25, col);
+        }
+        const hpScale = pc.hp <= 0 ? 0.0 : (pc.hp <= 35 ? 0.65 : (pc.hp <= 65 ? 0.88 : 1.0));
+        const chaseSpeed = Math.min(27, 15.5 + this.wantedStars * 2.1) * (offRoadMode ? 0.74 : 1.0) * hpScale;
         const turnSlow = Math.max(0.45, 1.0 - Math.abs(diff) * 0.52);
-        let desiredSpd = holdAtRoadCurb ? 0 : (distToNav < 4.5 ? 5.5 : chaseSpeed * turnSlow);
-        if (distToPlayer < 4.2 && !holdAtRoadCurb) desiredSpd = Math.min(desiredSpd, 4.5);
+        let desiredSpd = pc.hp <= 0 ? 0 : (reversingOut ? -5.2 : (holdAtRoadCurb ? 0 : (distToNav < 4.5 ? 5.5 : chaseSpeed * turnSlow)));
+        if (distToPlayer < 4.2 && !holdAtRoadCurb && !reversingOut && pc.hp > 0) desiredSpd = Math.min(desiredSpd, 4.5);
 
         pc.vel.x += (Math.sin(pc.rotationY) * desiredSpd - pc.vel.x) * Math.min(1, dt * 4.2);
         pc.vel.z += (Math.cos(pc.rotationY) * desiredSpd - pc.vel.z) * Math.min(1, dt * 4.2);
@@ -433,8 +516,13 @@ window.KALUPUR = window.KALUPUR || {};
         pc.position.x += pc.vel.x * dt;
         pc.position.z += pc.vel.z * dt;
 
-        // STRICT ROAD-ONLY CONTAINMENT FOR CHASING POLICE CRUISERS!
-        if (rg && rg.ready) rg.constrainToRoad(pc, dt);
+        // Road Containment ONLY when on road-routing mode; off-road pursuit uses real building/water physics!
+        if (!offRoadMode && rg && rg.ready) {
+          rg.constrainToRoad(pc, dt);
+        } else if (offRoadMode && Math.hypot(pc.vel.x, pc.vel.z) > 4.2 && Math.random() < 0.28) {
+          const fx = Math.sin(pc.rotationY), fz = Math.cos(pc.rotationY);
+          K.Physics.spawnDust(pc.position.x - fx * 1.4, (pc.position.y || 0) + 0.18, pc.position.z - fz * 1.4, 0xD6C39A);
+        }
 
         // Smooth bridge elevation (Gandhi–Riverfront Arch Bridge!)
         if (!pc.isFloating && K.Riverfront) {
@@ -449,11 +537,11 @@ window.KALUPUR = window.KALUPUR || {};
         }
 
         const spd = Math.hypot(pc.vel.x, pc.vel.z);
-        pc.wheels.forEach((w) => (w.rotation.x += spd * dt * 2.5));
+        pc.wheels.forEach((w) => (w.rotation.x += (spd * dt) / 0.34));
         pc.frontWheelPivots.forEach((p) => (p.rotation.y = pc.steerAngle * 0.6));
 
         const dyPlayer = Math.abs((K.Player.position.y || 0) - (pc.position.y || 0));
-        const canBustHere = dyPlayer < 2.4 && !(K.Aviation && K.Aviation.skydiving) && !(K.Metro && K.Metro.isPlayerUnderground()) && !(K.Player.currentVehicle && K.Player.currentVehicle.isTrain);
+        const canBustHere = (pc.hp === undefined || pc.hp > 0) && dyPlayer < 2.4 && !(K.Aviation && K.Aviation.skydiving) && !(K.Metro && K.Metro.isPlayerUnderground()) && !(K.Player.currentVehicle && K.Player.currentVehicle.isTrain);
         if (this.wantedStars > 0 && canBustHere && distToPlayer < 3.8 && K.Player.speed < 3.2 && this.bustedCooldown <= 0) {
           this.bustHoldTimer += dt;
           if (this.bustHoldTimer >= 1.35) {
@@ -524,8 +612,9 @@ window.KALUPUR = window.KALUPUR || {};
       this.bustedCooldown = 5;
       const fine = Math.min(K.Player.cash, 150);
       K.Player.cash -= fine;
-      this.clearWanted();
+      if (K.StreetView && K.StreetView.cancelAutopilot) K.StreetView.cancelAutopilot();
       if (K.Player.currentVehicle) K.Player.toggleVehicle();
+      this.clearWanted();
       if (K.Missions && K.Missions.activeMission) K.Missions.failMission('You were caught by KTR Rixa Patrol!');
       const spot = this.pickNextRespawnSpot();
       this.pendingRespawnSpot = spot;

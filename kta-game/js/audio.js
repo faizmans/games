@@ -862,7 +862,7 @@ window.KALUPUR = window.KALUPUR || {};
       const notes = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
       let step = 0;
       this.radioTimer = setInterval(() => {
-        if (!this.radioOn) return;
+        if (!this.radioOn || this.muted || (K.Perf && K.Perf.paused) || (typeof document !== 'undefined' && document.hidden)) return;
         try {
           const c = this.ensure();
           if (!c) return;

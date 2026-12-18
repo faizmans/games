@@ -253,12 +253,39 @@ window.KALUPUR = window.KALUPUR || {};
       return !!(hero && hero.universe === 'Anime');
     },
 
+    clearHollowPurple() {
+      if (!this.hollowPurple) return;
+      const hp = this.hollowPurple;
+      if (hp.blueOrb) { if (K.Perf) K.Perf.disposeObject(hp.blueOrb); else this.scene.remove(hp.blueOrb); }
+      if (hp.redOrb) { if (K.Perf) K.Perf.disposeObject(hp.redOrb); else this.scene.remove(hp.redOrb); }
+      if (hp.purpleMesh) { if (K.Perf) K.Perf.disposeObject(hp.purpleMesh); else this.scene.remove(hp.purpleMesh); }
+      this.hollowPurple = null;
+      if (!this.domain.active && K.Player.rig && K.Player.rig.animeData && K.Player.rig.animeData.blindfold) {
+        K.Player.rig.animeData.blindfold.visible = true;
+        K.Player.rig.animeData.sixEyes.visible = false;
+      }
+    },
+
+    resetAllEffects() {
+      this.clearKamehameha();
+      this.clearRasengan();
+      this.clearRubberArm();
+      this.clearClones();
+      this.clearHollowPurple();
+      if (this.domain && this.domain.active) this.endDomainExpansion();
+      for (let i = this.smokes.length - 1; i >= 0; i--) {
+        if (K.Perf) K.Perf.disposeObject(this.smokes[i].mesh); else this.scene.remove(this.smokes[i].mesh);
+      }
+      this.smokes = [];
+    },
+
     onHeroChanged(newHero) {
       // Cleanly reset character-specific physics states on swap
       this.clearKamehameha();
       this.clearRasengan();
       this.clearRubberArm();
       this.clearClones();
+      this.clearHollowPurple();
       if (this.domain.active && (!newHero || newHero.id !== 'gojo')) {
         this.endDomainExpansion();
       }
@@ -434,8 +461,8 @@ window.KALUPUR = window.KALUPUR || {};
 
     clearKamehameha() {
       if (!this.kame) return;
-      if (this.kame.chargeGrp) this.scene.remove(this.kame.chargeGrp);
-      if (this.kame.beamGrp) this.scene.remove(this.kame.beamGrp);
+      if (this.kame.chargeGrp) { if (K.Perf) K.Perf.disposeObject(this.kame.chargeGrp); else this.scene.remove(this.kame.chargeGrp); }
+      if (this.kame.beamGrp) { if (K.Perf) K.Perf.disposeObject(this.kame.beamGrp); else this.scene.remove(this.kame.beamGrp); }
       this.kame = null;
     },
 
@@ -489,7 +516,7 @@ window.KALUPUR = window.KALUPUR || {};
     clearClones() {
       for (let i = 0; i < this.clones.length; i++) {
         this.spawnSmokePoof(this.clones[i].pos);
-        this.scene.remove(this.clones[i].rig.root);
+        if (K.Perf) K.Perf.disposeObject(this.clones[i].rig.root); else this.scene.remove(this.clones[i].rig.root);
       }
       this.clones = [];
     },
@@ -563,7 +590,7 @@ window.KALUPUR = window.KALUPUR || {};
 
     clearRasengan() {
       if (!this.rasengan) return;
-      this.scene.remove(this.rasengan.mesh);
+      if (K.Perf) K.Perf.disposeObject(this.rasengan.mesh); else this.scene.remove(this.rasengan.mesh);
       this.rasengan = null;
     },
 
@@ -669,7 +696,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.domain.active = false;
       this.domain.timer = 0;
       if (this.domain.mesh) {
-        this.scene.remove(this.domain.mesh);
+        if (K.Perf) K.Perf.disposeObject(this.domain.mesh); else this.scene.remove(this.domain.mesh);
         this.domain.mesh = null;
       }
       const ad = K.Player.rig && K.Player.rig.animeData;
@@ -725,7 +752,7 @@ window.KALUPUR = window.KALUPUR || {};
 
     clearRubberArm() {
       if (!this.rubberArm) return;
-      this.scene.remove(this.rubberArm.grp);
+      if (K.Perf) K.Perf.disposeObject(this.rubberArm.grp); else this.scene.remove(this.rubberArm.grp);
       this.rubberArm = null;
     },
 
@@ -744,7 +771,7 @@ window.KALUPUR = window.KALUPUR || {};
         sm.mesh.scale.addScalar(dt * 2.2);
         sm.mesh.material.opacity = Math.max(0, sm.life * 1.4);
         if (sm.life <= 0) {
-          this.scene.remove(sm.mesh);
+          if (K.Perf) K.Perf.disposeObject(sm.mesh); else this.scene.remove(sm.mesh);
           this.smokes.splice(i, 1);
         }
       }
@@ -815,7 +842,7 @@ window.KALUPUR = window.KALUPUR || {};
             // Transition to FIRING PHASE!
             km.phase = 'fire';
             km.timer = 1.4;
-            this.scene.remove(km.chargeGrp); km.chargeGrp = null;
+            if (K.Perf) K.Perf.disposeObject(km.chargeGrp); else this.scene.remove(km.chargeGrp); km.chargeGrp = null;
             K.AudioFX.animeBeamBlast();
             K.Physics.triggerShake(0.8);
 
@@ -867,7 +894,8 @@ window.KALUPUR = window.KALUPUR || {};
 
           // Continuous Ray-Cylinder Physics Impulse along the 44m beam!
           const ox = km.origin.x, oz = km.origin.z, dx = km.dir.x, dz = km.dir.z;
-          const allV = K.Player.vehicles.concat(K.Traffic.vehicles).concat(K.PoliceSystem.cruisers);
+          const cityVehs = K.Player.getActiveCityVehicles ? K.Player.getActiveCityVehicles() : K.Player.vehicles;
+          const allV = cityVehs.concat(K.Traffic.vehicles).concat(K.PoliceSystem.cruisers);
           for (let i = 0; i < allV.length; i++) {
             const v = allV[i];
             if (v.isTrain) continue;
@@ -889,7 +917,8 @@ window.KALUPUR = window.KALUPUR || {};
               K.Combat.checkSmashRadius(new THREE.Vector3(ox + dx * s, 1.2, oz + dz * s), 2.5, km.dir.clone().multiplyScalar(28));
             }
           }
-          K.NPCs.ambientList.forEach((hum) => {
+          const hpPeds = (K.World && K.World.isDubai() && K.Dubai) ? (K.Dubai.citizens || []) : K.NPCs.ambientList;
+          hpPeds.forEach((hum) => {
             const vx = hum.pos.x - ox, vz = hum.pos.z - oz;
             const proj = vx * dx + vz * dz;
             if (proj > 0 && proj < km.beamLength && Math.abs(vx * (-dz) + vz * dx) < 2.8 && hum.knockdownTimer <= 0) {
@@ -946,7 +975,7 @@ window.KALUPUR = window.KALUPUR || {};
         cl.life -= dt;
         if (cl.life <= 0) {
           this.spawnSmokePoof(cl.pos);
-          this.scene.remove(cl.rig.root);
+          if (K.Perf) K.Perf.disposeObject(cl.rig.root); else this.scene.remove(cl.rig.root);
           this.clones.splice(i, 1);
           continue;
         }
@@ -992,7 +1021,7 @@ window.KALUPUR = window.KALUPUR || {};
         }
         if (popped) {
           this.spawnSmokePoof(cl.pos);
-          this.scene.remove(cl.rig.root);
+          if (K.Perf) K.Perf.disposeObject(cl.rig.root); else this.scene.remove(cl.rig.root);
           this.clones.splice(i, 1);
         }
       }
@@ -1014,7 +1043,7 @@ window.KALUPUR = window.KALUPUR || {};
           hp.redOrb.position.set(center.x - Math.cos(hp.angle) * sep, center.y - Math.sin(hp.angle) * sep * 0.4, center.z - Math.sin(hp.angle) * sep);
 
           if (hp.timer <= 0) {
-            this.scene.remove(hp.blueOrb, hp.redOrb);
+            if (K.Perf) { K.Perf.disposeObject(hp.blueOrb); K.Perf.disposeObject(hp.redOrb); } else this.scene.remove(hp.blueOrb, hp.redOrb);
             hp.phase = 'travel';
             hp.timer = 3.2;
             hp.pos.copy(center);
@@ -1074,7 +1103,7 @@ window.KALUPUR = window.KALUPUR || {};
           });
 
           if (hp.timer <= 0) {
-            this.scene.remove(hp.purpleMesh);
+            if (K.Perf) K.Perf.disposeObject(hp.purpleMesh); else this.scene.remove(hp.purpleMesh);
             this.hollowPurple = null;
             if (!this.domain.active && K.Player.rig && K.Player.rig.animeData && K.Player.rig.animeData.blindfold) {
               K.Player.rig.animeData.blindfold.visible = true;

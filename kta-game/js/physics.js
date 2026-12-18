@@ -57,7 +57,7 @@ window.KALUPUR = window.KALUPUR || {};
       }
       this.bloodDecals = [];
       for (let i = this.cashDrops.length - 1; i >= 0; i--) {
-        this.scene.remove(this.cashDrops[i].mesh);
+        if (K.Perf) K.Perf.disposeObject(this.cashDrops[i].mesh); else this.scene.remove(this.cashDrops[i].mesh);
       }
       this.cashDrops = [];
     },
@@ -185,15 +185,20 @@ window.KALUPUR = window.KALUPUR || {};
       return hit;
     },
 
-    isSpotClear(x, z, r) {
+    isSpotClear(x, z, r, y = 0) {
+      if (y < -2.6) {
+        return this.pointInPolygon(x, z, this.activePolygon || K.KALUPUR_POLYGON);
+      }
       for (let i = 0; i < this.aabbs.length; i++) {
         const b = this.aabbs[i];
+        if (y > (b.maxY !== undefined ? b.maxY : 13.4)) continue;
         const cx = Math.max(b.minX, Math.min(x, b.maxX));
         const cz = Math.max(b.minZ, Math.min(z, b.maxZ));
         if ((x - cx) * (x - cx) + (z - cz) * (z - cz) < r * r) return false;
       }
       for (let i = 0; i < this.staticCircles.length; i++) {
         const sc = this.staticCircles[i];
+        if (y > (sc.maxY !== undefined ? sc.maxY : 13.4)) continue;
         if (Math.hypot(x - sc.x, z - sc.z) < r + sc.r) return false;
       }
       return this.pointInPolygon(x, z, this.activePolygon || K.KALUPUR_POLYGON);
@@ -243,10 +248,9 @@ window.KALUPUR = window.KALUPUR || {};
 
     spawnCashDrop(x, z, amount) {
       if (!this.scene) return;
-      const stack = new THREE.Mesh(
-        new THREE.BoxGeometry(0.45, 0.14, 0.24),
-        new THREE.MeshStandardMaterial({ color: 0x16A34A, roughness: 0.4, metalness: 0.2 })
-      );
+      const cGeo = K.Perf ? K.Perf.getGeo('cashDropGeo', () => new THREE.BoxGeometry(0.45, 0.14, 0.24)) : new THREE.BoxGeometry(0.45, 0.14, 0.24);
+      const cMat = K.Perf ? K.Perf.getMat('cashDropMat', () => new THREE.MeshStandardMaterial({ color: 0x16A34A, roughness: 0.4, metalness: 0.2 })) : new THREE.MeshStandardMaterial({ color: 0x16A34A, roughness: 0.4, metalness: 0.2 });
+      const stack = new THREE.Mesh(cGeo, cMat);
       stack.position.set(x, 0.28, z);
       stack.castShadow = true;
       this.scene.add(stack);
@@ -270,6 +274,43 @@ window.KALUPUR = window.KALUPUR || {};
 
     triggerShake(amt) {
       this.cameraShake = Math.min(1.0, Math.max(this.cameraShake, amt));
+    },
+
+    damageVehicle(v, amount, reason = 'Vehicle collision') {
+      if (!v || v.isTrain || v.isWatercraft || v.isHelicopter) return;
+      if (v === (K.Player && K.Player.currentVehicle) && K.Cheats && K.Cheats.godMode) return;
+      const now = performance.now();
+      if (v._lastDmgMs && (now - v._lastDmgMs) < 260) return;
+      v._lastDmgMs = now;
+      if (typeof v.hp !== 'number') v.hp = 100;
+      const armorScale = (v.type === 'AMTS Bus' || v.type === 'Luxury SUV' || v.isPolice) ? 0.68 : 1.0;
+      const dmg = Math.max(1, Math.min(28, Math.round(amount * armorScale)));
+      const prevHp = v.hp;
+      v.hp = Math.max(0, v.hp - dmg);
+
+      if (v === (K.Player && K.Player.currentVehicle)) {
+        if (prevHp > 65 && v.hp <= 65 && K.UI && K.UI.showToast) {
+          K.UI.showToast('Engine smoking! Pull into Imtiaz’s Garage (FREE) or repair via Phone (₹60).');
+        } else if (prevHp > 35 && v.hp <= 35 && K.UI && K.UI.showToast) {
+          K.UI.showToast('CRITICAL ENGINE DAMAGE! Power dropping — repair soon!');
+        } else if (prevHp > 0 && v.hp <= 0) {
+          v.wrecked = true;
+          if (K.AudioFX && K.AudioFX.crash) K.AudioFX.crash(1.0);
+          if (K.UI && K.UI.haptic) K.UI.haptic([30, 35, 45]);
+          if (K.UI && K.UI.showToast) {
+            K.UI.showToast('ENGINE STALLED! Limp mode active — repair via Phone (₹60), Imtiaz’s Garage (FREE), or HESOYAM!');
+          }
+        }
+      } else if (v.hp <= 0) {
+        v.wrecked = true;
+      }
+    },
+
+    repairVehicle(v) {
+      if (!v) return;
+      v.hp = 100;
+      v.wrecked = false;
+      v.flatTires = false;
     },
 
     stepSubsteps(dt, allVehicles, allHumans, cat) {
@@ -297,6 +338,7 @@ window.KALUPUR = window.KALUPUR || {};
               const spd = Math.hypot(v.vel.x, v.vel.z);
               if (spd > 6 && s === 0) {
                 AudioFX.crash(Math.min(1, spd / 24));
+                if (spd > 8.5) this.damageVehicle(v, (spd - 7.5) * 1.35, 'Wall impact');
                 if (v === Player.currentVehicle) { this.triggerShake(Math.min(0.7, spd / 32)); if (spd > 15 && K.Combat) K.Combat.takeDamage(Math.min(24, (spd - 13) * 1.4), 'High-speed wall crash!'); }
               }
             }
@@ -344,6 +386,11 @@ window.KALUPUR = window.KALUPUR || {};
                     if (impactSpd > 5.0 && s === 0) {
                       AudioFX.crash(Math.min(1, impactSpd / 22));
                       this.spawnDust((cA[a].x + cB[b].x) * 0.5, 0.7, (cA[a].z + cB[b].z) * 0.5, 0xFACC15);
+                      if (impactSpd > 6.5) {
+                        const baseDmg = (impactSpd - 5.5) * 1.15;
+                        this.damageVehicle(vA, baseDmg * (0.65 + ratioA * 0.7), 'Vehicle collision');
+                        this.damageVehicle(vB, baseDmg * (0.65 + ratioB * 0.7), 'Vehicle collision');
+                      }
                       if (vA === Player.currentVehicle || vB === Player.currentVehicle) {
                         this.triggerShake(Math.min(0.8, impactSpd / 24));
                         if (vA.isPolice || vB.isPolice) { PoliceSystem.reportCrime(1); if (impactSpd > 8 && K.Combat) K.Combat.takeDamage(Math.min(20, impactSpd * 0.9), 'Rammed by KTR Patrol Cruiser!'); }
@@ -534,12 +581,12 @@ window.KALUPUR = window.KALUPUR || {};
           K.Player.addCash(cd.amount);
           K.AudioFX.cash();
           K.UI.showToast(`Picked up ₹${cd.amount}!`);
-          this.scene.remove(cd.mesh);
+          if (K.Perf) K.Perf.disposeObject(cd.mesh); else this.scene.remove(cd.mesh);
           this.cashDrops.splice(i, 1);
           continue;
         }
         if (cd.life <= 0) {
-          this.scene.remove(cd.mesh);
+          if (K.Perf) K.Perf.disposeObject(cd.mesh); else this.scene.remove(cd.mesh);
           this.cashDrops.splice(i, 1);
         }
       }

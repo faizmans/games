@@ -68,6 +68,7 @@ window.KALUPUR = window.KALUPUR || {};
 
   function isInputBlocked() {
     if (K.Preloader && K.Preloader.active) return true;
+    if (K.World && K.World.isFlyingTransition) return true;
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
     if (!document.getElementById('busted-overlay').classList.contains('d-none')) return true;
@@ -188,11 +189,11 @@ window.KALUPUR = window.KALUPUR || {};
 
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 820);
-    renderer = new THREE.WebGLRenderer({ antialias: !K.IS_MOBILE, powerPreference: K.IS_MOBILE ? 'default' : 'high-performance', preserveDrawingBuffer: true });
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: K.IS_MOBILE ? 'default' : 'high-performance', preserveDrawingBuffer: false });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, K.IS_MOBILE ? 1.6 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, K.IS_MOBILE ? 1.75 : 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = K.IS_MOBILE ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
     renderer.outputEncoding = THREE.sRGBEncoding;
@@ -317,7 +318,7 @@ window.KALUPUR = window.KALUPUR || {};
       pre.markReady(() => {
         worldStarted = true;
         clock.getDelta();
-        K.UI.showToast('Welcome to Kalupur Theft Rixa v21! Hop into KTR Turbo Rixa #01 or tap Fly Dubai (AMD → DXB) anytime!');
+        K.UI.showToast('Engine live! Kalupur Theft Rixa v29 — Compact HUD notifications active!');
         if (K.UI && K.UI.showMobileOnboardingIfNeeded) K.UI.showMobileOnboardingIfNeeded();
       });
     }
@@ -433,6 +434,14 @@ window.KALUPUR = window.KALUPUR || {};
           if (inStudio) cy = Math.min(cy, 4.65);
           camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.16);
           camera.lookAt(target);
+          // Dynamic Speed-Sensitive FOV (58° cruising -> up to 69° high-speed/NITRO rush, 0 GPU cost!)
+          const spd = K.Player.currentVehicle ? K.Player.speed : 0;
+          const nitroBoost = (K.Player.currentVehicle && (keys['ShiftLeft'] || keys['ShiftRight'] || K.UI.touchInput.nitro)) ? 3.5 : 0;
+          const targetFov = 58 + Math.min(8.5, Math.max(0, (spd - 8) * 0.28)) + (spd > 10 ? nitroBoost : 0);
+          if (Math.abs(camera.fov - targetFov) > 0.08) {
+            camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5.5);
+            camera.updateProjectionMatrix();
+          }
         }
       }
       skyMesh.position.copy(focusPos);
