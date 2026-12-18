@@ -36,7 +36,8 @@ window.KALUPUR = window.KALUPUR || {};
     { id: 'tiranga', name: 'Tiranga Heritage', colors: [0xFF9933, 0xFFFFFF, 0x138808] },
     { id: 'uttarayan', name: 'Uttarayan Kite Rainbow', colors: [0xF97316, 0xEC4899, 0x06B6D4, 0xFACC15, 0x8B5CF6] },
     { id: 'cyber', name: 'Sabarmati Cyber Pulse', colors: [0x38BDF8, 0xA855F7, 0x22D3EE] },
-    { id: 'gold', name: 'Golden Amdavad', colors: [0xF59E0B, 0xFDE68A, 0xE29B47] }
+    { id: 'gold', name: 'Golden Amdavad', colors: [0xF59E0B, 0xFDE68A, 0xE29B47] },
+    { id: 'zyrac', name: 'ZYRAC Tech Wave', colors: [0x38BDF8, 0x0EA5E9, 0xE29B47, 0x22D3EE] }
   ];
 
   const Riverfront = {
@@ -98,8 +99,24 @@ window.KALUPUR = window.KALUPUR || {};
       return flood > 0.02 ? flood : -99;
     },
 
-    // Universal 3D Ground Elevation & Slope Query (Supports Overpass/Underpass!)
+    // Universal 3D Ground Elevation & Slope Query (Supports Ahmedabad Overpasses AND Dubai Peninsula!)
     getGroundInfo(x, z, currentY = 0) {
+      if (K.World && K.World.isDubai() && K.Dubai) return K.Dubai.getGroundInfo(x, z, currentY);
+      // 0A. ZYRAC HQ Rooftop Helipad (y = 14.48m)
+      if (K.Zyrac && K.Zyrac.getRooftopInfo) {
+        const roof = K.Zyrac.getRooftopInfo(x, z, currentY);
+        if (roof) return roof;
+      }
+      // 0B. Ahmedabad Metro Glowing Escalators & Underground Blue Line Platforms!
+      if (K.Metro && K.Metro.getGroundInfo) {
+        const met = K.Metro.getGroundInfo(x, z, currentY);
+        if (met) return met;
+      }
+      // 0C. Kankaria Lake Basin, Naginawadi Island & Causeway Bridge!
+      if (K.Kankaria && K.Kankaria.getGroundInfo) {
+        const kk = K.Kankaria.getGroundInfo(x, z, currentY);
+        if (kk) return kk;
+      }
       // 1. Check Atal Foot Overbridge (Overpass at z = 22)
       if (x >= ATAL_CX - ATAL_HALF_SPAN - 1 && x <= ATAL_CX + ATAL_HALF_SPAN + 1) {
         const hw = this.getAtalHalfWidth(x);
@@ -165,6 +182,9 @@ window.KALUPUR = window.KALUPUR || {};
     // Physical Guardrails on Atal Bridge, Road Bridge, and Riverfront Retaining Walls
     constrainEntity(pos, r, vel, y, isVehicle) {
       let hit = false;
+      if (K.Metro && K.Metro.constrainEntity && K.Metro.constrainEntity(pos, r, vel, y)) {
+        return true;
+      }
 
       // A. Atal Bridge Stainless-Steel & Glass Side Railings
       if (pos.x > ATAL_CX - ATAL_HALF_SPAN + 2 && pos.x < ATAL_CX + ATAL_HALF_SPAN - 2) {
@@ -936,7 +956,7 @@ window.KALUPUR = window.KALUPUR || {};
       K.UI.showToast('SABARMATI MUSICAL FOUNTAIN & UTTARAYAN SKY-LANTERN SHOW LIVE ON ATAL BRIDGE!');
     },
 
-    update(dt, t, isNight) {
+    update(dt, t, isNight, waterTick = true) {
       this.time = t;
 
       // 1. Animate Live Sabarmati River Water Mesh (Always Active, Rises seamlessly during Flood Mode!)
@@ -949,16 +969,18 @@ window.KALUPUR = window.KALUPUR || {};
           this.riverMat.color.setHex(isNight ? 0x0B4F6C : 0x1A8FB0);
           this.riverMat.map.offset.x = (t * 0.014) % 1;
           this.riverMat.map.offset.y = (t * 0.042) % 1;
-          const posAttr = this.riverGeo.attributes.position;
-          const arr = posAttr.array;
-          const base = this.riverBaseVerts;
-          const amp = (K.Weather && K.Weather.modeIndex === 2) ? 0.24 : 0.14;
-          for (let i = 0; i < arr.length; i += 3) {
-            const vx = base[i] - 350;
-            const vz = base[i + 2] + 20;
-            arr[i + 1] = wl + amp * (Math.sin(vx * 0.09 + vz * 0.06 + t * 2.1) * 0.6 + Math.cos(vz * 0.11 - t * 1.8) * 0.4);
+          if (waterTick && (!K.Perf || K.Perf.withinLOD(-350, K.Player.position.z, K.Player.position, 2.2))) {
+            const posAttr = this.riverGeo.attributes.position;
+            const arr = posAttr.array;
+            const base = this.riverBaseVerts;
+            const amp = (K.Weather && K.Weather.modeIndex === 2) ? 0.24 : 0.14;
+            for (let i = 0; i < arr.length; i += 3) {
+              const vx = base[i] - 350;
+              const vz = base[i + 2] + 20;
+              arr[i + 1] = wl + amp * (Math.sin(vx * 0.09 + vz * 0.06 + t * 2.1) * 0.6 + Math.cos(vz * 0.11 - t * 1.8) * 0.4);
+            }
+            posAttr.needsUpdate = true;
           }
-          posAttr.needsUpdate = true;
         }
       }
 
@@ -1011,10 +1033,9 @@ window.KALUPUR = window.KALUPUR || {};
           const jz = ATAL_Z + side * (16 + Math.random() * 10);
           const wy = K.Flood ? K.Flood.getWaveHeight(jx, jz) : RIVER_WATER_BASE;
           const jCol = cols[Math.floor(Math.random() * cols.length)];
-          const drop = new THREE.Mesh(
-            new THREE.SphereGeometry(0.24, 6, 6),
-            new THREE.MeshBasicMaterial({ color: jCol, transparent: true, opacity: 0.88 })
-          );
+          const fGeo = K.Perf ? K.Perf.getGeo('fJetGeo', () => new THREE.SphereGeometry(0.23, 5, 5)) : new THREE.SphereGeometry(0.23, 5, 5);
+          const fMat = K.Perf ? K.Perf.getMat(`fJet_${jCol}`, () => new THREE.MeshBasicMaterial({ color: jCol, transparent: true, opacity: 0.84, depthWrite: false })) : new THREE.MeshBasicMaterial({ color: jCol, transparent: true, opacity: 0.84 });
+          const drop = new THREE.Mesh(fGeo, fMat);
           drop.position.set(jx, wy + 0.2, jz);
           this.scene.add(drop);
           this.fountainJets.push({
@@ -1031,7 +1052,7 @@ window.KALUPUR = window.KALUPUR || {};
         fj.life -= dt;
         fj.vel.y -= 17 * dt;
         fj.mesh.position.addScaledVector(fj.vel, dt);
-        fj.mesh.material.opacity = Math.max(0, fj.life * 0.75);
+        fj.mesh.scale.setScalar(Math.max(0.1, fj.life * 0.8));
         if (fj.life <= 0 || fj.mesh.position.y < RIVER_WATER_BASE - 0.2) {
           this.scene.remove(fj.mesh);
           this.fountainJets.splice(i, 1);

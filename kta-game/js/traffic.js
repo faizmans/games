@@ -3,156 +3,179 @@ window.KALUPUR = window.KALUPUR || {};
 (function (K) {
   'use strict';
 
+  // Authentic Ahmedabad Vehicle Fleet (16 Road-Locked Autonomous Roaming Vehicles!)
+  const FLEET_TEMPLATES = [
+    { type: 'AMTS Bus', color: 0xDC2626, speed: 9.6, mass: 3600, minRoadW: 11.5, hullCircles: [{ x: 0, z: 2.1, r: 1.25 }, { x: 0, z: 0, r: 1.25 }, { x: 0, z: -2.1, r: 1.25 }], driverSeat: [ -0.55, 1.35, 2.6 ] },
+    { type: 'AMTS Bus', color: 0xDC2626, speed: 9.2, mass: 3600, minRoadW: 11.5, hullCircles: [{ x: 0, z: 2.1, r: 1.25 }, { x: 0, z: 0, r: 1.25 }, { x: 0, z: -2.1, r: 1.25 }], driverSeat: [ -0.55, 1.35, 2.6 ] },
+    { type: 'Auto-Rickshaw', color: 0xEAB308, speed: 10.8, mass: 380, minRoadW: 8.5, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: [ 0, 0.44, 0.24 ] },
+    { type: 'Auto-Rickshaw', color: 0xEAB308, speed: 10.4, mass: 380, minRoadW: 8.5, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: [ 0, 0.44, 0.24 ] },
+    { type: 'Auto-Rickshaw', color: 0xFACC15, speed: 11.0, mass: 380, minRoadW: 8.5, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: [ 0, 0.44, 0.24 ] },
+    { type: 'Auto-Rickshaw', color: 0xEAB308, speed: 10.6, mass: 380, minRoadW: 8.5, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: [ 0, 0.44, 0.24 ] },
+    { type: 'Scooter', color: 0xF8FAFC, speed: 12.2, mass: 165, minRoadW: 8.0, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: [ 0, 0.72, -0.05 ] },
+    { type: 'Scooter', color: 0x0EA5E9, speed: 11.8, mass: 165, minRoadW: 8.0, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: [ 0, 0.72, -0.05 ] },
+    { type: 'Scooter', color: 0xD95D39, speed: 11.5, mass: 165, minRoadW: 8.0, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: [ 0, 0.72, -0.05 ] },
+    { type: 'Scooter', color: 0x94A3B8, speed: 11.9, mass: 165, minRoadW: 8.0, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: [ 0, 0.72, -0.05 ] },
+    { type: 'Sports Car', color: 0xF43F5E, speed: 13.6, mass: 1150, minRoadW: 9.5, hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }], driverSeat: [ -0.46, 0.56, -0.05 ] },
+    { type: 'Sports Car', color: 0x8B5CF6, speed: 12.8, mass: 1150, minRoadW: 9.5, hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }], driverSeat: [ -0.46, 0.56, -0.05 ] },
+    { type: 'Sports Car', color: 0x22D3EE, speed: 14.0, mass: 1150, minRoadW: 9.5, hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }], driverSeat: [ -0.46, 0.56, -0.05 ] },
+    { type: 'Sports Car', color: 0xE2E8F0, speed: 13.0, mass: 1150, minRoadW: 9.5, hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }], driverSeat: [ -0.46, 0.56, -0.05 ] },
+    { type: 'Mini Tempo', color: 0x0F766E, speed: 10.0, mass: 950, minRoadW: 9.5, hullCircles: [{ x: 0, z: 1.25, r: 0.98 }, { x: 0, z: 0, r: 1.02 }, { x: 0, z: -1.25, r: 1.02 }], driverSeat: [ -0.42, 0.86, 0.95 ] },
+    { type: 'Mini Tempo', color: 0x2563EB, speed: 9.8, mass: 950, minRoadW: 9.5, hullCircles: [{ x: 0, z: 1.25, r: 0.98 }, { x: 0, z: 0, r: 1.02 }, { x: 0, z: -1.25, r: 1.02 }], driverSeat: [ -0.42, 0.86, 0.95 ] }
+  ];
+
+  // Preferred spread-out starting districts across Kalupur, Riverfront & Kankaria Link
+  const SPAWN_ANCHORS = [
+    [174, 48], [-244, 60], [160, -64], [-100, 136], [-116, 66], [100, 102],
+    [-462, 60], [-350, 146], [-156, -4], [44, 4], [-244, -80], [174, 240],
+    [-44, 164], [124, 52], [-40, -120], [-212, 82]
+  ];
+
   const Traffic = {
     vehicles: [],
 
     init(scene) {
       this.vehicles = [];
-      const routes = [
-        {
-          type: 'AMTS Bus', color: 0xDC2626, speed: 9.8, mass: 3600,
-          hullCircles: [{ x: 0, z: 2.1, r: 1.25 }, { x: 0, z: 0, r: 1.25 }, { x: 0, z: -2.1, r: 1.25 }],
-          driverSeat: new THREE.Vector3(-0.55, 1.35, 2.6),
-          waypoints: [
-            { x: 171, z: 138 }, { x: 180, z: 82 }, { x: 179, z: 16 }, { x: 172, z: -28 }, { x: 156, z: -88 }, { x: 138, z: -132 },
-            { x: 130, z: -132 }, { x: 148, z: -88 }, { x: 164, z: -28 }, { x: 170, z: 16 }, { x: 171, z: 82 }, { x: 162, z: 138 }
-          ]
-        },
-        {
-          type: 'Auto-Rickshaw', color: 0xEAB308, speed: 11.2, mass: 380,
-          hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }],
-          driverSeat: new THREE.Vector3(0, 0.78, 0.35),
-          waypoints: [{ x: 170, z: -26 }, { x: 171, z: 82 }, { x: 180, z: 82 }, { x: 179, z: 16 }, { x: 172, z: -26 }]
-        },
-        {
-          type: 'Auto-Rickshaw', color: 0xEAB308, speed: 10.6, mass: 380,
-          hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }],
-          driverSeat: new THREE.Vector3(0, 0.78, 0.35),
-          waypoints: [
-            { x: -195, z: 143 }, { x: -65, z: 133 }, { x: 76, z: 122 }, { x: 124, z: 82 }, { x: 171, z: 44 },
-            { x: 124, z: 82 }, { x: 76, z: 122 }, { x: -65, z: 133 }
-          ]
-        },
-        {
-          type: 'Scooter', color: 0xF8FAFC, speed: 12.2, mass: 165,
-          hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }],
-          driverSeat: new THREE.Vector3(0, 0.72, -0.05),
-          waypoints: [
-            { x: -202, z: 14 }, { x: -156, z: -6 }, { x: -66, z: -14 }, { x: 44, z: 2 }, { x: 164, z: 14 },
-            { x: 164, z: 18 }, { x: 44, z: 7 }, { x: -66, z: -9 }, { x: -156, z: -1 }, { x: -202, z: 20 }
-          ]
-        },
-        {
-          type: 'Scooter', color: 0x0EA5E9, speed: 11.8, mass: 165,
-          hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }],
-          driverSeat: new THREE.Vector3(0, 0.72, -0.05),
-          waypoints: [
-            { x: 156, z: 18 }, { x: 44, z: 7 }, { x: -66, z: -9 }, { x: -156, z: -1 },
-            { x: -156, z: -6 }, { x: -66, z: -14 }, { x: 44, z: 2 }, { x: 156, z: 14 }
-          ]
-        },
-        {
-          type: 'Sports Car', color: 0xF43F5E, speed: 13.5, mass: 1150,
-          hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }],
-          driverSeat: new THREE.Vector3(-0.46, 0.56, -0.05),
-          waypoints: [
-            { x: 180, z: 80 }, { x: 179, z: 16 }, { x: 172, z: -28 }, { x: 156, z: -88 },
-            { x: 148, z: -88 }, { x: 164, z: -28 }, { x: 170, z: 16 }, { x: 171, z: 80 }
-          ]
-        },
-        {
-          type: 'Sports Car', color: 0x8B5CF6, speed: 12.8, mass: 1150,
-          hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }],
-          driverSeat: new THREE.Vector3(-0.46, 0.56, -0.05),
-          waypoints: [
-            { x: -195, z: 145 }, { x: -65, z: 135 }, { x: 58, z: 124 },
-            { x: 58, z: 120 }, { x: -65, z: 131 }, { x: -195, z: 141 }
-          ]
-        },
-        {
-          type: 'Mini Tempo', color: 0x0F766E, speed: 10.2, mass: 950,
-          hullCircles: [{ x: 0, z: 1.25, r: 0.98 }, { x: 0, z: 0, r: 1.02 }, { x: 0, z: -1.25, r: 1.02 }],
-          driverSeat: new THREE.Vector3(-0.42, 0.86, 0.95),
-          waypoints: [
-            { x: -172, z: 132 }, { x: -116, z: 66 }, { x: -56, z: -8 }, { x: -18, z: -54 },
-            { x: -56, z: -8 }, { x: -116, z: 66 }
-          ]
-        },
-        {
-          type: 'Scooter', color: 0xD95D39, speed: 11.4, mass: 165,
-          hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }],
-          driverSeat: new THREE.Vector3(0, 0.72, -0.05),
-          waypoints: [{ x: 122, z: 148 }, { x: 124, z: 82 }, { x: 124, z: 18 }, { x: 124, z: 82 }]
-        },
-        {
-          type: 'Sports Car', color: 0x22D3EE, speed: 14.2, mass: 1150,
-          hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }],
-          driverSeat: new THREE.Vector3(-0.46, 0.56, -0.05),
-          waypoints: [
-            { x: -241, z: -150 }, { x: -241, z: 22 }, { x: -241, z: 146 }, { x: -460, z: 146 },
-            { x: -460, z: 22 }, { x: -460, z: -140 }, { x: -465, z: -140 }, { x: -465, z: 146 },
-            { x: -247, z: 146 }, { x: -247, z: -150 }
-          ]
-        },
-        {
-          type: 'Auto-Rickshaw', color: 0xEAB308, speed: 11.0, mass: 380,
-          hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }],
-          driverSeat: new THREE.Vector3(0, 0.78, 0.35),
-          waypoints: [
-            { x: -247, z: 160 }, { x: -247, z: -120 }, { x: -241, z: -120 }, { x: -241, z: 160 }
-          ]
-        }
-      ];
+      const rg = K.RoadGraph;
+      if (!rg || !rg.ready || rg.edges.length === 0) return;
 
-      routes.forEach((rt, idx) => {
-        const mesh = K.Vehicles.buildDetailedVehicleMesh(rt.type, rt.color);
-        const start = rt.waypoints[0];
-        mesh.position.set(start.x, 0, start.z);
+      const usedEdges = new Set();
+
+      FLEET_TEMPLATES.forEach((tpl, idx) => {
+        const anchor = SPAWN_ANCHORS[idx % SPAWN_ANCHORS.length];
+        // Pick the closest valid road edge matching minRoadW
+        let chosen = null, bestD = Infinity;
+        for (let i = 0; i < rg.edges.length; i++) {
+          const e = rg.edges[i];
+          if (e.width < tpl.minRoadW || e.isRoundabout || e.len < 16) continue;
+          const mx = (e.ax + e.bx) * 0.5, mz = (e.az + e.bz) * 0.5;
+          const d = Math.hypot(mx - anchor[0], mz - anchor[1]) + (usedEdges.has(e.id) ? 35 : 0);
+          if (d < bestD) { bestD = d; chosen = e; }
+        }
+        if (!chosen) chosen = rg.edges[idx % rg.edges.length];
+        usedEdges.add(chosen.id);
+
+        const flip = (idx % 2 === 1);
+        const fromNode = flip ? chosen.b : chosen.a;
+        const toNode = flip ? chosen.a : chosen.b;
+        const startT = 0.25 + ((idx * 17) % 50) / 100;
+        const lp = rg.getLanePoint(fromNode, toNode, chosen.id, startT, 0.24);
+        const startY = K.Riverfront ? K.Riverfront.getGroundInfo(lp.x, lp.z, 6.0).y : 0;
+
+        const mesh = K.Vehicles.buildDetailedVehicleMesh(tpl.type, tpl.color);
+        mesh.position.set(lp.x, startY, lp.z);
         scene.add(mesh);
 
+        const dSeat = new THREE.Vector3(tpl.driverSeat[0], tpl.driverSeat[1], tpl.driverSeat[2]);
         const driver = K.Characters.createRealisticHumanRig({
           skin: idx % 2 === 0 ? '#b57445' : '#d99b66',
-          shirt: rt.type === 'Auto-Rickshaw' ? '#D2B48C' : '#334155',
+          shirt: tpl.type === 'Auto-Rickshaw' ? '#D2B48C' : '#334155',
           pants: '#111827'
         });
         driver.setSeated(true);
-        driver.root.position.copy(rt.driverSeat);
+        driver.root.position.copy(dSeat);
         mesh.add(driver.root);
 
-        const isBus = rt.type === 'AMTS Bus';
-        const isCar = rt.type === 'Sports Car';
-        const isRixa = rt.type === 'Auto-Rickshaw';
-        const isTempo = rt.type === 'Mini Tempo';
+        const isBus = tpl.type === 'AMTS Bus';
+        const isCar = tpl.type === 'Sports Car';
+        const isRixa = tpl.type === 'Auto-Rickshaw';
+        const isTempo = tpl.type === 'Mini Tempo';
+
         this.vehicles.push({
-          ...rt,
+          ...tpl,
+          driverSeat: dSeat,
           label: isBus ? 'AMTS City Bus' : isCar ? 'Kalupur Street Coupe' : isRixa ? 'Amdavad Auto-Rickshaw' : isTempo ? 'City Cargo Tempo' : 'Street Scooter',
-          isTraffic: true, mesh, driverRig: driver,
+          isTraffic: true,
+          mesh,
+          driverRig: driver,
           maxSpeed: isBus ? 22 : isCar ? 35 : isTempo ? 21 : isRixa ? 21 : 23,
-          accel: isBus ? 14 : isCar ? 27 : isTempo ? 16 : 19,
-          catSeat: isBus ? new THREE.Vector3(0.55, 1.42, 2.5) : isCar ? new THREE.Vector3(0.46, 0.62, 0.42) : isRixa ? new THREE.Vector3(0.42, 0.72, -0.55) : isTempo ? new THREE.Vector3(0.42, 0.86, 1.05) : new THREE.Vector3(0, 0.56, 0.36),
-          friendSeats: isBus ? [new THREE.Vector3(0.55, 1.35, 1.2), new THREE.Vector3(-0.55, 1.35, 0.2)] : isCar ? [new THREE.Vector3(0.46, 0.56, -0.05), new THREE.Vector3(0, 0.56, -0.85)] : isRixa ? [new THREE.Vector3(-0.36, 0.72, -0.55), new THREE.Vector3(0.05, 0.72, -0.58)] : [new THREE.Vector3(0, 0.74, -0.58), new THREE.Vector3(0, 0.74, -0.82)],
-          position: new THREE.Vector3(start.x, 0, start.z),
-          vel: new THREE.Vector3(), vy: 0, suspY: 0, suspVel: 0, rotationY: 0, steerAngle: 0,
-          isDrifting: false, flatTires: false, lightsOn: true, wpIndex: 1, stunTimer: 0,
-          wheels: mesh.userData.wheels, frontWheelPivots: mesh.userData.frontWheelPivots,
-          headlights: mesh.userData.headlights || [], brakeLights: mesh.userData.brakeLights || [],
+          accel: isBus ? 14 : isCar ? 27 : isTempo ? 16 : isRixa ? 19 : 20,
+          catSeat: isBus ? new THREE.Vector3(0.55, 1.42, 2.5) : isCar ? new THREE.Vector3(0.46, 0.62, 0.42) : isRixa ? new THREE.Vector3(0, 0.84, -0.56) : isTempo ? new THREE.Vector3(0.42, 0.86, 1.05) : new THREE.Vector3(0, 0.56, 0.36),
+          friendSeats: isBus ? [new THREE.Vector3(0.55, 1.35, 1.2), new THREE.Vector3(-0.55, 1.35, 0.2)] : isCar ? [new THREE.Vector3(0.46, 0.56, -0.05), new THREE.Vector3(0, 0.56, -0.85)] : isRixa ? [new THREE.Vector3(-0.34, 0.42, -0.52), new THREE.Vector3(0.34, 0.42, -0.52)] : [new THREE.Vector3(0, 0.74, -0.58), new THREE.Vector3(0, 0.74, -0.82)],
+          position: new THREE.Vector3(lp.x, startY, lp.z),
+          vel: new THREE.Vector3(),
+          vy: 0, suspY: 0, suspVel: 0,
+          rotationY: Math.atan2(lp.fx, lp.fz),
+          steerAngle: 0,
+          isDrifting: false, flatTires: false, lightsOn: true,
+          // Road-Graph Navigation State
+          fromNode,
+          toNode,
+          currentEdgeId: chosen.id,
+          stunTimer: 0,
+          stuckTimer: 0,
+          wheels: mesh.userData.wheels,
+          frontWheelPivots: mesh.userData.frontWheelPivots,
+          headlights: mesh.userData.headlights || [],
+          brakeLights: mesh.userData.brakeLights || [],
           lightBeams: mesh.userData.lightBeams || []
         });
       });
     },
 
+    // Pick next legal connected road edge at intersection node (preferring forward/turning over U-turn!)
+    pickNextEdge(tv) {
+      const rg = K.RoadGraph;
+      const curNode = rg.nodes[tv.toNode];
+      if (!curNode || curNode.adj.length === 0) return;
+
+      const prevNode = rg.nodes[tv.fromNode];
+      const inDx = prevNode ? (curNode.x - prevNode.x) : Math.sin(tv.rotationY);
+      const inDz = prevNode ? (curNode.z - prevNode.z) : Math.cos(tv.rotationY);
+      const inLen = Math.hypot(inDx, inDz) || 1;
+      const ifx = inDx / inLen, ifz = inDz / inLen;
+
+      // Filter connected outgoing edges matching vehicle road width requirement (keeps AMTS Buses on wide roads!)
+      const allValid = curNode.adj.filter((nb) => {
+        const e = rg.edges[nb.edgeId];
+        return e && e.width >= (tv.minRoadW || 8.0);
+      });
+      const pool = allValid.length > 0 ? allValid : curNode.adj;
+
+      // Avoid immediate U-turn unless at a dead-end (Manek Chowk, Shak Market, Kankaria Gate)
+      const nonUturn = pool.filter((nb) => nb.to !== tv.fromNode);
+      const choices = nonUturn.length > 0 ? nonUturn : pool;
+
+      // Weight choices slightly toward continuing straight or smooth turns (like real urban traffic!)
+      let totalW = 0;
+      const weights = choices.map((nb) => {
+        const nxt = rg.nodes[nb.to];
+        const odx = nxt.x - curNode.x, odz = nxt.z - curNode.z;
+        const olen = Math.hypot(odx, odz) || 1;
+        const dot = (odx / olen) * ifx + (odz / olen) * ifz;
+        const e = rg.edges[nb.edgeId];
+        // Slight preference for straighter continuation & wider main roads
+        const w = Math.max(0.25, (dot + 1.35)) * (e.width >= 12 ? 1.35 : 1.0);
+        totalW += w;
+        return w;
+      });
+
+      let r = Math.random() * totalW;
+      let picked = choices[0];
+      for (let i = 0; i < choices.length; i++) {
+        r -= weights[i];
+        if (r <= 0) { picked = choices[i]; break; }
+      }
+
+      tv.fromNode = tv.toNode;
+      tv.toNode = picked.to;
+      tv.currentEdgeId = picked.edgeId;
+    },
+
     update(dt, allVehicles, allHumans) {
+      const rg = K.RoadGraph;
+      if (!rg || !rg.ready) return;
+
       for (let i = 0; i < this.vehicles.length; i++) {
         const tv = this.vehicles[i];
-        // Frozen mid-air / mid-road inside Gojo's Unlimited Void Domain Expansion!
         if (K.Anime && K.Anime.isFrozenAt(tv.position.x, tv.position.z)) continue;
 
-        // Realistic 3D vertical gravity arc when launched by Anime/Hero powers
-        if (!tv.isFloating && (tv.position.y > 0 || (tv.vy && tv.vy > 0))) {
+        // Vertical gravity if knocked airborne by superhero/anime powers
+        const gBase = K.Riverfront ? K.Riverfront.getGroundInfo(tv.position.x, tv.position.z, tv.position.y + 0.5) : { y: 0, slopeX: 0 };
+        if (!tv.isFloating && (tv.position.y > gBase.y + 0.25 || (tv.vy && tv.vy > 0.5))) {
           tv.vy = (tv.vy || 0) - 24 * dt;
           tv.position.y += tv.vy * dt;
-          if (tv.position.y <= 0) {
-            tv.position.y = 0;
+          if (tv.position.y <= gBase.y) {
+            tv.position.y = gBase.y;
             if (Math.abs(tv.vy) > 5) { tv.vy = -tv.vy * 0.25; K.AudioFX.crash(0.5); }
             else tv.vy = 0;
           }
@@ -161,57 +184,118 @@ window.KALUPUR = window.KALUPUR || {};
         if (tv.stunTimer > 0) {
           tv.stunTimer -= dt;
           tv.vel.multiplyScalar(Math.pow(0.12, dt));
-          tv.position.x += tv.vel.x * dt; tv.position.z += tv.vel.z * dt;
-        if (!tv.isFloating && K.Riverfront) {
-          const gInf = K.Riverfront.getGroundInfo(tv.position.x, tv.position.z, tv.position.y);
-          if (tv.position.y <= gInf.y + 0.45 && (tv.vy || 0) <= 0.5) {
-            tv.position.y = gInf.y;
-            tv.floodPitch = -Math.atan(gInf.slopeX * Math.sin(tv.rotationY));
+          tv.position.x += tv.vel.x * dt;
+          tv.position.z += tv.vel.z * dt;
+          rg.constrainToRoad(tv, dt);
+          if (!tv.isFloating && K.Riverfront) {
+            const gInf = K.Riverfront.getGroundInfo(tv.position.x, tv.position.z, tv.position.y + 0.5);
+            if (tv.position.y <= gInf.y + 0.45 && (tv.vy || 0) <= 0.5) {
+              tv.position.y = gInf.y;
+              tv.floodPitch = -Math.atan((gInf.slopeX || 0) * Math.sin(tv.rotationY));
+            }
           }
-        }
           continue;
         }
 
-        const wp = tv.waypoints[tv.wpIndex];
-        const dx = wp.x - tv.position.x, dz = wp.z - tv.position.z;
-        if (Math.hypot(dx, dz) < 3.5) tv.wpIndex = (tv.wpIndex + 1) % tv.waypoints.length;
+        // Compute smooth look-ahead target strictly along our current road edge's Indian Left-Hand lane!
+        const edge = rg.edges[tv.currentEdgeId];
+        if (!edge) { this.pickNextEdge(tv); continue; }
+
+        const nFrom = rg.nodes[tv.fromNode];
+        const nTo = rg.nodes[tv.toNode];
+        const edx = nTo.x - nFrom.x, edz = nTo.z - nFrom.z;
+        const eLen = Math.hypot(edx, edz) || 1;
+        const progT = ((tv.position.x - nFrom.x) * edx + (tv.position.z - nFrom.z) * edz) / (eLen * eLen);
+
+        // Advance smoothly to next connected road edge just as we enter the intersection apron!
+        const reachDist = Math.hypot(nTo.x - tv.position.x, nTo.z - tv.position.z);
+        if (progT >= 0.94 || reachDist < Math.max(4.2, edge.width * 0.42)) {
+          this.pickNextEdge(tv);
+        }
+
+        const lookAheadT = Math.min(1.0, Math.max(0.06, progT + Math.min(0.45, 7.5 / eLen)));
+        const targetPt = rg.getLanePoint(tv.fromNode, tv.toNode, tv.currentEdgeId, lookAheadT, 0.24);
+        const dx = targetPt.x - tv.position.x;
+        const dz = targetPt.z - tv.position.z;
 
         const targetYaw = Math.atan2(dx, dz);
         let diff = targetYaw - tv.rotationY;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        tv.rotationY += Math.max(-2.6 * dt, Math.min(2.6 * dt, diff));
+        tv.rotationY += Math.max(-3.1 * dt, Math.min(3.1 * dt, diff));
 
         const fwdX = Math.sin(tv.rotationY), fwdZ = Math.cos(tv.rotationY);
         let blocked = false;
-        const probeX = tv.position.x + fwdX * 4.4, probeZ = tv.position.z + fwdZ * 4.4;
+        const probeDist = tv.type === 'AMTS Bus' ? 6.2 : 4.6;
+        const probeX = tv.position.x + fwdX * probeDist;
+        const probeZ = tv.position.z + fwdZ * probeDist;
 
         for (let j = 0; j < allVehicles.length; j++) {
           const other = allVehicles[j];
-          if (other !== tv && !other.isTrain && Math.hypot(probeX - other.position.x, probeZ - other.position.z) < 3.6) { blocked = true; break; }
+          if (other !== tv && !other.isTrain && !other.isHelicopter && Math.hypot(probeX - other.position.x, probeZ - other.position.z) < 3.5) {
+            blocked = true; break;
+          }
+        }
+        if (!blocked && K.Map && K.Map.isRedLightAhead && K.Map.isRedLightAhead(tv.position.x, tv.position.z, fwdX, fwdZ)) {
+          blocked = true;
         }
         if (!blocked) {
           for (let h = 0; h < allHumans.length; h++) {
             const hum = allHumans[h];
-            if (!hum.inVehicle && hum.knockdownTimer <= 0 && Math.hypot(probeX - hum.pos.x, probeZ - hum.pos.z) < 2.6) { blocked = true; break; }
+            if (!hum.inVehicle && hum.knockdownTimer <= 0 && Math.hypot(probeX - hum.pos.x, probeZ - hum.pos.z) < 2.5) {
+              blocked = true;
+              if (hum.isPlayer && Math.random() < 0.015) K.AudioFX.horn(tv.type);
+              break;
+            }
           }
         }
 
-        const targetSpd = blocked ? 0 : tv.speed;
-        tv.vel.x += (fwdX * targetSpd - tv.vel.x) * Math.min(1, dt * 4.2);
-        tv.vel.z += (fwdZ * targetSpd - tv.vel.z) * Math.min(1, dt * 4.2);
-        tv.position.x += tv.vel.x * dt; tv.position.z += tv.vel.z * dt;
+        // Slow naturally when negotiating tight turns or Kalupur Tower Roundabout
+        const turnSlow = Math.max(0.48, 1.0 - Math.abs(diff) * 0.55);
+        const targetSpd = blocked ? 0 : tv.speed * turnSlow;
+
+        tv.vel.x += (fwdX * targetSpd - tv.vel.x) * Math.min(1, dt * 4.5);
+        tv.vel.z += (fwdZ * targetSpd - tv.vel.z) * Math.min(1, dt * 4.5);
+        tv.position.x += tv.vel.x * dt;
+        tv.position.z += tv.vel.z * dt;
+
+        // STRICT ROAD-ONLY CONTAINMENT: Automated vehicles NEVER wander off actual drivable roads!
+        rg.constrainToRoad(tv, dt);
+
+        // Smooth bridge / terrain height alignment (e.g. Gandhi–Riverfront Arch Bridge!)
         if (!tv.isFloating && K.Riverfront) {
-          const gInf = K.Riverfront.getGroundInfo(tv.position.x, tv.position.z, tv.position.y);
-          if (tv.position.y <= gInf.y + 0.55 && (tv.vy || 0) <= 0.5) {
-            tv.position.y = gInf.y;
-            tv.floodPitch = -Math.atan(gInf.slopeX * Math.sin(tv.rotationY));
+          const gInf = K.Riverfront.getGroundInfo(tv.position.x, tv.position.z, tv.position.y + 0.65);
+          if (tv.position.y <= gInf.y + 0.65 && (tv.vy || 0) <= 0.5) {
+            tv.position.y += (gInf.y - tv.position.y) * Math.min(1, dt * 16);
+            tv.floodPitch = -Math.atan((gInf.slopeX || 0) * Math.sin(tv.rotationY));
           }
         }
 
+        // Anti-deadlock recovery: if stuck behind a parked car for >5s, re-route smoothly along road!
         const spd = Math.hypot(tv.vel.x, tv.vel.z);
+        if (spd < 0.45 && !blocked) {
+          tv.stuckTimer += dt;
+          if (tv.stuckTimer > 4.5) {
+            tv.stuckTimer = 0;
+            this.pickNextEdge(tv);
+          }
+        } else {
+          tv.stuckTimer = 0;
+        }
+
         tv.wheels.forEach((w) => (w.rotation.x += spd * dt * 2.5));
-        tv.frontWheelPivots.forEach((p) => (p.rotation.y = Math.max(-0.4, Math.min(0.4, diff))));
+        const steerY = Math.max(-0.55, Math.min(0.55, diff));
+        tv.frontWheelPivots.forEach((p) => (p.rotation.y = steerY));
+        if (tv.mesh && tv.mesh.userData) {
+          if (tv.mesh.userData.handlebarPivot) tv.mesh.userData.handlebarPivot.rotation.y = steerY * 0.9;
+          if (tv.mesh.userData.wiperPivot) {
+            const wet = K.Weather && K.Weather.isWet();
+            tv.mesh.userData.wiperPivot.rotation.z = wet ? Math.sin(performance.now() * 0.005 + i) * 0.70 : -0.58;
+          }
+        }
+        if (tv.brakeLights) {
+          tv.brakeLights.forEach((bl) => bl.material.color.setHex(blocked ? 0xFF2222 : 0x7F1D1D));
+        }
       }
     },
 

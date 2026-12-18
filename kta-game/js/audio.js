@@ -5,6 +5,8 @@ window.KALUPUR = window.KALUPUR || {};
 
   const AudioFX = {
     ctx: null,
+    masterGain: null,
+    muted: false,
     radioOn: false,
     radioTimer: null,
     engineOsc: null,
@@ -17,13 +19,77 @@ window.KALUPUR = window.KALUPUR || {};
     waveNode: null,
     waveGain: null,
 
+    init(savedMuted) {
+      this.muted = !!savedMuted;
+      if (this.masterGain && this.ctx) {
+        this.masterGain.gain.setValueAtTime(this.muted ? 0 : 1, this.ctx.currentTime);
+      }
+      this.syncUI();
+    },
+
     ensure() {
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) this.ctx = new AC();
+        if (AC) {
+          this.ctx = new AC();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.muted ? 0 : 1;
+          this.masterGain.connect(this.ctx.destination);
+        }
       }
-      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.ctx && this.ctx.state === 'suspended' && !this.muted) {
+        this.ctx.resume();
+      }
       return this.ctx;
+    },
+
+    getOut() {
+      const c = this.ensure();
+      return (this.masterGain || (c && c.destination));
+    },
+
+    setMuted(flag, silent = false) {
+      this.muted = !!flag;
+      if (this.ctx && this.masterGain) {
+        try {
+          const now = this.ctx.currentTime;
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setTargetAtTime(this.muted ? 0.0 : 1.0, now, 0.015);
+          if (!this.muted && this.ctx.state === 'suspended') this.ctx.resume();
+        } catch (_) {}
+      }
+      this.syncUI();
+      if (!silent) {
+        if (K.UI && K.UI.saveGame) K.UI.saveGame();
+        if (K.UI && K.UI.showToast) {
+          K.UI.showToast(this.muted ? 'All Game Audio Muted' : 'Game Audio Unmuted');
+        }
+      }
+      return this.muted;
+    },
+
+    toggleMute() {
+      return this.setMuted(!this.muted);
+    },
+
+    syncUI() {
+      const btn = document.getElementById('btn-mute-toggle');
+      const icn = document.getElementById('mute-icon');
+      const lbl = document.getElementById('mute-label');
+      if (btn) {
+        btn.classList.toggle('active', this.muted);
+        btn.setAttribute('aria-pressed', String(this.muted));
+        btn.title = this.muted ? 'Unmute All Game Audio' : 'Mute All Game Audio';
+      }
+      if (icn) icn.className = this.muted ? 'bi bi-volume-mute-fill text-danger' : 'bi bi-volume-up-fill text-info';
+      if (lbl) lbl.textContent = this.muted ? 'Muted' : 'Sound';
+      const mBtn = document.getElementById('m-btn-mute');
+      if (mBtn) {
+        mBtn.classList.toggle('active', this.muted);
+        mBtn.innerHTML = this.muted
+          ? '<i class="bi bi-volume-mute-fill text-danger"></i>Audio: OFF'
+          : '<i class="bi bi-volume-up-fill text-info"></i>Audio: ON';
+      }
     },
 
     // Realistic Continuous Engine RPM Synthesizer tailored per Vehicle Class
@@ -46,12 +112,22 @@ window.KALUPUR = window.KALUPUR || {};
           osc.frequency.value = 68;
           sub.frequency.value = 136;
           filter.frequency.value = 420;
+        } else if (type === 'KTR Turbo Rixa') {
+          osc.type = 'sawtooth';
+          sub.type = 'triangle';
+          osc.frequency.value = 62;
+          sub.frequency.value = 31;
+          filter.frequency.value = 480;
         } else if (type === 'Auto-Rickshaw') {
           osc.type = 'sawtooth';
           sub.type = 'square';
           osc.frequency.value = 44;
           sub.frequency.value = 22;
           filter.frequency.value = 290;
+        } else if (type === 'Go-Kart') {
+          osc.type = 'sawtooth'; sub.type = 'square'; osc.frequency.value = 112; sub.frequency.value = 224; filter.frequency.value = 820;
+        } else if (type === 'Helicopter') {
+          osc.type = 'triangle'; sub.type = 'sine'; osc.frequency.value = 64; sub.frequency.value = 32; filter.frequency.value = 320;
         } else if (type === 'Superbike') {
           osc.type = 'sawtooth';
           sub.type = 'triangle';
@@ -88,7 +164,11 @@ window.KALUPUR = window.KALUPUR || {};
           osc.frequency.value = 54;
           sub.frequency.value = 108;
           filter.frequency.value = 260;
-        } else if (type === 'Police Interceptor' || type === 'Hypercar' || type === 'Sports Car') {
+        } else if (type === 'Luxury SUV') {
+          osc.type = 'sawtooth'; sub.type = 'sine'; osc.frequency.value = 38; sub.frequency.value = 19; filter.frequency.value = 290;
+        } else if (type === 'Desert Buggy') {
+          osc.type = 'sawtooth'; sub.type = 'square'; osc.frequency.value = 78; sub.frequency.value = 156; filter.frequency.value = 640;
+        } else if (type === 'Police Interceptor' || type === 'Dubai Super Patrol' || type === 'Hypercar' || type === 'Sports Car' || type === 'Dubai Taxi') {
           osc.type = 'sawtooth';
           sub.type = 'sawtooth';
           osc.frequency.value = 52;
@@ -106,7 +186,7 @@ window.KALUPUR = window.KALUPUR || {};
         osc.connect(filter);
         sub.connect(filter);
         filter.connect(gain);
-        gain.connect(c.destination);
+        gain.connect(this.getOut());
         osc.start();
         sub.start();
 
@@ -129,6 +209,8 @@ window.KALUPUR = window.KALUPUR || {};
 
         if (t === 'Scooter') {
           baseFreq = 68; span = 145; vol = 0.026; cut = 460 + r * 620;
+        } else if (t === 'KTR Turbo Rixa') {
+          baseFreq = 60; span = 148; vol = 0.034; cut = 460 + r * 860;
         } else if (t === 'Auto-Rickshaw') {
           baseFreq = 42; span = 78; vol = 0.032; cut = 280 + r * 420;
         } else if (t === 'Superbike') {
@@ -145,7 +227,11 @@ window.KALUPUR = window.KALUPUR || {};
           baseFreq = 50; span = 90; vol = 0.038; cut = 260 + r * 450;
         } else if (t === 'Hypercar') {
           baseFreq = 62; span = 220; vol = 0.04; cut = 520 + r * 1200;
-        } else if (t === 'Police Interceptor' || t === 'Sports Car') {
+        } else if (t === 'Luxury SUV') {
+          baseFreq = 36; span = 115; vol = 0.042; cut = 300 + r * 640;
+        } else if (t === 'Desert Buggy') {
+          baseFreq = 78; span = 180; vol = 0.034; cut = 580 + r * 980;
+        } else if (t === 'Police Interceptor' || t === 'Dubai Super Patrol' || t === 'Sports Car' || t === 'Dubai Taxi') {
           baseFreq = 50; span = 165; vol = 0.038; cut = 420 + r * 920;
         } else {
           baseFreq = 44; span = 88; vol = 0.03; cut = 320 + r * 480;
@@ -203,7 +289,7 @@ window.KALUPUR = window.KALUPUR || {};
           g.gain.value = 0.0001;
           src.connect(flt);
           flt.connect(g);
-          g.connect(c.destination);
+          g.connect(this.getOut());
           src.start();
           this.rainNode = src;
           this.rainGain = g;
@@ -213,6 +299,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     thunder() {
+      if (this.muted) return;
       try {
         const c = this.ensure();
         if (!c) return;
@@ -231,12 +318,13 @@ window.KALUPUR = window.KALUPUR || {};
         g.gain.value = 0.24;
         src.connect(flt);
         flt.connect(g);
-        g.connect(c.destination);
+        g.connect(this.getOut());
         src.start();
       } catch (e) {}
     },
 
     trainHorn() {
+      if (this.muted) return;
       try {
         const c = this.ensure();
         if (!c) return;
@@ -247,18 +335,19 @@ window.KALUPUR = window.KALUPUR || {};
           osc.frequency.setValueAtTime(freq, now);
           g.gain.setValueAtTime(0.065, now);
           g.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
-          osc.connect(g); g.connect(c.destination);
+          osc.connect(g); g.connect(this.getOut());
           osc.start(now); osc.stop(now + 0.98);
         });
       } catch (e) {}
     },
 
     meow(type) {
+      if (this.muted) return;
       try {
         const c = this.ensure();
         if (!c) return;
         const osc = c.createOscillator(), g = c.createGain();
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         const now = c.currentTime;
         osc.type = type === 'purr' ? 'triangle' : 'sine';
         osc.frequency.setValueAtTime(type === 'purr' ? 500 : 650, now);
@@ -271,15 +360,16 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     horn(type) {
+      if (this.muted) return;
       if (type === 'Express Train') { this.trainHorn(); return; }
       try {
         const c = this.ensure();
         if (!c) return;
         const osc = c.createOscillator(), g = c.createGain();
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         const now = c.currentTime;
         osc.type = (type === 'Scooter' || type === 'Superbike') ? 'square' : 'sawtooth';
-        const freq = type === 'Scooter' ? 460 : type === 'Superbike' ? 520 : type === 'Auto-Rickshaw' ? 370 : 275;
+        const freq = type === 'Scooter' ? 460 : type === 'Superbike' ? 520 : type === 'KTR Turbo Rixa' ? 410 : type === 'Auto-Rickshaw' ? 370 : 275;
         osc.frequency.setValueAtTime(freq, now);
         g.gain.setValueAtTime(0.06, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
@@ -288,11 +378,12 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     crash(intensity) {
+      if (this.muted) return;
       try {
         const c = this.ensure();
         if (!c) return;
         const osc = c.createOscillator(), g = c.createGain();
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         const now = c.currentTime;
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(115, now);
@@ -304,11 +395,12 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     tirePop() {
+      if (this.muted) return;
       try {
         const c = this.ensure();
         if (!c) return;
         const osc = c.createOscillator(), g = c.createGain();
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         const now = c.currentTime;
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(320, now);
@@ -320,11 +412,12 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     chopperThump() {
+      if (this.muted) return;
       try {
         const c = this.ensure();
         if (!c) return;
         const osc = c.createOscillator(), g = c.createGain();
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         const now = c.currentTime;
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(72, now);
@@ -336,11 +429,12 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     sirenTick(high) {
+      if (this.muted) return;
       try {
         const c = this.ensure();
         if (!c) return;
         const osc = c.createOscillator(), g = c.createGain();
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         const now = c.currentTime;
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(high ? 780 : 560, now);
@@ -351,11 +445,12 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     cash() {
+      if (this.muted) return;
       try {
         const c = this.ensure();
         if (!c) return;
         const osc = c.createOscillator(), g = c.createGain();
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         const now = c.currentTime;
         osc.type = 'sine';
         osc.frequency.setValueAtTime(880, now);
@@ -367,6 +462,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     missionComplete() {
+      if (this.muted) return;
       try {
         const c = this.ensure();
         if (!c) return;
@@ -377,7 +473,7 @@ window.KALUPUR = window.KALUPUR || {};
           osc.frequency.setValueAtTime(freq, now + idx * 0.1);
           g.gain.setValueAtTime(0.07, now + idx * 0.1);
           g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.35);
-          osc.connect(g); g.connect(c.destination);
+          osc.connect(g); g.connect(this.getOut());
           osc.start(now + idx * 0.1); osc.stop(now + idx * 0.1 + 0.36);
         });
       } catch (e) {}
@@ -385,6 +481,7 @@ window.KALUPUR = window.KALUPUR || {};
 
 
     batCrack() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -394,12 +491,13 @@ window.KALUPUR = window.KALUPUR || {};
         osc.frequency.exponentialRampToValueAtTime(75, now + 0.14);
         g.gain.setValueAtTime(0.14, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         osc.start(now); osc.stop(now + 0.16);
       } catch (e) {}
     },
 
     glassShatter() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const bufLen = Math.floor(c.sampleRate * 0.35);
@@ -409,11 +507,12 @@ window.KALUPUR = window.KALUPUR || {};
         const src = c.createBufferSource(); src.buffer = buf;
         const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2600;
         const g = c.createGain(); g.gain.value = 0.16;
-        src.connect(hp); hp.connect(g); g.connect(c.destination); src.start();
+        src.connect(hp); hp.connect(g); g.connect(this.getOut()); src.start();
       } catch (e) {}
     },
 
     woodSmash() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const bufLen = Math.floor(c.sampleRate * 0.28);
@@ -423,11 +522,12 @@ window.KALUPUR = window.KALUPUR || {};
         const src = c.createBufferSource(); src.buffer = buf;
         const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 620;
         const g = c.createGain(); g.gain.value = 0.18;
-        src.connect(bp); bp.connect(g); g.connect(c.destination); src.start();
+        src.connect(bp); bp.connect(g); g.connect(this.getOut()); src.start();
       } catch (e) {}
     },
 
     firecrackerBoom() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const bufLen = Math.floor(c.sampleRate * 0.65);
@@ -437,11 +537,12 @@ window.KALUPUR = window.KALUPUR || {};
         const src = c.createBufferSource(); src.buffer = buf;
         const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
         const g = c.createGain(); g.gain.value = 0.26;
-        src.connect(lp); lp.connect(g); g.connect(c.destination); src.start();
+        src.connect(lp); lp.connect(g); g.connect(this.getOut()); src.start();
       } catch (e) {}
     },
 
     hurt() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -451,12 +552,13 @@ window.KALUPUR = window.KALUPUR || {};
         osc.frequency.exponentialRampToValueAtTime(52, now + 0.18);
         g.gain.setValueAtTime(0.09, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         osc.start(now); osc.stop(now + 0.21);
       } catch (e) {}
     },
 
     heal() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -466,7 +568,7 @@ window.KALUPUR = window.KALUPUR || {};
           osc.frequency.setValueAtTime(f, now + idx * 0.07);
           g.gain.setValueAtTime(0.055, now + idx * 0.07);
           g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.22);
-          osc.connect(g); g.connect(c.destination);
+          osc.connect(g); g.connect(this.getOut());
           osc.start(now + idx * 0.07); osc.stop(now + idx * 0.07 + 0.24);
         });
       } catch (e) {}
@@ -474,6 +576,7 @@ window.KALUPUR = window.KALUPUR || {};
 
 
     heroLaser() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -483,12 +586,13 @@ window.KALUPUR = window.KALUPUR || {};
         osc.frequency.exponentialRampToValueAtTime(220, now + 0.36);
         g.gain.setValueAtTime(0.11, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         osc.start(now); osc.stop(now + 0.4);
       } catch (e) {}
     },
 
     heroShockwave() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -498,12 +602,13 @@ window.KALUPUR = window.KALUPUR || {};
         osc.frequency.exponentialRampToValueAtTime(28, now + 0.55);
         g.gain.setValueAtTime(0.22, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         osc.start(now); osc.stop(now + 0.6);
       } catch (e) {}
     },
 
     heroWeb() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -513,12 +618,13 @@ window.KALUPUR = window.KALUPUR || {};
         osc.frequency.exponentialRampToValueAtTime(1450, now + 0.14);
         g.gain.setValueAtTime(0.08, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         osc.start(now); osc.stop(now + 0.2);
       } catch (e) {}
     },
 
     heroTransform() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -528,7 +634,7 @@ window.KALUPUR = window.KALUPUR || {};
           osc.frequency.setValueAtTime(f, now + idx * 0.06);
           g.gain.setValueAtTime(0.065, now + idx * 0.06);
           g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.26);
-          osc.connect(g); g.connect(c.destination);
+          osc.connect(g); g.connect(this.getOut());
           osc.start(now + idx * 0.06); osc.stop(now + idx * 0.06 + 0.28);
         });
       } catch (e) {}
@@ -536,6 +642,7 @@ window.KALUPUR = window.KALUPUR || {};
 
 
     animeKiCharge() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -548,12 +655,13 @@ window.KALUPUR = window.KALUPUR || {};
         g.gain.setValueAtTime(0.015, now);
         g.gain.linearRampToValueAtTime(0.10, now + 0.72);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.84);
-        osc.connect(g); osc2.connect(g); g.connect(c.destination);
+        osc.connect(g); osc2.connect(g); g.connect(this.getOut());
         osc.start(now); osc2.start(now); osc.stop(now + 0.85); osc2.stop(now + 0.85);
       } catch (e) {}
     },
 
     animeBeamBlast() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -564,15 +672,16 @@ window.KALUPUR = window.KALUPUR || {};
         const src = c.createBufferSource(); src.buffer = buf;
         const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 540; bp.Q.value = 0.8;
         const g = c.createGain(); g.gain.value = 0.24;
-        src.connect(bp); bp.connect(g); g.connect(c.destination); src.start();
+        src.connect(bp); bp.connect(g); g.connect(this.getOut()); src.start();
         const sub = c.createOscillator(), sg = c.createGain();
         sub.type = 'sawtooth'; sub.frequency.setValueAtTime(110, now); sub.frequency.exponentialRampToValueAtTime(52, now + 1.1);
         sg.gain.setValueAtTime(0.11, now); sg.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
-        sub.connect(sg); sg.connect(c.destination); sub.start(now); sub.stop(now + 1.18);
+        sub.connect(sg); sg.connect(this.getOut()); sub.start(now); sub.stop(now + 1.18);
       } catch (e) {}
     },
 
     animeNinjaPoof() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const bufLen = Math.floor(c.sampleRate * 0.22);
@@ -582,11 +691,12 @@ window.KALUPUR = window.KALUPUR || {};
         const src = c.createBufferSource(); src.buffer = buf;
         const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 920;
         const g = c.createGain(); g.gain.value = 0.2;
-        src.connect(lp); lp.connect(g); g.connect(c.destination); src.start();
+        src.connect(lp); lp.connect(g); g.connect(this.getOut()); src.start();
       } catch (e) {}
     },
 
     animeDomainOpen() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -597,13 +707,14 @@ window.KALUPUR = window.KALUPUR || {};
           osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 1.4);
           g.gain.setValueAtTime(0.075, now);
           g.gain.exponentialRampToValueAtTime(0.001, now + 1.45);
-          osc.connect(g); g.connect(c.destination);
+          osc.connect(g); g.connect(this.getOut());
           osc.start(now); osc.stop(now + 1.48);
         });
       } catch (e) {}
     },
 
     animeRubberSnap() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -614,7 +725,7 @@ window.KALUPUR = window.KALUPUR || {};
         osc.frequency.exponentialRampToValueAtTime(140, now + 0.28);
         g.gain.setValueAtTime(0.13, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-        osc.connect(g); g.connect(c.destination);
+        osc.connect(g); g.connect(this.getOut());
         osc.start(now); osc.stop(now + 0.31);
       } catch (e) {}
     },
@@ -644,7 +755,7 @@ window.KALUPUR = window.KALUPUR || {};
           const lp = c.createBiquadFilter();
           lp.type = 'lowpass'; lp.frequency.value = 340;
           const g = c.createGain(); g.gain.value = 0.0001;
-          src.connect(lp); lp.connect(g); g.connect(c.destination);
+          src.connect(lp); lp.connect(g); g.connect(this.getOut());
           src.start();
           this.waveNode = src; this.waveGain = g;
         }
@@ -653,6 +764,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     waterSplash(intensity = 0.6) {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -666,7 +778,7 @@ window.KALUPUR = window.KALUPUR || {};
         const src = c.createBufferSource(); src.buffer = buf;
         const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 780; bp.Q.value = 0.9;
         const g = c.createGain(); g.gain.value = Math.min(0.22, 0.08 + intensity * 0.14);
-        src.connect(bp); bp.connect(g); g.connect(c.destination); src.start();
+        src.connect(bp); bp.connect(g); g.connect(this.getOut()); src.start();
 
         const osc = c.createOscillator(), og = c.createGain();
         osc.type = 'sine';
@@ -674,7 +786,7 @@ window.KALUPUR = window.KALUPUR || {};
         osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
         og.gain.setValueAtTime(0.06 * Math.min(1, intensity), now);
         og.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-        osc.connect(og); og.connect(c.destination);
+        osc.connect(og); og.connect(this.getOut());
         osc.start(now); osc.stop(now + 0.17);
       } catch (e) {}
     },
@@ -682,6 +794,7 @@ window.KALUPUR = window.KALUPUR || {};
 
 
     footstep(surface = 'ground', sprinting = false, wet = false) {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -706,7 +819,7 @@ window.KALUPUR = window.KALUPUR || {};
         const g = c.createGain();
         g.gain.setValueAtTime(vol, now);
         g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-        src.connect(flt); flt.connect(g); g.connect(c.destination);
+        src.connect(flt); flt.connect(g); g.connect(this.getOut());
         src.start(now);
 
         // Low heel-strike thump resonance
@@ -717,12 +830,13 @@ window.KALUPUR = window.KALUPUR || {};
         osc.frequency.exponentialRampToValueAtTime(42, now + 0.065);
         og.gain.setValueAtTime(sprinting ? 0.048 : 0.025, now);
         og.gain.exponentialRampToValueAtTime(0.0008, now + 0.07);
-        osc.connect(og); og.connect(c.destination);
+        osc.connect(og); og.connect(this.getOut());
         osc.start(now); osc.stop(now + 0.075);
       } catch (e) {}
     },
 
     fountainChime() {
+      if (this.muted) return;
       try {
         const c = this.ensure(); if (!c) return;
         const now = c.currentTime;
@@ -732,7 +846,7 @@ window.KALUPUR = window.KALUPUR || {};
           osc.frequency.setValueAtTime(f, now + idx * 0.09);
           g.gain.setValueAtTime(0.06, now + idx * 0.09);
           g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.55);
-          osc.connect(g); g.connect(c.destination);
+          osc.connect(g); g.connect(this.getOut());
           osc.start(now + idx * 0.09); osc.stop(now + idx * 0.09 + 0.58);
         });
       } catch (e) {}
@@ -753,7 +867,7 @@ window.KALUPUR = window.KALUPUR || {};
           const c = this.ensure();
           if (!c) return;
           const osc = c.createOscillator(), g = c.createGain();
-          osc.connect(g); g.connect(c.destination);
+          osc.connect(g); g.connect(this.getOut());
           const now = c.currentTime;
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(notes[step % notes.length], now);

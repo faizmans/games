@@ -72,6 +72,12 @@ window.KALUPUR = window.KALUPUR || {};
     startMission(missionId) {
       const m = K.STORY_MISSIONS.find((x) => x.id === missionId);
       if (!m) return;
+      const needCity = m.city || 'ahmedabad';
+      if (K.World && K.World.activeCity !== needCity) {
+        K.World.flyTo(needCity, { free: true, shipRixa: true });
+        setTimeout(() => { if (K.World.activeCity === needCity) this.startMission(missionId); }, 3150);
+        return;
+      }
       this.activeMission = m;
       this.stepIndex = 0;
       this.timer = m.timeLimit;

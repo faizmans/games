@@ -73,7 +73,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.disconnect(true);
       this.isHost = true;
       this.roomCode = this.generateRoomCode();
-      const peerId = `gta6-kalupur-v3-${this.roomCode.toLowerCase()}`;
+      const peerId = `kalupur-theft-rixa-${this.roomCode.toLowerCase()}`;
       this.setStatus('Hosting...', 'bg-warning text-dark', 'Waiting for friend to enter your Room Code...');
 
       const disp = document.getElementById('coop-room-display');
@@ -110,7 +110,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.disconnect(true);
       this.isHost = false;
       this.roomCode = code;
-      const targetId = `gta6-kalupur-v3-${code.toLowerCase()}`;
+      const targetId = `kalupur-theft-rixa-${code.toLowerCase()}`;
       this.setStatus('Joining...', 'bg-info text-dark', `Connecting to room ${code}...`);
 
       try {
@@ -286,7 +286,7 @@ window.KALUPUR = window.KALUPUR || {};
         }
       } else if (msg.t === 'chase5') {
         K.PoliceSystem.reportCrime(5);
-        K.UI.showToast(`${r.name} launched a Co-op 5★ Gujarat Police Chase!`);
+        K.UI.showToast(`${r.name} launched a Co-op 5★ KTR Patrol Chase!`);
       }
     },
 
@@ -343,7 +343,7 @@ window.KALUPUR = window.KALUPUR || {};
     launchCoopChase() {
       K.PoliceSystem.reportCrime(5);
       this.sendPacket({ t: 'chase5' });
-      K.UI.showToast('CO-OP 5★ POLICE CHASE LAUNCHED!');
+      K.UI.showToast('CO-OP 5★ KTR PATROL CHASE LAUNCHED!');
     },
 
     update(dt) {
@@ -381,12 +381,17 @@ window.KALUPUR = window.KALUPUR || {};
         if (r.vehMesh) { this.scene.remove(r.vehMesh); r.vehMesh = null; }
         r.builtVehType = r.vehType;
         if (r.vehType) {
-          if (r.vehType === 'Police Interceptor') r.vehMesh = K.Vehicles.buildPoliceInterceptorMesh();
+          if (r.vehType === 'KTR Turbo Rixa') r.vehMesh = K.Vehicles.buildKtrTurboRixaMesh();
+          else if (r.vehType === 'Police Interceptor') r.vehMesh = K.Vehicles.buildPoliceInterceptorMesh();
           else if (r.vehType === 'Express Train') r.vehMesh = K.Vehicles.buildExpressTrainMesh();
           else if (r.vehType === 'Jet Ski') r.vehMesh = K.Vehicles.buildJetSkiMesh(r.vehColor || 0x06B6D4);
           else if (r.vehType === 'Speedboat') r.vehMesh = K.Vehicles.buildSpeedboatMesh(r.vehColor || 0xEF4444);
           else if (r.vehType === 'Riverfront Buggy') r.vehMesh = K.Vehicles.buildRiverfrontBuggyMesh(r.vehColor || 0x10B981);
           else if (r.vehType === 'River Cruise') r.vehMesh = K.Vehicles.buildRiverCruiseMesh();
+          else if (r.vehType === 'Dubai Taxi') r.vehMesh = K.Vehicles.buildDubaiTaxiMesh();
+          else if (r.vehType === 'Luxury SUV') r.vehMesh = K.Vehicles.buildLuxurySuvMesh(r.vehColor || 0x111318);
+          else if (r.vehType === 'Desert Buggy') r.vehMesh = K.Vehicles.buildDesertBuggyMesh(r.vehColor || 0xF97316);
+          else if (r.vehType === 'Dubai Super Patrol') r.vehMesh = K.Vehicles.buildDubaiPoliceMesh();
           else r.vehMesh = K.Vehicles.buildDetailedVehicleMesh(r.vehType, r.vehColor);
           this.scene.add(r.vehMesh);
         }

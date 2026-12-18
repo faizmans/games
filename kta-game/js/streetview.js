@@ -5,6 +5,7 @@ window.KALUPUR = window.KALUPUR || {};
 
   // Iconic Ahmedabad Street View Panorama Spots for Quick Hopping
   const PANORAMA_SPOTS = [
+    { name: 'ZYRAC Software HQ (by Faiz)', x: 10, z: -38, yaw: -Math.PI / 2 },
     { name: 'Kalupur Tower Chowk', x: -14, z: -54, yaw: Math.PI },
     { name: 'Atal Bridge Glass Deck', x: -350, z: 22, yaw: Math.PI / 2 },
     { name: 'Sabarmati Riverfront East', x: -252, z: 22, yaw: Math.PI / 2 },
@@ -19,7 +20,8 @@ window.KALUPUR = window.KALUPUR || {};
   const VEHICLE_EYE_OFFSETS = {
     'Scooter': new THREE.Vector3(0, 1.56, -0.04),
     'Superbike': new THREE.Vector3(0, 1.48, 0.08),
-    'Auto-Rickshaw': new THREE.Vector3(0, 1.54, 0.36),
+    'KTR Turbo Rixa': new THREE.Vector3(0, 1.52, 0.26),
+    'Auto-Rickshaw': new THREE.Vector3(0, 1.52, 0.26),
     'Sports Car': new THREE.Vector3(-0.44, 1.24, -0.02),
     'Hypercar': new THREE.Vector3(-0.44, 1.14, 0.02),
     'Police Interceptor': new THREE.Vector3(-0.44, 1.28, -0.02),
@@ -29,7 +31,13 @@ window.KALUPUR = window.KALUPUR || {};
     'Jet Ski': new THREE.Vector3(0, 1.52, -0.10),
     'Speedboat': new THREE.Vector3(-0.46, 1.56, 0.04),
     'River Cruise': new THREE.Vector3(0, 4.48, 2.85),
-    'Express Train': new THREE.Vector3(0, 3.22, -6.2)
+    'Express Train': new THREE.Vector3(0, 3.22, -6.2),
+    'Helicopter': new THREE.Vector3(-0.44, 2.02, 0.95),
+    'Go-Kart': new THREE.Vector3(0, 1.12, -0.16),
+    'Dubai Taxi': new THREE.Vector3(-0.44, 1.24, -0.02),
+    'Luxury SUV': new THREE.Vector3(-0.46, 1.62, -0.05),
+    'Desert Buggy': new THREE.Vector3(-0.34, 1.38, -0.06),
+    'Dubai Super Patrol': new THREE.Vector3(-0.44, 1.18, 0.0)
   };
 
   const StreetView = {
@@ -180,7 +188,7 @@ window.KALUPUR = window.KALUPUR || {};
         // Clean click / quick tap (not a 360° pan drag!) -> Walk smoothly to that street point!
         if (moveDist < 9 && dtMs < 320) {
           const pt = projectToGround(e.clientX, e.clientY);
-          if (pt && K.Physics.pointInPolygon(pt.x, pt.z, K.KALUPUR_POLYGON)) {
+          if (pt && K.Physics.pointInPolygon(pt.x, pt.z, K.Physics.activePolygon || K.KALUPUR_POLYGON)) {
             this.moveTarget = new THREE.Vector3(pt.x, pt.y, pt.z);
             this.targetRing.position.set(pt.x, pt.y + 0.17, pt.z);
             this.targetRing.visible = true;
@@ -229,8 +237,17 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     jumpPanorama(dir = 1) {
-      this.spotIndex = (this.spotIndex + dir + PANORAMA_SPOTS.length) % PANORAMA_SPOTS.length;
-      const sp = PANORAMA_SPOTS[this.spotIndex];
+      const dubaiSpots = [
+        { name: 'Burj Khalifa Fountain Plaza', x: 46, z: 14, yaw: -Math.PI / 2 },
+        { name: 'Sheikh Zayed Rd · Museum of the Future', x: -8, z: -128, yaw: Math.PI / 2 },
+        { name: 'Palm Jumeirah Grand Arch', x: -274, z: -10, yaw: Math.PI / 2 },
+        { name: 'Dubai Marina & Ain Wheel', x: -115, z: 175, yaw: Math.PI / 2 },
+        { name: 'Deira Gold Souk & Karak Chai', x: 212, z: -40, yaw: -Math.PI / 2 },
+        { name: 'DXB Airport Terminal 3', x: 218, z: -210, yaw: Math.PI }
+      ];
+      const pool = (K.World && K.World.isDubai()) ? dubaiSpots : PANORAMA_SPOTS;
+      this.spotIndex = (this.spotIndex + dir + pool.length) % pool.length;
+      const sp = pool[this.spotIndex];
       this.cancelAutopilot();
       K.Player.teleport(sp.x, sp.z);
       K.Cat.callToPlayer(K.Player.position);
@@ -257,6 +274,12 @@ window.KALUPUR = window.KALUPUR || {};
 
     // Calibrated Real-World Ahmedabad WGS84 Latitude / Longitude & Elevation!
     getRealGPS(x, y, z) {
+      if (K.World && K.World.isDubai()) {
+        // Anchored to Burj Khalifa (82, 4) = 25.1972° N, 55.2744° E!
+        const lat = 25.1972 - (z - 4) * 0.000045;
+        const lng = 55.2744 + (x - 82) * 0.000062;
+        return { latStr: `${lat.toFixed(5)}° N`, lngStr: `${lng.toFixed(5)}° E`, altASL: Math.round(6 + y), pin: 'DXB UAE' };
+      }
       // Anchored to Kalupur Tower (-6, -68) = 23.0268° N, 72.5968° E and Atal Bridge (-350, 22) = 23.0169° N, 72.5762° E
       const lat = 23.0268 - (z + 68) * 0.0000385;
       const lng = 72.5968 + (x + 6) * 0.0000595;
@@ -280,8 +303,9 @@ window.KALUPUR = window.KALUPUR || {};
 
     findLandmarkInView(camPos, lookDir) {
       let best = null, bestScore = 0.86;
-      for (let i = 0; i < K.LANDMARKS.length; i++) {
-        const lm = K.LANDMARKS[i];
+      const lmList = (K.World && K.World.getActiveLandmarks) ? K.World.getActiveLandmarks() : K.LANDMARKS;
+      for (let i = 0; i < lmList.length; i++) {
+        const lm = lmList[i];
         const dx = lm.x - camPos.x, dz = lm.z - camPos.z;
         const dist = Math.hypot(dx, dz);
         if (dist < 6 || dist > 210) continue;

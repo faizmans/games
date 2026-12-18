@@ -58,7 +58,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     takeDamage(amount, reason) {
-      if (this.hurtCooldown > 0 || this.health <= 0) return;
+      if ((K.Cheats && K.Cheats.godMode) || this.hurtCooldown > 0 || this.health <= 0) return;
       this.hurtCooldown = 0.45;
       let rem = Math.round(amount);
       if (this.armor > 0) {
@@ -135,7 +135,7 @@ window.KALUPUR = window.KALUPUR || {};
         vel: new THREE.Vector3(fx * 13.5, 5.4, fz * 13.5),
         fuseTimer: 1.55
       });
-      K.UI.showToast('Firecracker thrown! Police will investigate the blast!');
+      K.UI.showToast('Firecracker thrown! KTR Patrol will investigate the blast!');
     },
 
     explodeCracker(pos) {
@@ -144,7 +144,7 @@ window.KALUPUR = window.KALUPUR || {};
       K.Map.scatterPigeons(pos, 26);
       K.NPCs.panicNearby(pos, 22);
 
-      // Lure Gujarat Police Cruisers toward the firecracker blast for 12 seconds!
+      // Lure KTR Rixa Patrol Cruisers toward the firecracker blast for 12 seconds!
       this.distractionPos = pos.clone();
       this.distractionTimer = 12.0;
 
@@ -167,7 +167,7 @@ window.KALUPUR = window.KALUPUR || {};
         });
       }
       if (K.PoliceSystem.wantedStars > 0) {
-        K.UI.showToast('BOOM! Nearby Gujarat Police cruisers diverted to the blast!');
+        K.UI.showToast('BOOM! Nearby KTR Patrol cruisers diverted to the blast!');
       }
     },
 

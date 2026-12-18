@@ -14,23 +14,50 @@ window.KALUPUR = window.KALUPUR || {};
 
   function applyTimeMode() {
     const m = K.TIME_MODES[timeIndex];
-    const w = K.Weather ? K.Weather.getMode() : { fogAdd: 0, rainRate: 0 };
-    scene.fog = new THREE.FogExp2(w.rainRate > 0.8 ? 0x1A202C : m.fog, 0.0026 + w.fogAdd);
+    const w = K.Weather ? K.Weather.getMode() : { fogAdd: 0, rainRate: 0, isSandstorm: false };
+    const inDxb = !!(K.World && K.World.isDubai());
+    const fogHex = w.isSandstorm ? (m.isNight ? 0x452A14 : 0xB8874D) : (w.rainRate > 0.8 ? 0x1A202C : (inDxb && !m.isNight ? 0xC8D6E5 : m.fog));
+    scene.fog = new THREE.FogExp2(fogHex, (inDxb ? 0.0017 : 0.0026) + w.fogAdd);
     sunLight.color.setHex(m.sunCol);
     sunLight.intensity = m.sunInt * (w.rainRate > 0 ? 0.65 : 1.0);
     hemiLight.color.setHex(m.hemiSky);
     hemiLight.groundColor.setHex(m.hemiGnd);
     hemiLight.intensity = m.hemiInt;
 
+    const topCol = w.isSandstorm ? '#7C4D1E' : (w.rainRate > 0.8 ? '#0F172A' : m.skyTop);
+    const botCol = w.isSandstorm ? '#D9A05B' : (w.rainRate > 0.8 ? '#334155' : m.skyBot);
     if (skyMesh) {
-      skyMesh.material.map = K.Textures.makeCanvasTexture(32, 256, (ctx) => {
-        const g = ctx.createLinearGradient(0, 0, 0, 256);
-        g.addColorStop(0, w.rainRate > 0.8 ? '#0F172A' : m.skyTop);
-        g.addColorStop(1, w.rainRate > 0.8 ? '#334155' : m.skyBot);
+      skyMesh.material.map = K.Textures.makeCanvasTexture(256, 256, (ctx, W, H) => {
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0.0, topCol);
+        g.addColorStop(0.58, botCol);
+        g.addColorStop(1.0, m.isNight ? '#0B0F1A' : botCol);
         ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 32, 256);
+        ctx.fillRect(0, 0, W, H);
+        if (m.isNight) {
+          ctx.fillStyle = 'rgba(241, 245, 249, 0.72)';
+          for (let i = 0; i < 65; i++) {
+            ctx.fillRect((i * 47) % W, (i * 23) % (H * 0.48), (i % 3 === 0 ? 2 : 1), (i % 3 === 0 ? 2 : 1));
+          }
+        } else {
+          // Soft sunlit cumulus horizon clouds & warm sun bloom
+          const sunG = ctx.createRadialGradient(W * 0.28, H * 0.36, 4, W * 0.28, H * 0.36, 46);
+          sunG.addColorStop(0, 'rgba(255, 252, 235, 0.92)');
+          sunG.addColorStop(0.4, 'rgba(255, 210, 140, 0.35)');
+          sunG.addColorStop(1, 'rgba(255, 200, 120, 0)');
+          ctx.fillStyle = sunG; ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = w.rainRate > 0 ? 'rgba(148, 163, 184, 0.26)' : 'rgba(255, 248, 238, 0.20)';
+          for (let i = 0; i < 12; i++) {
+            ctx.beginPath();
+            ctx.ellipse((i * 37 + 20) % W, 62 + (i % 4) * 18, 28 + (i % 3) * 12, 7 + (i % 2) * 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       });
       skyMesh.material.needsUpdate = true;
+    }
+    if (K.Perf && renderer && scene) {
+      K.Perf.buildProceduralEnvMap(renderer, scene, topCol, botCol, m.isNight ? '#38BDF8' : '#E29B47');
     }
 
     const tl = document.getElementById('time-label');
@@ -40,6 +67,7 @@ window.KALUPUR = window.KALUPUR || {};
   }
 
   function isInputBlocked() {
+    if (K.Preloader && K.Preloader.active) return true;
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
     if (!document.getElementById('busted-overlay').classList.contains('d-none')) return true;
@@ -52,6 +80,10 @@ window.KALUPUR = window.KALUPUR || {};
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      if (K.Perf) {
+        const p = K.Perf.getProfile();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, p.maxDpr) * (K.Perf.dprScale || 1));
+      }
     };
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => setTimeout(onResize, 180));
@@ -65,7 +97,7 @@ window.KALUPUR = window.KALUPUR || {};
       } else if (e.code === 'KeyT') {
         K.UI.triggerContextAction();
       } else if (e.code === 'KeyQ' && !K.Player.currentVehicle) {
-        if (K.Player.punchNearestLocal()) K.UI.showToast('Impact! Police alerted!');
+        if (K.Player.punchNearestLocal()) K.UI.showToast('Impact! KTR Patrol alerted!');
       } else if (e.code === 'Digit1') {
         K.Combat.setGadget('fists');
       } else if (e.code === 'Digit2') {
@@ -83,6 +115,10 @@ window.KALUPUR = window.KALUPUR || {};
       } else if (e.code === 'KeyH' && K.Player.currentVehicle) {
         K.AudioFX.horn(K.Player.currentVehicle.type);
         K.Map.scatterPigeons(K.Player.position, 18);
+        if (K.Crowds) {
+          const ry = K.Player.currentVehicle.rotationY;
+          K.Crowds.reactToHorn(K.Player.position, new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)), 18);
+        }
       } else if (e.code === 'KeyL' && K.Player.currentVehicle) {
         const on = K.Player.toggleHeadlights();
         K.UI.showToast(on ? 'Headlights ON' : 'Headlights OFF');
@@ -95,7 +131,8 @@ window.KALUPUR = window.KALUPUR || {};
       } else if (e.code === 'KeyY') {
         K.Flood.summonWatercraft('Speedboat');
       } else if (e.code === 'KeyI') {
-        K.Riverfront.cycleLEDMode();
+        if (K.World && K.World.isDubai() && K.Dubai) K.Dubai.cycleBurjLED();
+        else K.Riverfront.cycleLEDMode();
       } else if (e.code === 'KeyR') {
         const on = K.AudioFX.toggleRadio();
         document.getElementById('radio-label').textContent = on ? 'Radio On' : 'Radio Off';
@@ -112,8 +149,17 @@ window.KALUPUR = window.KALUPUR || {};
         K.UI.renderFullMap(); if (K.UI.mapModal) K.UI.mapModal.show();
       } else if (e.code === 'KeyV') {
         K.UI.togglePhotoMode();
+      } else if (e.code === 'Digit0') {
+        K.Cheats.clearPoliceNow();
+      } else if (e.code === 'Digit9') {
+        K.Cheats.setNeverWanted(!K.Cheats.neverWanted);
+      } else if (e.code === 'Slash' || e.code === 'Backquote') {
+        e.preventDefault(); K.Cheats.toggleCheatPrompt(true);
       } else if (e.code === 'Tab') {
         e.preventDefault(); K.UI.togglePhone();
+      }
+      if (K.Cheats && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        K.Cheats.onKeyChar(e.key);
       }
     });
 
@@ -131,14 +177,22 @@ window.KALUPUR = window.KALUPUR || {};
     dom.addEventListener('wheel', (e) => K.Main.zoomCamera(e.deltaY * 0.008), { passive: true });
   }
 
-  function initEngine() {
+  async function initEngine() {
+    const pre = K.Preloader;
+    const stepYield = () => (pre ? pre.nextFrame() : Promise.resolve());
+    if (pre) pre.init();
+
+    // STAGE 1: Core WebGL Renderer, Procedural Sky & Thermal Engine
+    if (pre) pre.setStage(10, 'STAGE 01', 'WebGL & PBR Reflections', 'Initializing Three.js viewport, skybox & thermal scaler...', 1, { modules: 5 });
+    await stepYield();
+
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 820);
-    renderer = new THREE.WebGLRenderer({ antialias: !K.IS_MOBILE, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    renderer = new THREE.WebGLRenderer({ antialias: !K.IS_MOBILE, powerPreference: K.IS_MOBILE ? 'default' : 'high-performance', preserveDrawingBuffer: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, K.IS_MOBILE ? 1.6 : 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = K.IS_MOBILE ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
     renderer.outputEncoding = THREE.sRGBEncoding;
@@ -164,25 +218,70 @@ window.KALUPUR = window.KALUPUR || {};
     sunLight.shadow.bias = -0.0005;
     scene.add(sunLight); scene.add(sunLight.target);
 
+    const ahmedabadRoot = new THREE.Group();
+    const dubaiRoot = new THREE.Group();
+    dubaiRoot.visible = false;
+    scene.add(ahmedabadRoot, dubaiRoot);
+
     const profile = K.UI.loadSave();
+    if (K.Perf) K.Perf.init(renderer, scene, sunLight, profile.perfMode, camera);
+    if (pre && K.Perf) pre.syncPerfPills(K.Perf.mode);
+    if (K.World) K.World.init(scene, ahmedabadRoot, dubaiRoot, profile);
     K.Physics.init(scene);
-    K.Map.build(scene);
-    K.Businesses.init(scene, profile);
+    if (K.RoadGraph) K.RoadGraph.init(K.KALUPUR_ROADS, 'ahmedabad', 'LHD');
+
+    // STAGE 2: Real Kalupur Old City Architecture, Roads & Signals
+    if (pre) pre.setStage(26, 'STAGE 02', 'Drafting Kalupur Old City', 'Raising Kalupur Tower, Attarwala Chamber, Darwaza & Signals...', 2, { landmarks: 14, modules: 10 });
+    await stepYield();
+
+    K.Map.build(ahmedabadRoot);
+    if (K.Map.waypointGroup) scene.add(K.Map.waypointGroup);
+    K.Businesses.init(ahmedabadRoot, profile);
     K.Combat.init(scene, profile);
     K.Weather.init(scene);
-    K.Flood.init(scene);
+    K.Flood.init(ahmedabadRoot);
     K.PoliceSystem.init(scene);
+    K.Cheats.init(profile);
+
+    // STAGE 3: Sabarmati Riverfront, Atal Bridge, Metro & Kankaria Lake
+    if (pre) pre.setStage(48, 'STAGE 03', 'Sabarmati, Metro & Kankaria', 'Building Atal Bridge glass deck, Blue Line Metro & Naginawadi...', 3, { landmarks: K.LANDMARKS.length, vehicles: 11, modules: 16 });
+    await stepYield();
 
     const spawn = K.SPAWN_POINTS[profile.home] || K.SPAWN_POINTS['Kalupur Tower'];
     K.Player.position.set(spawn.x, 0, spawn.z);
     K.Player.init(scene, profile);
-    K.Riverfront.build(scene);
+    K.Riverfront.build(ahmedabadRoot);
+    K.Metro.build(ahmedabadRoot);
+    K.Kankaria.build(ahmedabadRoot);
+
+    // STAGE 4: ZYRAC HQ Studio Interior, Aviation & Fleet
+    if (pre) pre.setStage(64, 'STAGE 04', 'ZYRAC Studio & Air-1 Fleet', 'Loading walkable ZYRAC HQ, AI Lab, Rooftop Helipad & GT...', 4, { landmarks: K.LANDMARKS.length, vehicles: K.Player.vehicles.length + 3, modules: 20 });
+    await stepYield();
+
+    K.Zyrac.build(ahmedabadRoot);
+    K.Zyrac.initProfile(profile);
+    K.Aviation.init(scene);
+
+    // STAGE 5: Populating 110+ Kalupur Citizens, Locals, Cat Milo & Heroes
+    if (pre) pre.setStage(80, 'STAGE 05', 'Populating Kalupur Crowds', 'Spawning 68+ citizens, 16 locals, patrols, Cat Milo & 20 heroes...', 5, { people: 130, modules: 24 });
+    await stepYield();
+
     K.Anime.init(scene);
-    K.Superheroes.init(scene, profile);
+    K.Superheroes.init(scene, profile, ahmedabadRoot);
     K.Cat.position.set(spawn.x + 1.4, 0, spawn.z + 1.1);
     K.Cat.init(scene, profile);
-    K.NPCs.init(scene, profile.friendships);
-    K.Traffic.init(scene);
+    K.NPCs.init(ahmedabadRoot, profile.friendships);
+    if (K.Crowds) K.Crowds.init(ahmedabadRoot);
+
+    // STAGE 6: Dispatching Traffic, Story Missions, Street View & UI
+    if (pre) pre.setStage(92, 'STAGE 06', 'Traffic, Missions & AmdavadOS', 'Dispatching AMTS buses, auto-rickshaws, Street View & Co-op...', 6, {
+      people: K.NPCs.list.length + K.NPCs.ambientList.length + (K.Crowds ? K.Crowds.citizens.length : 0) + K.Superheroes.worldHeroes.length,
+      vehicles: K.Player.vehicles.length + 16,
+      modules: 28
+    });
+    await stepYield();
+
+    K.Traffic.init(ahmedabadRoot);
     K.Missions.init(profile);
     K.Multiplayer.init(scene);
     K.StreetView.init(scene, camera, renderer.domElement);
@@ -191,22 +290,59 @@ window.KALUPUR = window.KALUPUR || {};
     applyTimeMode();
     setupInputListeners();
 
+    // STAGE 7: Pre-compile WebGL Shaders & Warm First Frame behind the Blueprint Curtain!
+    if (pre) pre.setStage(98, 'STAGE 07', 'Compiling GPU Shaders', 'Pre-warming first frame for zero-stutter entry into Kalupur...', 7, {
+      vehicles: K.Player.vehicles.length + K.Traffic.vehicles.length + 3,
+      modules: 31
+    });
+    await stepYield();
+
+    // Position camera gracefully at starting vista for first warm-up render
+    const initTarget = K.Player.position.clone().add(new THREE.Vector3(0, 1.55, 0));
+    camera.position.set(
+      initTarget.x + Math.sin(cameraYaw) * Math.cos(cameraPitch) * (cameraDist + 4),
+      initTarget.y + Math.sin(cameraPitch) * (cameraDist + 4),
+      initTarget.z + Math.cos(cameraYaw) * Math.cos(cameraPitch) * (cameraDist + 4)
+    );
+    camera.lookAt(initTarget);
+    skyMesh.position.copy(K.Player.position);
+    sunLight.position.copy(K.Player.position).add(K.TIME_MODES[timeIndex].sunOff);
+    sunLight.target.position.copy(K.Player.position);
+    try { renderer.compile(scene, camera); } catch (_) {}
+    renderer.render(scene, camera);
+
     const clock = new THREE.Clock();
-    function animate() {
+    let worldStarted = !pre;
+    if (pre) {
+      pre.markReady(() => {
+        worldStarted = true;
+        clock.getDelta();
+        K.UI.showToast('Welcome to Kalupur Theft Rixa v21! Hop into KTR Turbo Rixa #01 or tap Fly Dubai (AMD → DXB) anytime!');
+        if (K.UI && K.UI.showMobileOnboardingIfNeeded) K.UI.showMobileOnboardingIfNeeded();
+      });
+    }
+    function animate(nowMs) {
       requestAnimationFrame(animate);
+      if (!worldStarted) return;
+      if (K.Perf && !K.Perf.shouldRenderFrame(nowMs || performance.now())) return;
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
+      const playerActive = K.Player.isMoving || isDragging || !K.Player.isGrounded || (K.Combat && K.Combat.droneActive);
+      const ticks = K.Perf ? K.Perf.tickThrottles(dt, playerActive) : { minimap: true, hud: true, water: true };
       const mode = K.TIME_MODES[timeIndex];
       const isNight = mode.isNight;
+      const inDubai = !!(K.World && K.World.isDubai());
 
-      const allVehicles = K.Player.vehicles.concat(K.Traffic.vehicles).concat(K.PoliceSystem.cruisers);
+      const allVehicles = K.Player.getActiveCityVehicles().concat(K.Traffic.vehicles).concat(K.PoliceSystem.cruisers);
       const playerHuman = {
         pos: K.Player.position, vel: K.Player.vel, r: K.Player.r,
         isPlayer: true, inVehicle: K.Player.inVehicle, knockdownTimer: 0
       };
-      const allHumans = [playerHuman].concat(K.NPCs.list).concat(K.NPCs.ambientList);
+      const allHumans = inDubai
+        ? [playerHuman].concat(K.Dubai ? K.Dubai.citizens : [])
+        : [playerHuman].concat(K.NPCs.list).concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []);
 
-      if (!isInputBlocked()) {
+      if (!isInputBlocked() && !(K.World && K.World.isFlyingTransition)) {
         K.Player.update(dt, keys, cameraYaw, K.UI.touchInput);
         K.Combat.update(dt, t, keys, cameraYaw, K.UI.touchInput);
         K.Superheroes.update(dt, t, keys, cameraYaw, K.UI.touchInput);
@@ -214,11 +350,17 @@ window.KALUPUR = window.KALUPUR || {};
       }
       K.Traffic.update(dt, allVehicles, allHumans);
       K.PoliceSystem.update(dt, t);
-      K.NPCs.update(dt, t, K.Player);
       K.Cat.update(dt, t, K.Player);
       K.Missions.update(dt);
       K.Businesses.update(dt, t, isNight, mode.name);
       K.Multiplayer.update(dt);
+
+      if (inDubai) {
+        if (K.Dubai) K.Dubai.update(dt, t, isNight, ticks.water);
+      } else {
+        K.NPCs.update(dt, t, K.Player);
+        if (K.Crowds) K.Crowds.update(dt, t, K.Player, allVehicles, isNight);
+      }
 
       K.Physics.stepSubsteps(dt, allVehicles, allHumans, K.Cat);
       K.Physics.updateEffects(dt);
@@ -226,11 +368,20 @@ window.KALUPUR = window.KALUPUR || {};
       K.Player.syncTransforms(t, isNight);
       K.Traffic.syncTransforms();
       K.PoliceSystem.syncTransforms(isNight);
-      K.NPCs.syncTransforms();
-      K.Map.update(dt, t, isNight);
       K.Weather.update(dt, K.Combat.droneActive ? K.Combat.dronePos : K.Player.position);
-      K.Flood.update(dt, t, isNight);
-      K.Riverfront.update(dt, t, isNight);
+      K.Flood.update(dt, t, isNight, ticks.water);
+      K.Aviation.update(dt, t, isNight);
+
+      if (inDubai) {
+        if (K.Map.waypointGroup && K.Map.waypointGroup.visible) K.Map.waypointGroup.rotation.y = t * 1.4;
+      } else {
+        K.NPCs.syncTransforms();
+        K.Map.update(dt, t, isNight);
+        K.Riverfront.update(dt, t, isNight, ticks.water);
+        K.Metro.update(dt, t);
+        K.Kankaria.update(dt, t, isNight);
+        K.Zyrac.update(dt, t);
+      }
 
       if ((K.Player.currentVehicle || K.Multiplayer.ridingAsPassenger) && K.Player.isMoving && !isDragging && !(K.Player.currentVehicle && K.Player.currentVehicle.isTrain)) {
         const behind = K.Player.rotationY + Math.PI;
@@ -263,10 +414,23 @@ window.KALUPUR = window.KALUPUR || {};
         if (K.UI.streetViewMode && K.StreetView) {
           K.StreetView.updateCamera(dt, t, camera, cameraYaw, cameraPitch);
         } else {
-          const dist = K.Player.currentVehicle && K.Player.currentVehicle.isTrain ? Math.max(cameraDist, 18) : cameraDist;
-          const cx = target.x + Math.sin(cameraYaw) * Math.cos(cameraPitch) * dist;
-          const cy = target.y + Math.sin(cameraPitch) * dist;
-          const cz = target.z + Math.cos(cameraYaw) * Math.cos(cameraPitch) * dist;
+          const inMetro = K.Metro && K.Metro.isPlayerUnderground();
+          const inStudio = K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position);
+          const inHeli = K.Player.currentVehicle && K.Player.currentVehicle.isHelicopter;
+          const inSkydive = K.Aviation && K.Aviation.skydiving;
+          let dist = cameraDist;
+          if (inMetro) dist = Math.min(cameraDist, K.Player.currentVehicle ? 11.5 : 5.4);
+          else if (inStudio) dist = Math.min(cameraDist, 5.2);
+          else if (inHeli) dist = Math.max(cameraDist, 15.5);
+          else if (inSkydive) dist = Math.max(cameraDist, 11.5);
+          else if (K.Player.currentVehicle && K.Player.currentVehicle.isTrain) dist = Math.max(cameraDist, 18);
+
+          const effPitch = (inMetro || inStudio) ? Math.min(cameraPitch, 0.24) : cameraPitch;
+          const cx = target.x + Math.sin(cameraYaw) * Math.cos(effPitch) * dist;
+          let cy = target.y + Math.sin(effPitch) * dist;
+          const cz = target.z + Math.cos(cameraYaw) * Math.cos(effPitch) * dist;
+          if (inMetro) cy = Math.min(cy, -4.45);
+          if (inStudio) cy = Math.min(cy, 4.65);
           camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.16);
           camera.lookAt(target);
         }
@@ -278,8 +442,9 @@ window.KALUPUR = window.KALUPUR || {};
         const camWaveY = K.Flood.getWaveHeight(camera.position.x, camera.position.z);
         uwEl.classList.toggle('d-none', camWaveY < -50 || camera.position.y > camWaveY + 0.12);
       }
-      K.UI.updateHUD();
-      K.UI.renderMinimap();
+      if (ticks.hud) K.UI.updateHUD();
+      if (ticks.minimap) K.UI.renderMinimap();
+      if (K.Perf) K.Perf.scheduleShadowPass(playerActive);
       renderer.render(scene, camera);
     }
 
@@ -309,6 +474,10 @@ window.KALUPUR = window.KALUPUR || {};
     setCameraYaw(yaw) {
       cameraYaw = yaw;
     },
+    recenterCamera() {
+      cameraYaw = K.Player.rotationY + Math.PI;
+      cameraPitch = K.UI.streetViewMode ? 0.04 : 0.28;
+    },
     zoomCamera(delta) {
       if (K.UI.streetViewMode && K.StreetView) {
         K.StreetView.adjustZoom(-delta * 0.22);
@@ -319,7 +488,7 @@ window.KALUPUR = window.KALUPUR || {};
     downloadSnapshot() {
       renderer.render(scene, camera);
       const link = document.createElement('a');
-      link.download = `kalupur-v8-${Date.now()}.png`;
+      link.download = `kalupur-theft-rixa-${Date.now()}.png`;
       link.href = renderer.domElement.toDataURL('image/png');
       link.click();
       K.UI.showToast('Snapshot saved!');

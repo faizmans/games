@@ -5,7 +5,10 @@ window.KALUPUR = window.KALUPUR || {};
 
   const KalupurMap = {
     lampHalos: [],
+    shopGlows: [],
+    trafficSignals: [],
     roadMaterials: [],
+    catEyeMat: null,
     pigeons: [],
     dogs: [],
     clockHands: [],
@@ -18,6 +21,8 @@ window.KALUPUR = window.KALUPUR || {};
 
     build(scene) {
       this.lampHalos = [];
+      this.shopGlows = [];
+      this.trafficSignals = [];
       this.roadMaterials = [];
       this.clockHands = [];
       this.minarets = [];
@@ -49,6 +54,11 @@ window.KALUPUR = window.KALUPUR || {};
       this.buildRedLineBoundary(scene);
       this.buildKalupurRoads(scene);
       this.buildKalupurTower(scene, -6, -68);
+      this.buildAttarwalaChamber(scene, -28, -86);
+      this.buildKalupurDarwaza(scene, 145, -112);
+      this.buildSvpiAirportGate(scene, 166, -146);
+      this.buildAhmedabadTrafficSignals(scene);
+      this.buildOldCityTreesAndLaris(scene);
       this.buildSwaminarayanMandir(scene, -146, -86);
       this.buildKalupurRailwayStation(scene, 204, 48);
       this.buildJhultaMinara(scene, 186, 168);
@@ -88,45 +98,139 @@ window.KALUPUR = window.KALUPUR || {};
 
     buildKalupurRoads(scene) {
       const T = K.Textures;
-      const buildSegment = (x1, z1, x2, z2, width, hasDivider) => {
+      const swBaseTex = T.createSidewalkTexture();
+      const kerbBaseTex = T.createKerbTexture();
+      const junctionTex = T.createJunctionTexture();
+      const arrowStraightTex = T.createRoadArrowTexture('straight');
+      const arrowTurnTex = T.createRoadArrowTexture('turn');
+
+      const junctionMat = new THREE.MeshStandardMaterial({
+        map: junctionTex, roughness: 0.78, metalness: 0.05
+      });
+      this.roadMaterials.push(junctionMat);
+
+      const manholeMat = new THREE.MeshStandardMaterial({ color: 0x262932, metalness: 0.72, roughness: 0.42 });
+      const grateMat = new THREE.MeshStandardMaterial({ color: 0x1F242D, metalness: 0.80, roughness: 0.35 });
+      const stopBarMat = new THREE.MeshBasicMaterial({ color: 0xE2E8F0, transparent: true, opacity: 0.78 });
+      const arrowStraightMat = new THREE.MeshBasicMaterial({ map: arrowStraightTex, transparent: true, opacity: 0.72, depthWrite: false });
+      const arrowTurnMat = new THREE.MeshBasicMaterial({ map: arrowTurnTex, transparent: true, opacity: 0.72, depthWrite: false });
+      const catEyeMat = new THREE.MeshBasicMaterial({ color: 0xFACC15 });
+      this.catEyeMat = catEyeMat;
+
+      let segCounter = 0;
+
+      const buildSegment = (x1, z1, x2, z2, width, style, hasDivider) => {
         const dx = x2 - x1, dz = z2 - z1;
         const len = Math.hypot(dx, dz);
+        if (len < 1.0) return;
         const ang = Math.atan2(dx, dz);
-        const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+        const mx = (x1 + x2) * 0.5, mz = (z1 + z2) * 0.5;
+        const fx = dx / len, fz = dz / len;
+        const rx = fz, rz = -fx; // perpendicular right/left unit vector
+        segCounter++;
+        // Micro-height bias prevents any WebGL Z-fighting at overlapping endpoints!
+        const yRoad = 0.114 + (segCounter % 16) * 0.0003;
 
+        // 1. Concrete Paving Slab Sidewalk Base extending cleanly under the road & shoulders
+        const swTex = swBaseTex.clone();
+        swTex.needsUpdate = true;
+        swTex.wrapS = swTex.wrapT = THREE.RepeatWrapping;
+        swTex.repeat.set(Math.max(2, Math.round((width + 3.4) / 3.5)), Math.max(2, Math.round(len / 5.5)));
         const sw = new THREE.Mesh(
-          new THREE.BoxGeometry(width + 2.8, 0.14, len + 1.5),
-          new THREE.MeshStandardMaterial({ color: 0x52525B, roughness: 0.9 })
+          new THREE.BoxGeometry(width + 3.4, 0.15, len + 1.4),
+          new THREE.MeshStandardMaterial({ map: swTex, roughness: 0.88 })
         );
-        sw.position.set(mx, 0.04, mz);
+        sw.position.set(mx, 0.038, mz);
         sw.rotation.y = ang;
         sw.receiveShadow = true;
         scene.add(sw);
 
-        const tex = T.createAsphaltTexture();
+        // 2. Raised Ahmedabad AMC Alternating Black-and-White Painted Kerbstones along Both Edges!
+        if (style !== 'roundabout' && len > 12) {
+          const kTex = kerbBaseTex.clone();
+          kTex.needsUpdate = true;
+          kTex.wrapS = kTex.wrapT = THREE.RepeatWrapping;
+          kTex.repeat.set(1, Math.max(2, Math.round(len / 8)));
+          const kerbMat = new THREE.MeshStandardMaterial({ map: kTex, roughness: 0.72 });
+          const trimLen = Math.max(4, len - Math.min(8.5, width * 0.65));
+          [-1, 1].forEach((side) => {
+            const kerbEdge = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.19, trimLen), kerbMat);
+            kerbEdge.position.set(mx + rx * side * (width * 0.5 + 0.18), 0.125, mz + rz * side * (width * 0.5 + 0.18));
+            kerbEdge.rotation.y = ang;
+            kerbEdge.receiveShadow = true;
+            scene.add(kerbEdge);
+          });
+        }
+
+        // 3. Multi-Tier Photorealistic Asphalt Surface (4-Lane Arterial / 2-Lane City / Bazaar Lane)
+        const tex = T.createAsphaltTexture(style);
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(1, Math.max(2, Math.round(len / 13)));
-        const rMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.78, metalness: 0.04 });
+        tex.repeat.set(1, Math.max(1.5, Math.round(len / (style === 'arterial' ? 14 : 12))));
+        const rMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.76, metalness: 0.05 });
         this.roadMaterials.push(rMat);
-        const road = new THREE.Mesh(new THREE.PlaneGeometry(width, len + 2.0), rMat);
+        const road = new THREE.Mesh(new THREE.PlaneGeometry(width, len + 1.6), rMat);
         road.rotation.x = -Math.PI / 2;
         road.rotation.z = -ang;
-        road.position.set(mx, 0.115, mz);
+        road.position.set(mx, yRoad, mz);
         road.receiveShadow = true;
         scene.add(road);
 
+        // 4. Painted White Directional Lane Arrows on Major Arterial & City Roads
+        if ((style === 'arterial' || style === 'city') && len > 28) {
+          const laneOff = Math.min(3.3, width * 0.25);
+          const aMat = (segCounter % 3 === 0) ? arrowTurnMat : arrowStraightMat;
+          // Left-hand forward lane arrow
+          const arr1 = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 3.8), aMat);
+          arr1.rotation.x = -Math.PI / 2;
+          arr1.rotation.z = -ang + Math.PI;
+          arr1.position.set(mx + rx * laneOff + fx * (len * 0.18), 0.129, mz + rz * laneOff + fz * (len * 0.18));
+          scene.add(arr1);
+          // Opposite return lane arrow
+          const arr2 = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 3.8), arrowStraightMat);
+          arr2.rotation.x = -Math.PI / 2;
+          arr2.rotation.z = -ang;
+          arr2.position.set(mx - rx * laneOff - fx * (len * 0.18), 0.129, mz - rz * laneOff - fz * (len * 0.18));
+          scene.add(arr2);
+        }
+
+        // 5. Realistic Manhole Covers, Roadside Storm-Drain Grates & Glowing Cat's-Eye Reflector Studs!
+        if (len > 26 && style !== 'roundabout') {
+          const mh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 12), manholeMat);
+          mh.position.set(mx + rx * (width * 0.18), 0.118, mz + rz * (width * 0.18));
+          scene.add(mh);
+
+          [-1, 1].forEach((side) => {
+            const grate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.03, 0.85), grateMat);
+            grate.position.set(mx + rx * side * (width * 0.44), 0.118, mz + rz * side * (width * 0.44));
+            grate.rotation.y = ang;
+            scene.add(grate);
+          });
+
+          if (style === 'arterial' && !hasDivider) {
+            const studCount = Math.min(5, Math.floor(len / 16));
+            for (let sc = 1; sc <= studCount; sc++) {
+              const frac = sc / (studCount + 1) - 0.5;
+              const stud = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.16), catEyeMat);
+              stud.position.set(mx + fx * (len * frac), 0.132, mz + fz * (len * frac));
+              scene.add(stud);
+            }
+          }
+        }
+
+        // 6. Central Raised Median Divider + Safety Railings + Reflective Bollards on Divided Boulevards
         if (hasDivider && len > 28) {
           const divTex = T.makeCanvasTexture(32, 256, (ctx, W, H) => {
             for (let y = 0; y < H; y += 32) {
               ctx.fillStyle = (y / 32) % 2 === 0 ? '#EAB308' : '#18181B';
               ctx.fillRect(0, y, W, 32);
             }
-          });
-          divTex.wrapS = divTex.wrapT = THREE.RepeatWrapping;
-          divTex.repeat.set(1, Math.max(2, Math.round(len / 12)));
+          }, 'median_kerb_v17');
+          const dClone = divTex.clone(); dClone.needsUpdate = true;
+          dClone.wrapS = dClone.wrapT = THREE.RepeatWrapping;
+          dClone.repeat.set(1, Math.max(2, Math.round(len / 12)));
           const kerb = new THREE.Mesh(
-            new THREE.BoxGeometry(0.65, 0.34, len * 0.76),
-            new THREE.MeshStandardMaterial({ map: divTex, roughness: 0.7 })
+            new THREE.BoxGeometry(0.72, 0.34, len * 0.72),
+            new THREE.MeshStandardMaterial({ map: dClone, roughness: 0.68 })
           );
           kerb.position.set(mx, 0.24, mz);
           kerb.rotation.y = ang;
@@ -134,53 +238,106 @@ window.KALUPUR = window.KALUPUR || {};
           scene.add(kerb);
 
           const rail = new THREE.Mesh(
-            new THREE.BoxGeometry(0.08, 0.55, len * 0.74),
-            new THREE.MeshStandardMaterial({ color: 0x374151, metalness: 0.7, roughness: 0.4 })
+            new THREE.BoxGeometry(0.08, 0.56, len * 0.70),
+            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.38 })
           );
           rail.position.set(mx, 0.62, mz);
           rail.rotation.y = ang;
           scene.add(rail);
+
+          // Glowing amber median reflector bollards at both ends of divider
+          [-0.36, 0.36].forEach((endF) => {
+            const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.78, 8), catEyeMat);
+            bol.position.set(mx + fx * len * endF, 0.42, mz + fz * len * endF);
+            scene.add(bol);
+          });
         }
       };
 
+      // Build every street segment in K.KALUPUR_ROADS (skipping Gandhi Arch Bridge which Riverfront builds as 3D arched bridge!)
       K.KALUPUR_ROADS.forEach((road) => {
+        if (road.isBridge) return;
         for (let i = 0; i < road.pts.length - 1; i++) {
           const [x1, z1] = road.pts[i], [x2, z2] = road.pts[i + 1];
-          buildSegment(x1, z1, x2, z2, road.width, !!road.divider && i !== 2 && i !== 4);
+          buildSegment(x1, z1, x2, z2, road.width, road.style || 'city', !!road.divider && i !== 2 && i !== 4);
         }
       });
 
-      const plazaMat = new THREE.MeshStandardMaterial({ color: 0x262934, roughness: 0.8 });
-      this.roadMaterials.push(plazaMat);
-      [
-        { x: -6, z: -68, r: 15 }, { x: -56, z: -8, r: 10 }, { x: 174, z: 16, r: 13 },
-        { x: 76, z: 122, r: 10 }, { x: 124, z: 82, r: 9 }, { x: 168, z: 168, r: 12 }, { x: -62, z: -154, r: 12 }
-      ].forEach((pl) => {
-        const disc = new THREE.Mesh(new THREE.CircleGeometry(pl.r, 24), plazaMat);
-        disc.rotation.x = -Math.PI / 2;
-        disc.position.set(pl.x, 0.12, pl.z);
-        disc.receiveShadow = true;
-        scene.add(disc);
-      });
+      // 7. SEAMLESS CIRCULAR ASPHALT JUNCTION APRONS AT EVERY INTERSECTION NODE (Eliminates Sharp Jagged Road Seams!)
+      if (K.RoadGraph && K.RoadGraph.junctions) {
+        K.RoadGraph.junctions.forEach((jn) => {
+          // Skip Kalupur Tower inner circle (we build dedicated Roundabout Ring below!)
+          if (Math.hypot(jn.x + 6, jn.z + 68) < 13) return;
+          const jDisc = new THREE.Mesh(new THREE.CircleGeometry(jn.radius, 24), junctionMat);
+          jDisc.rotation.x = -Math.PI / 2;
+          jDisc.position.set(jn.x, 0.124, jn.z);
+          jDisc.receiveShadow = true;
+          scene.add(jDisc);
 
+          // Outer sidewalk apron curb ring for smooth rounded street corners
+          const swApron = new THREE.Mesh(
+            new THREE.CircleGeometry(jn.radius + 1.85, 24),
+            new THREE.MeshStandardMaterial({ color: 0x5A5F69, roughness: 0.9 })
+          );
+          swApron.rotation.x = -Math.PI / 2;
+          swApron.position.set(jn.x, 0.108, jn.z);
+          swApron.receiveShadow = true;
+          scene.add(swApron);
+        });
+      }
+
+      // 8. AUTHENTIC KALUPUR TOWER ROUNDABOUT (Wide Circular Asphalt Ring + Dashed Lane Circle + Red/White Island Kerb!)
+      const rbRing = new THREE.Mesh(new THREE.RingGeometry(5.2, 16.4, 40), junctionMat);
+      rbRing.rotation.x = -Math.PI / 2;
+      rbRing.position.set(-6, 0.125, -68);
+      rbRing.receiveShadow = true;
+      scene.add(rbRing);
+
+      const rbLaneDash = new THREE.Mesh(
+        new THREE.RingGeometry(10.55, 10.82, 40),
+        new THREE.MeshBasicMaterial({ color: 0xE2E8F0, transparent: true, opacity: 0.58 })
+      );
+      rbLaneDash.rotation.x = -Math.PI / 2;
+      rbLaneDash.position.set(-6, 0.129, -68);
+      scene.add(rbLaneDash);
+
+      const rbIslandKerb = new THREE.Mesh(
+        new THREE.TorusGeometry(5.25, 0.26, 8, 32),
+        new THREE.MeshStandardMaterial({ color: 0xD95D39, roughness: 0.65 })
+      );
+      rbIslandKerb.rotation.x = Math.PI / 2;
+      rbIslandKerb.position.set(-6, 0.24, -68);
+      scene.add(rbIslandKerb);
+
+      // 9. Crisp Thermoplastic Zebra Crossings + White STOP Lines at Major Junctions!
       const addZebra = (x, z, rotY, w = 11) => {
         const g = new THREE.Group();
-        g.position.set(x, 0.126, z);
+        g.position.set(x, 0.130, z);
         g.rotation.y = rotY;
-        const stripMat = new THREE.MeshBasicMaterial({ color: 0xCBD5E1, transparent: true, opacity: 0.65 });
-        for (let sx = -w / 2 + 0.6; sx < w / 2; sx += 1.4) {
-          const s = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 2.8), stripMat);
+        const stripMat = new THREE.MeshBasicMaterial({ color: 0xE2E8F0, transparent: true, opacity: 0.78 });
+        for (let sx = -w / 2 + 0.6; sx < w / 2; sx += 1.35) {
+          const s = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 2.9), stripMat);
           s.rotation.x = -Math.PI / 2;
           s.position.x = sx;
           g.add(s);
         }
+        // Crisp white STOP bar ahead of the pedestrian crossing
+        const stopLine = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.92, 0.36), stopBarMat);
+        stopLine.rotation.x = -Math.PI / 2;
+        stopLine.position.z = 2.25;
+        g.add(stopLine);
         scene.add(g);
       };
       addZebra(174, 2, 0, 15);
       addZebra(174, 30, 0, 15);
+      addZebra(160, 16, Math.PI / 2, 12);
       addZebra(-56, 3, 0, 10);
-      addZebra(-16, -54, 0.7, 9);
-      addZebra(62, 123, Math.PI / 2 - 0.1, 10);
+      addZebra(-44, 145, 0, 10);
+      addZebra(-16, -54, 0.7, 9.5);
+      addZebra(62, 123, Math.PI / 2 - 0.1, 11);
+      addZebra(-244, 132, 0, 14);
+      addZebra(-244, 36, 0, 14);
+      addZebra(-462, 132, 0, 14);
 
       this.buildAMTSBusShelter(scene, 144, -120, Math.PI / 2 + 0.25, 'KALUPUR BRTS / AMTS');
       this.buildAMTSBusShelter(scene, 163, -52, Math.PI / 2 + 0.22, 'KALUPUR STATION RD');
@@ -195,6 +352,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.addStreetSign(scene, 116, 74, 'REID RD / SINDHI MARKET');
       this.addStreetSign(scene, 156, 162, 'JHULTA MINARA RD');
       this.addStreetSign(scene, -203, 28, 'JAYANTI DALAL RD');
+      this.addStreetSign(scene, -234, 134, 'RIVERFRONT EAST · GANDHI BRIDGE');
 
       this.buildSpeedBreaker(scene, 175, 48, 0, 14, 1.3);
       this.buildSpeedBreaker(scene, 18, 0, Math.PI / 2 - 0.14, 11, 1.3);
@@ -699,8 +857,28 @@ window.KALUPUR = window.KALUPUR || {};
         const tex = K.Textures.createOldCityBuildingTexture(b.wall, b.shut, '#FDE68A');
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.76 }));
         mesh.position.y = b.h / 2; mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh);
+
+        // Realistic Old City Architectural Depth: Sidewalk Otla Plinth, Floor Cornices, Parapet Wall & Solar Panel!
+        const trimM = K.Perf ? K.Perf.getMat('bldgTrim', () => new THREE.MeshStandardMaterial({ color: 0xD6C7B2, roughness: 0.82 })) : new THREE.MeshStandardMaterial({ color: 0xD6C7B2, roughness: 0.82 });
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.7, 0.36, b.d + 0.7), trimM);
+        plinth.position.y = 0.18; plinth.receiveShadow = true; g.add(plinth);
+        for (let fy = 4.2; fy < b.h - 0.5; fy += 4.0) {
+          const ledge = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.45, 0.24, b.d + 0.45), trimM);
+          ledge.position.y = fy; g.add(ledge);
+        }
+        const parapet = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.55, 0.95, b.d + 0.55), trimM);
+        parapet.position.y = b.h + 0.45; parapet.castShadow = true; g.add(parapet);
+
+        // Overhead Sintex Water Tank + Rooftop Solar Array
         const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.5, 12), tankMat);
-        tank.position.set(b.w * 0.25, b.h + 0.75, -b.d * 0.2); g.add(tank);
+        tank.position.set(b.w * 0.25, b.h + 1.45, -b.d * 0.2); g.add(tank);
+        if (idx % 2 === 0) {
+          const solar = new THREE.Mesh(
+            new THREE.BoxGeometry(Math.min(4.8, b.w * 0.32), 0.12, 2.4),
+            K.Perf ? K.Perf.getMat('solarMat', () => new THREE.MeshStandardMaterial({ color: 0x0F172A, metalness: 0.85, roughness: 0.18 })) : new THREE.MeshStandardMaterial({ color: 0x0F172A, metalness: 0.85, roughness: 0.18 })
+          );
+          solar.position.set(-b.w * 0.2, b.h + 1.25, 0); solar.rotation.x = 0.28; g.add(solar);
+        }
 
         const awnMat = new THREE.MeshStandardMaterial({ color: awningColors[idx % awningColors.length], roughness: 0.55, metalness: 0.3 });
         const isZFace = b.face === 'S' || b.face === 'N';
@@ -714,9 +892,22 @@ window.KALUPUR = window.KALUPUR || {};
             ac.position.set(ax, 7.6, signDir * (b.d / 2 + 0.24)); g.add(ac);
           }
           if (b.pol) {
-            const jh = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.55, 2.6, 1.35), woodMat);
-            jh.position.set(0, 7.2, signDir * (b.d / 2 + 0.65)); jh.castShadow = true; g.add(jh);
+            const jhW = b.w * 0.56;
+            const jh = new THREE.Mesh(new THREE.BoxGeometry(jhW, 2.4, 1.45), woodMat);
+            jh.position.set(0, 7.3, signDir * (b.d / 2 + 0.72)); jh.castShadow = true; g.add(jh);
+            const chhajja = new THREE.Mesh(new THREE.BoxGeometry(jhW + 0.5, 0.16, 1.85), trimM);
+            chhajja.position.set(0, 8.65, signDir * (b.d / 2 + 0.85)); chhajja.rotation.x = signDir * 0.18; g.add(chhajja);
+            [-jhW * 0.4, 0, jhW * 0.4].forEach((bx) => {
+              const brk = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.85, 1.1), woodMat);
+              brk.position.set(bx, 5.75, signDir * (b.d / 2 + 0.48)); brk.rotation.x = -signDir * 0.45; g.add(brk);
+            });
           }
+          // Warm ground-floor Old City shopfront glow at dusk & night!
+          const sg = K.Textures.createGlowSprite('#FDE68A');
+          sg.scale.set(5.2, 3.2, 1);
+          sg.position.set(0, 2.3, signDir * (b.d / 2 + 0.7));
+          g.add(sg);
+          this.shopGlows.push(sg);
         } else {
           const awn = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.14, b.d * 0.88), awnMat);
           awn.position.set(signDir * (b.w / 2 + 0.85), 3.6, 0); awn.rotation.z = -signDir * 0.22; g.add(awn);
@@ -730,6 +921,179 @@ window.KALUPUR = window.KALUPUR || {};
         g.add(board);
 
         scene.add(g); K.Physics.addStaticBox(b.x, b.z, b.w, b.d);
+      });
+    },
+
+    // REAL KALUPUR LANDMARK: Attarwala Chamber (Historic Commercial Arcade Opposite Kalupur Tower!)
+    buildAttarwalaChamber(scene, x, z) {
+      const g = new THREE.Group(); g.position.set(x, 0, z);
+      const stoneMat = new THREE.MeshStandardMaterial({ map: K.Textures.createSandstoneTexture('#C4A17A'), roughness: 0.82 });
+      const facadeTex = K.Textures.createOldCityBuildingTexture('#6E5B4B', '#9A3412', '#FDE68A');
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x4A2811, roughness: 0.82 });
+
+      const main = new THREE.Mesh(new THREE.BoxGeometry(17, 13.5, 11.5), new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.74 }));
+      main.position.y = 6.75; main.castShadow = true; main.receiveShadow = true; g.add(main);
+
+      // Ground-floor Arched Verandah Colonnade facing Kalupur Tower (South-East)
+      for (let cx = -6.8; cx <= 6.8; cx += 3.4) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 4.2, 10), stoneMat);
+        col.position.set(cx, 2.1, 6.2); col.castShadow = true; g.add(col);
+      }
+      const arcadeSlab = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.55, 2.4), stoneMat);
+      arcadeSlab.position.set(0, 4.45, 5.8); arcadeSlab.castShadow = true; g.add(arcadeSlab);
+
+      // Carved Upper Balcony + Heritage Parapet Crown
+      const balc = new THREE.Mesh(new THREE.BoxGeometry(14.5, 1.1, 1.3), woodMat);
+      balc.position.set(0, 8.8, 6.1); balc.castShadow = true; g.add(balc);
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(17.6, 1.1, 12.1), stoneMat);
+      crown.position.y = 14.0; g.add(crown);
+
+      const board = K.Textures.createShopBoard('ATTARWALA CHAMBER · OPP. TOWER', 'અત્તરવાલા ચેમ્બર · KALUPUR', '#1A130D', '#F59E0B', 13.5, 2.2);
+      board.position.set(0, 5.8, 6.2); g.add(board);
+
+      scene.add(g);
+      K.Physics.addStaticBox(x, z, 17.5, 12.8);
+    },
+
+    // REAL KALUPUR LANDMARK: Kalupur Darwaza (1411 / 19th-c. Sultanate Triple-Arch City Gate!)
+    buildKalupurDarwaza(scene, x, z) {
+      const g = new THREE.Group(); g.position.set(x, 0, z);
+      g.rotation.y = 0.24; // Aligned naturally with North Kalupur Rd!
+      const stoneMat = new THREE.MeshStandardMaterial({ map: K.Textures.createSandstoneTexture('#B87B4C'), roughness: 0.86 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x8A4E27, roughness: 0.82 });
+
+      // Twin Semi-Circular Sandstone Bastions flanking the wide road drive-through!
+      [-10.2, 10.2].forEach((bx) => {
+        const bastion = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.2, 11.4, 12), stoneMat);
+        bastion.position.set(bx, 5.7, 0); bastion.castShadow = true; bastion.receiveShadow = true; g.add(bastion);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 2.9, 0.8, 12), trimMat);
+        cap.position.set(bx, 11.8, 0); g.add(cap);
+        const wx = x + bx * Math.cos(0.24), wz = z - bx * Math.sin(0.24);
+        K.Physics.addStaticCircle(wx, wz, 3.1);
+      });
+
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(20.6, 3.6, 4.8), stoneMat);
+      lintel.position.set(0, 10.2, 0); lintel.castShadow = true; g.add(lintel);
+      for (let mx = -9.6; mx <= 9.6; mx += 2.4) {
+        const merlon = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.15, 5.0), trimMat);
+        merlon.position.set(mx, 12.6, 0); g.add(merlon);
+      }
+
+      const signS = K.Textures.createShopBoard('KALUPUR DARWAZA · EST. 1411', 'કાલુપુર દરવાજા · HERITAGE GATE', '#1E150F', '#E29B47', 12.5, 2.2);
+      signS.position.set(0, 10.3, 2.55); g.add(signS);
+      const signN = signS.clone(); signN.position.set(0, 10.3, -2.55); signN.rotation.y = Math.PI; g.add(signN);
+      scene.add(g);
+    },
+
+    // REAL WORKING AHMEDABAD TRAFFIC SIGNALS (Red / Amber / Green) AT MAJOR INTERSECTIONS!
+    buildAhmedabadTrafficSignals(scene) {
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.3 });
+      const boxMat = new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.5 });
+
+      const junctions = [
+        { name: 'Kalupur Rd × Relief Link', x: 174, z: 16, phaseOffset: 0 },
+        { name: 'Tankshal Junction', x: -56, z: -8, phaseOffset: 7 },
+        { name: 'Gandhi Rd × Panchkuva', x: 56, z: 124, phaseOffset: 13 }
+      ];
+
+      junctions.forEach((jn) => {
+        const sig = { ...jn, nsState: 'green', ewState: 'red', lamps: [] };
+        [
+          { ox: -9.5, oz: -8.5, rotY: 0, axis: 'ns' },
+          { ox: 9.5, oz: 8.5, rotY: Math.PI, axis: 'ns' },
+          { ox: 9.5, oz: -8.5, rotY: -Math.PI / 2, axis: 'ew' },
+          { ox: -9.5, oz: 8.5, rotY: Math.PI / 2, axis: 'ew' }
+        ].forEach((p) => {
+          const g = new THREE.Group();
+          g.position.set(jn.x + p.ox, 0, jn.z + p.oz);
+          g.rotation.y = p.rotY;
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 5.6, 8), poleMat);
+          post.position.y = 2.8; g.add(post);
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.14), poleMat);
+          arm.position.set(1.1, 5.3, 0); g.add(arm);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.25, 0.36), boxMat);
+          head.position.set(2.0, 5.2, 0); g.add(head);
+
+          const rMat = new THREE.MeshBasicMaterial({ color: 0x450A0A });
+          const yMat = new THREE.MeshBasicMaterial({ color: 0x422006 });
+          const gMat = new THREE.MeshBasicMaterial({ color: 0x052E16 });
+          [
+            { y: 5.56, m: rMat }, { y: 5.20, m: yMat }, { y: 4.84, m: gMat }
+          ].forEach((b) => {
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), b.m);
+            bulb.position.set(2.0, b.y, 0.18); g.add(bulb);
+          });
+          sig.lamps.push({ axis: p.axis, rMat, yMat, gMat });
+          scene.add(g);
+          K.Physics.addStaticCircle(jn.x + p.ox, jn.z + p.oz, 0.22);
+        });
+        this.trafficSignals.push(sig);
+      });
+    },
+
+    // Public Signal Query for Accurate Traffic Vehicle Red-Light Stopping!
+    isRedLightAhead(x, z, fx, fz) {
+      for (let i = 0; i < this.trafficSignals.length; i++) {
+        const s = this.trafficSignals[i];
+        const dx = s.x - x, dz = s.z - z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 7.5 && dist < 19.0) {
+          const approaching = (dx * fx + dz * fz) / dist;
+          if (approaching > 0.72) {
+            const movingNS = Math.abs(fz) >= Math.abs(fx);
+            const state = movingNS ? s.nsState : s.ewState;
+            if (state === 'red' || state === 'yellow') return true;
+          }
+        }
+      }
+      return false;
+    },
+
+    // Authentic Old City Neem Shade Trees & Roadside Farsan/Chai Laris (Handcarts)!
+    buildOldCityTreesAndLaris(scene) {
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5C4033, roughness: 0.92 });
+      const canopyMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 });
+      const neemSpots = [
+        [-28, -56], [-134, -46], [34, -26], [156, -42], [156, 62],
+        [-128, 122], [14, 114], [108, 134], [-94, -142], [-22, -134]
+      ];
+      neemSpots.forEach(([tx, tz]) => {
+        if (!K.Physics.isSpotClear(tx, tz, 1.2)) return;
+        const tg = new THREE.Group(); tg.position.set(tx, 0, tz);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 3.6, 8), trunkMat);
+        trunk.position.y = 1.8; trunk.castShadow = true; tg.add(trunk);
+        const cr1 = new THREE.Mesh(new THREE.SphereGeometry(2.3, 10, 8), canopyMat);
+        cr1.scale.set(1.2, 0.85, 1.15); cr1.position.set(0, 4.6, 0); cr1.castShadow = true; tg.add(cr1);
+        const cr2 = new THREE.Mesh(new THREE.SphereGeometry(1.5, 8, 6), canopyMat);
+        cr2.position.set(1.1, 4.1, 0.8); tg.add(cr2);
+        scene.add(tg);
+        K.Physics.addStaticCircle(tx, tz, 0.42);
+      });
+
+      // Roadside Ahmedabad Street Food Laris (Handcarts with Striped Umbrellas!)
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400E, roughness: 0.82 });
+      const steelMat = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.7, roughness: 0.3 });
+      const lariSpots = [
+        { x: 162, z: 34, label: 'KALUPUR KHAMAN & FAFDA', col: '#F59E0B', rotY: -Math.PI / 2 },
+        { x: -72, z: 120, label: 'GANDHI RD MASKABUN', col: '#EF4444', rotY: 0 },
+        { x: -96, z: 54, label: 'TANKSHAL CUTTING CHAI', col: '#38BDF8', rotY: 0.7 }
+      ];
+      lariSpots.forEach((ls) => {
+        if (!K.Physics.isSpotClear(ls.x, ls.z, 1.6)) return;
+        const lg = new THREE.Group(); lg.position.set(ls.x, 0, ls.z); lg.rotation.y = ls.rotY;
+        const bed = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.36, 1.35), woodMat); bed.position.y = 0.88; bed.castShadow = true; lg.add(bed);
+        const glassCase = new THREE.Mesh(
+          new THREE.BoxGeometry(1.4, 0.65, 0.85),
+          new THREE.MeshStandardMaterial({ color: 0xE0F2FE, transparent: true, opacity: 0.45, roughness: 0.1 })
+        );
+        glassCase.position.set(0, 1.38, 0); lg.add(glassCase);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 6), steelMat); pole.position.y = 1.9; lg.add(pole);
+        const umb = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.55, 8), new THREE.MeshStandardMaterial({ color: ls.col, roughness: 0.65 }));
+        umb.position.y = 3.05; umb.castShadow = true; lg.add(umb);
+        const brd = K.Textures.createShopBoard(ls.label, 'FRESH · ₹20', '#111319', ls.col, 2.2, 0.45);
+        brd.position.set(0, 0.88, 0.70); lg.add(brd);
+        scene.add(lg);
+        K.Physics.addStaticBox(ls.x, ls.z, 2.4, 1.5);
       });
     },
 
@@ -794,11 +1158,11 @@ window.KALUPUR = window.KALUPUR || {};
         K.Physics.props.push({ mesh: m, pos: new THREE.Vector3(fx, 0.32, fz), vel: new THREE.Vector3(), r: 0.26, spin: 0 });
       }
 
-      const lari = new THREE.Group(); lari.position.set(-16, 0, -64);
+      const lari = new THREE.Group(); lari.position.set(-22, 0, -62);
       const cartBed = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.3, 1.4), crateMat); cartBed.position.y = 0.85; cartBed.castShadow = true; lari.add(cartBed);
       const ket = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.5, 12), new THREE.MeshStandardMaterial({ color: 0xD97706, metalness: 0.7, roughness: 0.3 }));
       ket.position.set(-0.5, 1.25, 0); lari.add(ket);
-      scene.add(lari); K.Physics.addStaticBox(-16, -64, 2.5, 1.5);
+      scene.add(lari); K.Physics.addStaticBox(-22, -62, 2.5, 1.5);
     },
 
     buildPigeonsAndDogs(scene) {
@@ -844,6 +1208,36 @@ window.KALUPUR = window.KALUPUR || {};
       });
     },
 
+
+    // SVPI Airport Express Departure Gate (NE Kalupur — Fly Direct AMD -> DXB!)
+    buildSvpiAirportGate(scene, x, z) {
+      const T = K.Textures;
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x38BDF8, roughness: 0.12, metalness: 0.85, transparent: true, opacity: 0.48 });
+      const steelMat = new THREE.MeshStandardMaterial({ color: 0x0F172A, metalness: 0.82, roughness: 0.25 });
+      const greenGlow = new THREE.MeshBasicMaterial({ color: 0x4ADE80 });
+
+      const kiosk = new THREE.Mesh(new THREE.BoxGeometry(14, 7.2, 7.5), glassMat);
+      kiosk.position.set(4, 3.6, 0); kiosk.castShadow = true; g.add(kiosk);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(17, 0.35, 10.5), steelMat);
+      canopy.position.set(2.5, 7.3, 0); canopy.castShadow = true; g.add(canopy);
+      const ledTrim = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.14, 10.7), greenGlow);
+      ledTrim.position.set(2.5, 7.1, 0); g.add(ledTrim);
+
+      const board = T.createShopBoard('AMD → DXB · FLY TO DUBAI', 'SVPI AIRPORT EXPRESS GATE · PRESS T', '#090D16', '#4ADE80', 14.5, 2.3);
+      board.position.set(-3.2, 5.2, 0); board.rotation.y = -Math.PI / 2; g.add(board);
+
+      const gateRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.4, 3.2, 24),
+        new THREE.MeshBasicMaterial({ color: 0x4ADE80, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+      );
+      gateRing.rotation.x = -Math.PI / 2; gateRing.position.set(-10, 0.16, 0); g.add(gateRing);
+
+      scene.add(g);
+      K.Physics.addStaticBox(x + 4, z, 14, 7.5);
+    },
+
     buildWaypointBeam(scene) {
       const g = new THREE.Group();
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 90, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xE29B47, transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
@@ -865,6 +1259,20 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     getAreaName(x, z) {
+      if (K.World && K.World.isDubai() && K.Dubai) return K.Dubai.getAreaName(x, z);
+      if (K.Metro && K.Metro.isPlayerUnderground()) {
+        return `Underground ${K.Metro.getNearestStationName(z)} · Blue Line`;
+      }
+      if (K.Zyrac && K.Player.position.y > 12.2 && K.Zyrac.getRooftopInfo(x, z, K.Player.position.y)) {
+        return 'ZYRAC HQ Rooftop Helipad · Air-1';
+      }
+      if (K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) {
+        return 'ZYRAC Software Studio & AI Lab Interior';
+      }
+      if (K.Kankaria) {
+        const ka = K.Kankaria.getAreaName(x, z);
+        if (ka) return ka;
+      }
       let closest = null, minDist = Infinity;
       for (const lm of K.LANDMARKS) {
         const d = Math.hypot(x - lm.x, z - lm.z);
@@ -881,6 +1289,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     getNearestRoadName(x, z) {
+      if (K.World && K.World.isDubai() && K.Dubai) return K.Dubai.getNearestRoadName(x, z);
       let bestName = 'Kalupur Old City', bestDist = Infinity;
       for (const rd of K.KALUPUR_ROADS) {
         for (let i = 0; i < rd.pts.length - 1; i++) {
@@ -922,6 +1331,23 @@ window.KALUPUR = window.KALUPUR || {};
       }
       if (this.waypointGroup && this.waypointGroup.visible) this.waypointGroup.rotation.y = t * 1.4;
       for (let i = 0; i < this.lampHalos.length; i++) this.lampHalos[i].visible = isNight;
+      if (this.catEyeMat) this.catEyeMat.color.setHex(isNight ? 0xFDE047 : 0xB45309);
+      for (let i = 0; i < this.shopGlows.length; i++) this.shopGlows[i].visible = isNight || (K.Main && K.Main.isNightOrGolden());
+
+      // Cycle Real Ahmedabad Intersection Traffic Signals (18-second cycle: 7s Green, 2s Yellow, 9s Red)
+      for (let i = 0; i < this.trafficSignals.length; i++) {
+        const s = this.trafficSignals[i];
+        const cyc = (t + s.phaseOffset) % 18.0;
+        s.nsState = cyc < 7.0 ? 'green' : cyc < 9.0 ? 'yellow' : 'red';
+        s.ewState = cyc < 9.0 ? 'red' : cyc < 16.0 ? 'green' : 'yellow';
+        for (let j = 0; j < s.lamps.length; j++) {
+          const lm = s.lamps[j];
+          const st = lm.axis === 'ns' ? s.nsState : s.ewState;
+          lm.rMat.color.setHex(st === 'red' ? 0xFF2222 : 0x350A0A);
+          lm.yMat.color.setHex(st === 'yellow' ? 0xFACC15 : 0x3A2006);
+          lm.gMat.color.setHex(st === 'green' ? 0x22C55E : 0x052E16);
+        }
+      }
 
       for (let i = 0; i < this.pigeons.length; i++) {
         const p = this.pigeons[i];

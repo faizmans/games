@@ -3,69 +3,148 @@ window.KALUPUR = window.KALUPUR || {};
 (function (K) {
   'use strict';
 
+  // Shared Anatomical Human Geometries (Reused across all 45+ humans so mobile GPU stays cool!)
+  const HGEO = {};
+  function hGeo(key, fn) {
+    if (!HGEO[key]) HGEO[key] = fn();
+    return HGEO[key];
+  }
+
   function createRealisticHumanRig(opts) {
     const root = new THREE.Group();
     const body = new THREE.Group();
     root.add(body);
 
-    const skinMat = new THREE.MeshStandardMaterial({ color: opts.skin || '#d99b66', roughness: 0.62 });
-    const shirtMat = new THREE.MeshStandardMaterial({ color: opts.shirt || '#D95D39', roughness: 0.72 });
-    const pantsMat = new THREE.MeshStandardMaterial({ color: opts.pants || '#1E2430', roughness: 0.82 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: opts.hair || '#14151A', roughness: 0.88 });
-    const shoeMat = new THREE.MeshStandardMaterial({ color: 0xF3F4F6, roughness: 0.5 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: opts.skin || '#d99b66', roughness: 0.56, metalness: 0.04 });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: opts.shirt || '#D95D39', roughness: 0.70, metalness: 0.05 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: opts.pants || '#1E2430', roughness: 0.80, metalness: 0.04 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: opts.hair || '#14151A', roughness: 0.78, metalness: 0.08 });
+    const collarMat = new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.65 });
+    const beltMat = new THREE.MeshStandardMaterial({ color: 0x18181B, roughness: 0.45, metalness: 0.25 });
+    const buckleMat = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.85, roughness: 0.2 });
+    const shoeUpperMat = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.52 });
+    const shoeSoleMat = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.6 });
+    const scleraMat = new THREE.MeshBasicMaterial({ color: 0xF8FAFC });
+    const irisMat = new THREE.MeshBasicMaterial({ color: 0x1C1410 });
+    const lipMat = new THREE.MeshStandardMaterial({ color: 0x8F4D42, roughness: 0.65 });
 
-    // Pelvis & Upper-Torso Counter-Twist Hierarchy (keeps y=0 origin so all Hero/Anime props align accurately!)
+    // Pelvis & Upper-Torso Counter-Twist Hierarchy (keeps y=0 origin so all Hero/Anime props align 100% accurately!)
     const pelvisGrp = new THREE.Group();
     body.add(pelvisGrp);
-    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.22, 12), pantsMat);
+    const pelvis = new THREE.Mesh(hGeo('pelvis', () => new THREE.CylinderGeometry(0.165, 0.172, 0.22, 12)), pantsMat);
+    pelvis.scale.set(1.12, 1, 0.76);
     pelvis.position.y = 0.92; pelvis.castShadow = true; pelvisGrp.add(pelvis);
+
+    // Belt + Metallic Buckle
+    const belt = new THREE.Mesh(hGeo('belt', () => new THREE.CylinderGeometry(0.172, 0.172, 0.048, 12)), beltMat);
+    belt.scale.set(1.14, 1, 0.78); belt.position.y = 1.02; pelvisGrp.add(belt);
+    const buckle = new THREE.Mesh(hGeo('buckle', () => new THREE.BoxGeometry(0.055, 0.046, 0.025)), buckleMat);
+    buckle.position.set(0, 1.02, 0.135); pelvisGrp.add(buckle);
 
     const upperGrp = new THREE.Group();
     body.add(upperGrp);
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.54, 14), shirtMat);
-    torso.scale.set(1.15, 1, 0.72); torso.position.y = 1.28; torso.castShadow = true; upperGrp.add(torso);
+    // Anatomically Tapered Athletic Torso (Waist -> Sculpted Chest & Shoulders!)
+    const lowerTorso = new THREE.Mesh(hGeo('lTorso', () => new THREE.CylinderGeometry(0.188, 0.162, 0.25, 14)), shirtMat);
+    lowerTorso.scale.set(1.14, 1, 0.72); lowerTorso.position.y = 1.15; lowerTorso.castShadow = true; upperGrp.add(lowerTorso);
 
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.12, 10), skinMat);
-    neck.position.y = 1.59; upperGrp.add(neck);
+    const chest = new THREE.Mesh(hGeo('chest', () => new THREE.CylinderGeometry(0.222, 0.186, 0.31, 14)), shirtMat);
+    chest.scale.set(1.18, 1, 0.74); chest.position.y = 1.40; chest.castShadow = true; upperGrp.add(chest);
 
+    // Subtle Jacket/Kurta Collar & Chest Placket Detail
+    const collar = new THREE.Mesh(hGeo('collar', () => new THREE.TorusGeometry(0.105, 0.022, 6, 14)), collarMat);
+    collar.rotation.x = Math.PI / 2 + 0.14; collar.position.set(0, 1.545, 0.015); upperGrp.add(collar);
+    const placket = new THREE.Mesh(hGeo('placket', () => new THREE.BoxGeometry(0.036, 0.28, 0.015)), collarMat);
+    placket.position.set(0, 1.38, 0.162); upperGrp.add(placket);
+
+    // Sculpted Neck
+    const neck = new THREE.Mesh(hGeo('neck', () => new THREE.CylinderGeometry(0.058, 0.068, 0.13, 10)), skinMat);
+    neck.position.y = 1.60; upperGrp.add(neck);
+
+    // === REALISTIC SCULPTED HEAD & FACE (Jawline, Ears, Brows, Multi-Layer Blinking Eyes, Layered Hair!) ===
     const headGrp = new THREE.Group(); headGrp.position.y = 1.74;
-    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 12), skinMat);
-    cranium.scale.set(0.92, 1.08, 0.98); cranium.castShadow = true; headGrp.add(cranium);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.06, 6), skinMat);
-    nose.rotation.x = Math.PI / 2; nose.position.set(0, -0.01, 0.13); headGrp.add(nose);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
-    [-0.044, 0.044].forEach((ex) => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), eyeMat);
-      eye.position.set(ex, 0.02, 0.118); headGrp.add(eye);
-    });
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.142, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
-    hair.position.y = 0.015; headGrp.add(hair); upperGrp.add(headGrp);
+    const cranium = new THREE.Mesh(hGeo('cranium', () => new THREE.SphereGeometry(0.130, 14, 12)), skinMat);
+    cranium.scale.set(0.90, 1.07, 0.96); cranium.castShadow = true; headGrp.add(cranium);
 
+    const jaw = new THREE.Mesh(hGeo('jaw', () => new THREE.CylinderGeometry(0.095, 0.065, 0.095, 10)), skinMat);
+    jaw.scale.set(0.96, 1, 0.92); jaw.position.set(0, -0.072, 0.018); headGrp.add(jaw);
+
+    // Sculpted Ears
+    [-0.115, 0.115].forEach((ex) => {
+      const ear = new THREE.Mesh(hGeo('ear', () => new THREE.SphereGeometry(0.026, 6, 6)), skinMat);
+      ear.scale.set(0.45, 1.15, 0.72); ear.position.set(ex, 0.0, -0.008); headGrp.add(ear);
+    });
+
+    // Sculpted Nose Bridge + Mouth
+    const nose = new THREE.Mesh(hGeo('nose', () => new THREE.ConeGeometry(0.020, 0.058, 6)), skinMat);
+    nose.rotation.x = Math.PI / 2 + 0.18; nose.position.set(0, -0.014, 0.122); headGrp.add(nose);
+    const mouth = new THREE.Mesh(hGeo('mouth', () => new THREE.BoxGeometry(0.048, 0.011, 0.014)), lipMat);
+    mouth.position.set(0, -0.062, 0.106); headGrp.add(mouth);
+
+    // Realistic Multi-Layer Eyes (Sclera + Iris + Animated Blink Eyelid!) & Eyebrows
+    const eyelids = [];
+    [-0.042, 0.042].forEach((ex) => {
+      const scl = new THREE.Mesh(hGeo('sclera', () => new THREE.SphereGeometry(0.018, 8, 6)), scleraMat);
+      scl.scale.set(1.15, 0.72, 0.65); scl.position.set(ex, 0.018, 0.112); headGrp.add(scl);
+      const ir = new THREE.Mesh(hGeo('iris', () => new THREE.SphereGeometry(0.010, 6, 6)), irisMat);
+      ir.position.set(ex, 0.018, 0.122); headGrp.add(ir);
+      const lid = new THREE.Mesh(hGeo('lid', () => new THREE.BoxGeometry(0.036, 0.022, 0.016)), skinMat);
+      lid.position.set(ex, 0.022, 0.123); lid.scale.y = 0.05; headGrp.add(lid);
+      eyelids.push(lid);
+      const brow = new THREE.Mesh(hGeo('brow', () => new THREE.BoxGeometry(0.040, 0.010, 0.012)), hairMat);
+      brow.position.set(ex, 0.042, 0.118); brow.rotation.z = ex < 0 ? 0.08 : -0.08; headGrp.add(brow);
+    });
+
+    // Layered Stylized Hair (Cap + Textured Top Volume + Back Taper)
+    const hairCap = new THREE.Mesh(hGeo('hairCap', () => new THREE.SphereGeometry(0.136, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56)), hairMat);
+    hairCap.scale.set(0.93, 1.06, 0.99); hairCap.position.set(0, 0.018, -0.008); headGrp.add(hairCap);
+    const hairTop = new THREE.Mesh(hGeo('hairTop', () => new THREE.SphereGeometry(0.105, 10, 8)), hairMat);
+    hairTop.scale.set(1.02, 0.58, 1.15); hairTop.position.set(0.008, 0.118, 0.016); hairTop.rotation.x = -0.14; headGrp.add(hairTop);
+
+    upperGrp.add(headGrp);
+
+    // === ARTICULATED REALISTIC ARMS (Deltoid Cap + Tapered Forearm + Wristwatch + Sculpted Hand) ===
     function makeArm(side) {
-      const shoulder = new THREE.Group(); shoulder.position.set(side * 0.28, 1.50, 0);
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.048, 0.28, 10), shirtMat);
+      const shoulder = new THREE.Group(); shoulder.position.set(side * 0.275, 1.50, 0);
+      const delt = new THREE.Mesh(hGeo('delt', () => new THREE.SphereGeometry(0.064, 8, 8)), shirtMat);
+      delt.scale.set(0.95, 1.05, 0.95); shoulder.add(delt);
+      const upper = new THREE.Mesh(hGeo('uArm', () => new THREE.CylinderGeometry(0.055, 0.046, 0.27, 10)), shirtMat);
       upper.position.y = -0.14; upper.castShadow = true; shoulder.add(upper);
+
       const elbow = new THREE.Group(); elbow.position.y = -0.28;
-      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.26, 10), skinMat);
-      fore.position.y = -0.13; fore.castShadow = true; elbow.add(fore);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), skinMat);
-      hand.position.y = -0.27; elbow.add(hand);
+      const fore = new THREE.Mesh(hGeo('fArm', () => new THREE.CylinderGeometry(0.044, 0.034, 0.25, 10)), skinMat);
+      fore.position.y = -0.125; fore.castShadow = true; elbow.add(fore);
+
+      if (side < 0) {
+        // Subtle metallic wristwatch on left wrist!
+        const watch = new THREE.Mesh(hGeo('watch', () => new THREE.CylinderGeometry(0.038, 0.038, 0.022, 8)), buckleMat);
+        watch.position.y = -0.22; elbow.add(watch);
+      }
+
+      const hand = new THREE.Mesh(hGeo('hand', () => new THREE.BoxGeometry(0.048, 0.088, 0.034)), skinMat);
+      hand.position.y = -0.275; elbow.add(hand);
+      const thumb = new THREE.Mesh(hGeo('thumb', () => new THREE.BoxGeometry(0.018, 0.038, 0.018)), skinMat);
+      thumb.position.set(-side * 0.028, -0.26, 0.014); thumb.rotation.z = side * 0.35; elbow.add(thumb);
+
       shoulder.add(elbow); upperGrp.add(shoulder);
       return { shoulder, elbow };
     }
     const leftArm = makeArm(-1), rightArm = makeArm(1);
 
+    // === ARTICULATED REALISTIC LEGS (Contoured Thighs + Calves + Detailed Two-Tone Sneakers!) ===
     function makeLeg(side) {
-      const hip = new THREE.Group(); hip.position.set(side * 0.11, 0.88, 0);
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.068, 0.42, 10), pantsMat);
+      const hip = new THREE.Group(); hip.position.set(side * 0.108, 0.88, 0);
+      const thigh = new THREE.Mesh(hGeo('thigh', () => new THREE.CylinderGeometry(0.084, 0.066, 0.42, 10)), pantsMat);
       thigh.position.y = -0.21; thigh.castShadow = true; hip.add(thigh);
       const knee = new THREE.Group(); knee.position.y = -0.42;
-      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.052, 0.40, 10), pantsMat);
+      const shin = new THREE.Mesh(hGeo('shin', () => new THREE.CylinderGeometry(0.064, 0.048, 0.40, 10)), pantsMat);
       shin.position.y = -0.20; shin.castShadow = true; knee.add(shin);
-      // Articulated Ankle Pivot for authentic heel-strike & toe-off rolling!
+
       const ankle = new THREE.Group(); ankle.position.set(0, -0.40, 0);
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.23), shoeMat);
-      shoe.position.set(0, -0.02, 0.045); shoe.castShadow = true; ankle.add(shoe);
+      const shoeUp = new THREE.Mesh(hGeo('shoeUp', () => new THREE.BoxGeometry(0.106, 0.056, 0.22)), shoeUpperMat);
+      shoeUp.position.set(0, -0.008, 0.042); shoeUp.castShadow = true; ankle.add(shoeUp);
+      const sole = new THREE.Mesh(hGeo('shoeSole', () => new THREE.BoxGeometry(0.112, 0.026, 0.236)), shoeSoleMat);
+      sole.position.set(0, -0.042, 0.044); ankle.add(sole);
+
       knee.add(ankle);
       hip.add(knee); pelvisGrp.add(hip);
       return { hip, knee, ankle };
@@ -73,7 +152,8 @@ window.KALUPUR = window.KALUPUR || {};
     const leftLeg = makeLeg(-1), rightLeg = makeLeg(1);
 
     return {
-      root, body, pelvisGrp, upperGrp, headGrp, leftArm, rightArm, leftLeg, rightLeg,
+      root, body, pelvisGrp, upperGrp, headGrp, eyelids, leftArm, rightArm, leftLeg, rightLeg,
+      blinkSeed: Math.random() * 6.0,
       setSeated(isSeated) {
         if (isSeated) {
           body.position.set(0, -0.42, 0);
@@ -101,7 +181,6 @@ window.KALUPUR = window.KALUPUR || {};
       }
     };
   }
-
 
   // =====================================================================
   // REALISTIC BIOMECHANICAL HUMAN WALKING / JOGGING / SPRINTING GAIT ENGINE
@@ -203,6 +282,12 @@ window.KALUPUR = window.KALUPUR || {};
       // Head smoothly stabilizes against torso twist & subtly looks into turns
       rig.headGrp.rotation.y = -chestTwist * 0.72 + Math.max(-0.28, Math.min(0.28, turnRate * 0.09));
       rig.headGrp.rotation.x = -forwardLean * 0.45 + Math.sin(t * 1.4) * 0.02 * (1 - blend);
+      // Natural Periodic Eye Blinking every ~4.2 seconds!
+      if (rig.eyelids) {
+        const bPhase = (t + (rig.blinkSeed || 0)) % 4.2;
+        const blinkAmt = bPhase < 0.14 ? Math.sin((bPhase / 0.14) * Math.PI) : 0.04;
+        for (let bi = 0; bi < rig.eyelids.length; bi++) rig.eyelids[bi].scale.y = Math.max(0.04, blinkAmt);
+      }
     }
   }
 
@@ -211,7 +296,7 @@ window.KALUPUR = window.KALUPUR || {};
      ===================================================================== */
   const Player = {
     rig: null, glbModel: null, cricketBat: null, usingGLB: false, scene: null,
-    vehicles: [], currentVehicle: null,
+    vehicles: [], spawnedVehicles: [], MAX_SPAWNED_VEHICLES: 5, currentVehicle: null,
     position: new THREE.Vector3(-14, 0, -54), vel: new THREE.Vector3(),
     vy: 0, r: 0.36, isPlayer: true, inVehicle: false, rotationY: 0,
     isGrounded: true, isSwimming: false, isMoving: false, speed: 0, walkCycle: 0, prevWalkSin: 0, gaitBlend: 0, turnRate: 0, landingSquash: 0, groundSlope: 0, groundSurface: 'ground', punchCooldown: 0,
@@ -292,13 +377,17 @@ window.KALUPUR = window.KALUPUR || {};
     addCash(amt) { this.cash += amt; },
 
     addVehicleSpec(spec) {
-      const mesh = K.Vehicles.buildDetailedVehicleMesh(spec.type, spec.color);
-      mesh.position.set(spec.x, 0, spec.z);
-      this.scene.add(mesh);
+      const mesh = spec.type === 'KTR Turbo Rixa' ? K.Vehicles.buildKtrTurboRixaMesh() : K.Vehicles.buildDetailedVehicleMesh(spec.type, spec.color);
+      mesh.position.set(spec.x, spec.y || 0, spec.z);
+      mesh.rotation.y = spec.rotationY || 0;
+      const cityTag = spec.city || (K.World ? K.World.activeCity : 'ahmedabad');
+      const rootTarget = spec.targetRoot || (K.World ? (cityTag === 'dubai' ? K.World.dubaiRoot : K.World.ahmedabadRoot) : this.scene);
+      (rootTarget || this.scene).add(mesh);
       const vObj = {
         ...spec,
+        city: cityTag,
         mesh,
-        position: new THREE.Vector3(spec.x, 0, spec.z),
+        position: new THREE.Vector3(spec.x, spec.y || 0, spec.z),
         vel: new THREE.Vector3(),
         vy: 0, suspY: 0, suspVel: 0, rotationY: spec.rotationY || 0, steerAngle: 0,
         isDrifting: false, flatTires: false, lightsOn: true,
@@ -312,9 +401,16 @@ window.KALUPUR = window.KALUPUR || {};
 
     spawnVehicles(scene) {
       this.vehicles = [];
+      this.spawnedVehicles = [];
       const specs = [
         {
-          type: 'Scooter', label: 'Kalupur Scooter', x: -16, z: -50, color: 0xE5E7EB, maxSpeed: 22, accel: 19, mass: 165,
+          type: 'KTR Turbo Rixa', label: 'KTR Turbo Rixa #01', x: -16.0, z: -50.8, rotationY: 0.48, color: 0xE29B47, maxSpeed: 29, accel: 25, mass: 410,
+          hullCircles: [{ x: 0, z: 0.88, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.88, r: 0.88 }],
+          driverSeat: new THREE.Vector3(0, 0.44, 0.24), catSeat: new THREE.Vector3(0, 0.84, -0.56),
+          friendSeats: [new THREE.Vector3(-0.34, 0.42, -0.52), new THREE.Vector3(0.34, 0.42, -0.52)]
+        },
+        {
+          type: 'Scooter', label: 'Kalupur Scooter', x: -19.2, z: -55.0, rotationY: -0.35, color: 0xE5E7EB, maxSpeed: 22, accel: 19, mass: 165,
           hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }],
           driverSeat: new THREE.Vector3(0, 0.72, -0.05), catSeat: new THREE.Vector3(0, 0.56, 0.36),
           friendSeats: [new THREE.Vector3(0, 0.74, -0.58), new THREE.Vector3(0, 0.74, -0.82)]
@@ -328,14 +424,14 @@ window.KALUPUR = window.KALUPUR || {};
         {
           type: 'Auto-Rickshaw', label: 'Kalupur Station Rixa', x: 184, z: 62, color: 0xEAB308, maxSpeed: 20, accel: 17, mass: 380,
           hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }],
-          driverSeat: new THREE.Vector3(0, 0.78, 0.35), catSeat: new THREE.Vector3(0.42, 0.72, -0.55),
-          friendSeats: [new THREE.Vector3(-0.36, 0.72, -0.55), new THREE.Vector3(0.05, 0.72, -0.58)]
+          driverSeat: new THREE.Vector3(0, 0.44, 0.24), catSeat: new THREE.Vector3(0, 0.84, -0.56),
+          friendSeats: [new THREE.Vector3(-0.34, 0.42, -0.52), new THREE.Vector3(0.34, 0.42, -0.52)]
         },
         {
           type: 'Auto-Rickshaw', label: 'Panchkuva Rixa', x: 52, z: 125, color: 0xEAB308, maxSpeed: 20, accel: 17, mass: 380,
           hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }],
-          driverSeat: new THREE.Vector3(0, 0.78, 0.35), catSeat: new THREE.Vector3(0.42, 0.72, -0.55),
-          friendSeats: [new THREE.Vector3(-0.36, 0.72, -0.55), new THREE.Vector3(0.05, 0.72, -0.58)]
+          driverSeat: new THREE.Vector3(0, 0.44, 0.24), catSeat: new THREE.Vector3(0, 0.84, -0.56),
+          friendSeats: [new THREE.Vector3(-0.34, 0.42, -0.52), new THREE.Vector3(0.34, 0.42, -0.52)]
         },
         {
           type: 'Sports Car', label: 'GT Coupe', x: 162, z: 12, color: 0xD95D39, maxSpeed: 34, accel: 27, mass: 1150,
@@ -359,21 +455,51 @@ window.KALUPUR = window.KALUPUR || {};
       specs.forEach((s) => this.addVehicleSpec(s));
     },
 
+    getActiveCityVehicles() {
+      const curCity = K.World ? K.World.activeCity : 'ahmedabad';
+      return this.vehicles.filter((v) => (v.city || 'ahmedabad') === curCity || v.isHelicopter);
+    },
+
     getAllDrivableVehicles() {
-      const list = this.vehicles.concat(K.Traffic ? K.Traffic.vehicles : []).concat(K.PoliceSystem.cruisers);
-      if (K.Map.trainObj) list.push(K.Map.trainObj);
+      const inDxb = !!(K.World && K.World.isDubai());
+      const list = this.getActiveCityVehicles().concat(K.Traffic ? K.Traffic.vehicles : []).concat(K.PoliceSystem.cruisers);
+      if (inDxb) {
+        if (K.Dubai && K.Dubai.metroTrain) list.push(K.Dubai.metroTrain);
+      } else {
+        if (K.Map.trainObj) list.push(K.Map.trainObj);
+        if (K.Metro && K.Metro.metroTrain) list.push(K.Metro.metroTrain);
+        if (K.Kankaria && K.Kankaria.atalTrain) list.push(K.Kankaria.atalTrain);
+      }
       return list;
     },
 
-    // Universal 1-Tap Vehicle Spawner so player can summon & drive ANY vehicle class anytime!
-    spawnAnyVehicle(typeKey) {
-      if (this.currentVehicle) this.toggleVehicle();
-      const yaw = this.rotationY;
-      const sx = this.position.x + Math.sin(yaw) * 4.5;
-      const sz = this.position.z + Math.cos(yaw) * 4.5;
-      const tmp = { x: sx, z: sz };
-      K.Physics.resolveCircleWorld(tmp, 1.5, null);
+    // Cleanly dispose & evict oldest spawned vehicle once cap (5) is reached to prevent mobile GPU/CPU lag!
+    enforceSpawnedVehicleCap() {
+      while (this.spawnedVehicles.length > this.MAX_SPAWNED_VEHICLES) {
+        const removeIdx = this.spawnedVehicles.findIndex((sv) => sv !== this.currentVehicle);
+        if (removeIdx === -1) break;
+        const old = this.spawnedVehicles.splice(removeIdx, 1)[0];
+        const vIdx = this.vehicles.indexOf(old);
+        if (vIdx !== -1) this.vehicles.splice(vIdx, 1);
+        if (old.mesh) {
+          if (old.mesh.parent) old.mesh.parent.remove(old.mesh);
+          else this.scene.remove(old.mesh);
+          old.mesh.traverse((ch) => {
+            if (ch.isMesh) {
+              if (ch.geometry) ch.geometry.dispose();
+              if (ch.material && !Array.isArray(ch.material)) ch.material.dispose();
+            }
+          });
+        }
+      }
+    },
 
+    // Universal 1-Tap Vehicle Spawner (Capped to 5 active spawned rides for silky mobile performance!)
+    spawnAnyVehicle(typeKey) {
+      if (typeKey === 'Helicopter') {
+        if (K.Aviation) K.Aviation.summonHelicopter();
+        return;
+      }
       if (typeKey === 'Jet Ski' || typeKey === 'Speedboat') {
         if (K.Flood) K.Flood.summonWatercraft(typeKey);
         return;
@@ -390,38 +516,66 @@ window.KALUPUR = window.KALUPUR || {};
         return;
       }
 
+      if (K.Metro && K.Metro.isPlayerUnderground()) {
+        K.UI.showToast('Take the Metro escalator up to street level to spawn road vehicles!');
+        return;
+      }
+      if (K.Zyrac && K.Zyrac.isInsideStudio(this.position)) {
+        K.UI.showToast('Step outside ZYRAC Studio doors to spawn a road vehicle!');
+        return;
+      }
+
+      if (this.currentVehicle) this.toggleVehicle();
+      const yaw = this.rotationY;
+      const sx = this.position.x + Math.sin(yaw) * 4.5;
+      const sz = this.position.z + Math.cos(yaw) * 4.5;
+      const tmp = { x: sx, z: sz };
+      K.Physics.resolveCircleWorld(tmp, 1.8, null, this.position.y);
+      if (K.Riverfront) K.Riverfront.constrainEntity(tmp, 1.8, null, this.position.y, true);
+
       const gInfo = K.Riverfront ? K.Riverfront.getGroundInfo(tmp.x, tmp.z, this.position.y) : { y: 0 };
       const catalog = {
+        'KTR Turbo Rixa': { type: 'KTR Turbo Rixa', label: 'KTR Turbo Rixa #01', color: 0xE29B47, maxSpeed: 29, accel: 25, mass: 410, hullCircles: [{ x: 0, z: 0.88, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.88, r: 0.88 }], driverSeat: new THREE.Vector3(0, 0.44, 0.24), catSeat: new THREE.Vector3(0, 0.84, -0.56), friendSeats: [new THREE.Vector3(-0.34, 0.42, -0.52), new THREE.Vector3(0.34, 0.42, -0.52)] },
         'Scooter': { type: 'Scooter', label: 'Kalupur Scooter', color: 0x38BDF8, maxSpeed: 23, accel: 20, mass: 165, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: new THREE.Vector3(0, 0.72, -0.05), catSeat: new THREE.Vector3(0, 0.56, 0.36), friendSeats: [new THREE.Vector3(0, 0.74, -0.58), new THREE.Vector3(0, 0.74, -0.82)] },
-        'Auto-Rickshaw': { type: 'Auto-Rickshaw', label: 'Amdavad Rixa', color: 0xEAB308, maxSpeed: 21, accel: 18, mass: 380, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: new THREE.Vector3(0, 0.78, 0.35), catSeat: new THREE.Vector3(0.42, 0.72, -0.55), friendSeats: [new THREE.Vector3(-0.36, 0.72, -0.55), new THREE.Vector3(0.05, 0.72, -0.58)] },
+        'Auto-Rickshaw': { type: 'Auto-Rickshaw', label: 'Amdavad Rixa', color: 0xEAB308, maxSpeed: 21, accel: 18, mass: 380, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: new THREE.Vector3(0, 0.44, 0.24), catSeat: new THREE.Vector3(0, 0.84, -0.56), friendSeats: [new THREE.Vector3(-0.34, 0.42, -0.52), new THREE.Vector3(0.34, 0.42, -0.52)] },
         'Sports Car': { type: 'Sports Car', label: 'Amdavad GT Coupe', color: 0xF43F5E, maxSpeed: 36, accel: 29, mass: 1150, hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }], driverSeat: new THREE.Vector3(-0.46, 0.56, -0.05), catSeat: new THREE.Vector3(0.46, 0.62, 0.42), friendSeats: [new THREE.Vector3(0.46, 0.56, -0.05), new THREE.Vector3(0, 0.56, -0.85)] },
         'Superbike': { type: 'Superbike', label: 'Kalupur Hayabusa GT', color: 0xE29B47, maxSpeed: 40, accel: 34, mass: 220, hullCircles: [{ x: 0, z: 0.65, r: 0.50 }, { x: 0, z: -0.65, r: 0.50 }], driverSeat: new THREE.Vector3(0, 0.88, -0.15), catSeat: new THREE.Vector3(0, 1.08, 0.34), friendSeats: [new THREE.Vector3(0, 0.96, -0.68), new THREE.Vector3(0, 0.96, -0.82)] },
         'Hypercar': { type: 'Hypercar', label: 'Amdavad Apex V12', color: 0xE29B47, maxSpeed: 45, accel: 38, mass: 1240, hullCircles: [{ x: 0, z: 1.45, r: 1.08 }, { x: 0, z: 0, r: 1.12 }, { x: 0, z: -1.45, r: 1.08 }], driverSeat: new THREE.Vector3(-0.46, 0.48, -0.05), catSeat: new THREE.Vector3(0.46, 0.56, 0.45), friendSeats: [new THREE.Vector3(0.46, 0.48, -0.05), new THREE.Vector3(0, 0.48, -0.85)] },
         'Mini Tempo': { type: 'Mini Tempo', label: 'City Cargo Tempo', color: 0x2563EB, maxSpeed: 20, accel: 16, mass: 950, hullCircles: [{ x: 0, z: 1.25, r: 0.98 }, { x: 0, z: 0, r: 1.02 }, { x: 0, z: -1.25, r: 1.02 }], driverSeat: new THREE.Vector3(-0.42, 0.86, 0.95), catSeat: new THREE.Vector3(0.42, 0.86, 1.05), friendSeats: [new THREE.Vector3(0.42, 0.86, 0.82), new THREE.Vector3(-0.35, 0.86, -0.65)] },
         'AMTS Bus': { type: 'AMTS Bus', label: 'AMTS City Bus', color: 0xDC2626, maxSpeed: 22, accel: 14, mass: 3600, hullCircles: [{ x: 0, z: 2.1, r: 1.25 }, { x: 0, z: 0, r: 1.25 }, { x: 0, z: -2.1, r: 1.25 }], driverSeat: new THREE.Vector3(-0.55, 1.35, 2.6), catSeat: new THREE.Vector3(0.55, 1.42, 2.5), friendSeats: [new THREE.Vector3(0.55, 1.35, 1.2), new THREE.Vector3(-0.55, 1.35, 0.2)] },
         'Riverfront Buggy': { type: 'Riverfront Buggy', label: 'Sabarmati Eco E-Buggy', color: 0x10B981, maxSpeed: 24, accel: 20, mass: 480, hullCircles: [{ x: 0, z: 0.9, r: 0.85 }, { x: 0, z: -0.9, r: 0.85 }], driverSeat: new THREE.Vector3(-0.36, 0.82, -0.02), catSeat: new THREE.Vector3(0.36, 0.86, 0.35), friendSeats: [new THREE.Vector3(0.36, 0.82, -0.02), new THREE.Vector3(0, 0.82, -0.95)] },
-        'Police Interceptor': { type: 'Police Interceptor', label: 'Gujarat Police PCR', color: 0x111827, maxSpeed: 36, accel: 30, mass: 1280, hullCircles: [{ x: 0, z: 1.4, r: 1.08 }, { x: 0, z: 0, r: 1.1 }, { x: 0, z: -1.4, r: 1.08 }], driverSeat: new THREE.Vector3(-0.46, 0.58, -0.05), catSeat: new THREE.Vector3(0.46, 0.64, 0.42), friendSeats: [new THREE.Vector3(0.46, 0.58, -0.05), new THREE.Vector3(0, 0.58, -0.88)] }
+        'Police Interceptor': { type: 'Police Interceptor', label: 'KTR Patrol Cruiser', color: 0x111827, maxSpeed: 36, accel: 30, mass: 1280, hullCircles: [{ x: 0, z: 1.4, r: 1.08 }, { x: 0, z: 0, r: 1.1 }, { x: 0, z: -1.4, r: 1.08 }], driverSeat: new THREE.Vector3(-0.46, 0.58, -0.05), catSeat: new THREE.Vector3(0.46, 0.64, 0.42), friendSeats: [new THREE.Vector3(0.46, 0.58, -0.05), new THREE.Vector3(0, 0.58, -0.88)] },
+        'Dubai Taxi': { type: 'Dubai Taxi', label: 'Dubai RTA Taxi', color: 0xF3E6C8, maxSpeed: 34, accel: 27, mass: 1220, hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }], driverSeat: new THREE.Vector3(-0.46, 0.56, -0.05), catSeat: new THREE.Vector3(0.46, 0.62, 0.42), friendSeats: [new THREE.Vector3(0.46, 0.56, -0.05), new THREE.Vector3(0, 0.56, -0.85)] },
+        'Luxury SUV': { type: 'Luxury SUV', label: 'Dubai VIP Matte G-SUV', color: 0x111318, maxSpeed: 38, accel: 31, mass: 1950, hullCircles: [{ x: 0, z: 1.48, r: 1.12 }, { x: 0, z: 0, r: 1.15 }, { x: 0, z: -1.48, r: 1.12 }], driverSeat: new THREE.Vector3(-0.48, 0.92, -0.08), catSeat: new THREE.Vector3(0.48, 0.98, 0.42), friendSeats: [new THREE.Vector3(0.48, 0.92, -0.08), new THREE.Vector3(0, 0.92, -0.95)] },
+        'Desert Buggy': { type: 'Desert Buggy', label: 'Arabian Dune Sand Buggy', color: 0xF97316, maxSpeed: 35, accel: 33, mass: 680, hullCircles: [{ x: 0, z: 1.15, r: 0.95 }, { x: 0, z: -1.15, r: 0.95 }], driverSeat: new THREE.Vector3(-0.34, 0.68, -0.10), catSeat: new THREE.Vector3(0.34, 0.74, 0.35), friendSeats: [new THREE.Vector3(0.34, 0.68, -0.10)] },
+        'Dubai Super Patrol': { type: 'Dubai Super Patrol', label: 'KTR Dubai Super-Patrol', color: 0xF8FAFC, maxSpeed: 42, accel: 34, mass: 1320, hullCircles: [{ x: 0, z: 1.45, r: 1.08 }, { x: 0, z: 0, r: 1.12 }, { x: 0, z: -1.45, r: 1.08 }], driverSeat: new THREE.Vector3(-0.46, 0.52, -0.05), catSeat: new THREE.Vector3(0.46, 0.58, 0.42), friendSeats: [new THREE.Vector3(0.46, 0.52, -0.05)] }
       };
       const spec = catalog[typeKey];
       if (!spec) return;
       let vObj;
+      const activeCity = K.World ? K.World.activeCity : 'ahmedabad';
+      const activeRoot = (K.World && K.World.getActiveRoot) ? K.World.getActiveRoot() : this.scene;
       if (typeKey === 'Riverfront Buggy') {
         const mesh = K.Vehicles.buildRiverfrontBuggyMesh(spec.color);
         mesh.position.set(tmp.x, gInfo.y, tmp.z);
-        this.scene.add(mesh);
-        vObj = { ...spec, mesh, position: new THREE.Vector3(tmp.x, gInfo.y, tmp.z), vel: new THREE.Vector3(), vy: 0, suspY: 0, suspVel: 0, rotationY: yaw, steerAngle: 0, isDrifting: false, flatTires: false, lightsOn: true, wheels: mesh.userData.wheels, frontWheelPivots: mesh.userData.frontWheelPivots, headlights: mesh.userData.headlights, brakeLights: mesh.userData.brakeLights, lightBeams: mesh.userData.lightBeams };
+        mesh.rotation.y = yaw;
+        activeRoot.add(mesh);
+        vObj = { ...spec, city: activeCity, mesh, position: new THREE.Vector3(tmp.x, gInfo.y, tmp.z), vel: new THREE.Vector3(), vy: 0, suspY: 0, suspVel: 0, rotationY: yaw, steerAngle: 0, isDrifting: false, flatTires: false, lightsOn: true, wheels: mesh.userData.wheels, frontWheelPivots: mesh.userData.frontWheelPivots, headlights: mesh.userData.headlights, brakeLights: mesh.userData.brakeLights, lightBeams: mesh.userData.lightBeams };
         this.vehicles.push(vObj);
       } else if (typeKey === 'Police Interceptor') {
         const mesh = K.Vehicles.buildPoliceInterceptorMesh();
         mesh.position.set(tmp.x, gInfo.y, tmp.z);
-        this.scene.add(mesh);
-        vObj = { ...spec, mesh, position: new THREE.Vector3(tmp.x, gInfo.y, tmp.z), vel: new THREE.Vector3(), vy: 0, suspY: 0, suspVel: 0, rotationY: yaw, steerAngle: 0, isDrifting: false, flatTires: false, lightsOn: true, wheels: mesh.userData.wheels, frontWheelPivots: mesh.userData.frontWheelPivots, headlights: mesh.userData.headlights, brakeLights: mesh.userData.brakeLights, lightBeams: mesh.userData.lightBeams };
+        mesh.rotation.y = yaw;
+        activeRoot.add(mesh);
+        vObj = { ...spec, city: activeCity, mesh, position: new THREE.Vector3(tmp.x, gInfo.y, tmp.z), vel: new THREE.Vector3(), vy: 0, suspY: 0, suspVel: 0, rotationY: yaw, steerAngle: 0, isDrifting: false, flatTires: false, lightsOn: true, wheels: mesh.userData.wheels, frontWheelPivots: mesh.userData.frontWheelPivots, headlights: mesh.userData.headlights, brakeLights: mesh.userData.brakeLights, lightBeams: mesh.userData.lightBeams };
         this.vehicles.push(vObj);
       } else {
-        vObj = this.addVehicleSpec({ ...spec, x: tmp.x, z: tmp.z, rotationY: yaw });
-        vObj.position.y = gInfo.y;
+        vObj = this.addVehicleSpec({ ...spec, x: tmp.x, y: gInfo.y, z: tmp.z, rotationY: yaw });
       }
-      K.UI.showToast(`Spawned ${vObj.label}! Press E / RIDE to drive!`);
+      vObj.isSpawned = true;
+      this.spawnedVehicles.push(vObj);
+      this.enforceSpawnedVehicleCap();
+      K.UI.showToast(`Spawned ${vObj.label} (${this.spawnedVehicles.length}/${this.MAX_SPAWNED_VEHICLES} active)! Press E / RIDE!`);
     },
 
     findNearestVehicle(maxDist = 4.6) {
@@ -429,8 +583,9 @@ window.KALUPUR = window.KALUPUR || {};
       const all = this.getAllDrivableVehicles();
       for (let i = 0; i < all.length; i++) {
         const v = all[i];
-        // Generous boarding radius for the huge Express Train on Platform 1
-        const limit = v.isTrain ? 14.5 : (v.isCruise ? 10.5 : v.isWatercraft ? Math.max(dMin, 6.5) : (v.type === 'AMTS Bus' ? Math.max(dMin, 5.6) : dMin));
+        // Prevent accidentally boarding Underground Metro from street level or Rooftop Heli from inside HQ!
+        if (Math.abs((this.position.y || 0) - (v.position.y || 0)) > 4.5) continue;
+        const limit = v.isAtalExpress ? 8.5 : v.isMetro ? 15.5 : v.isTrain ? 14.5 : (v.isHelicopter ? 6.2 : v.isCruise ? 10.5 : v.isWatercraft ? Math.max(dMin, 6.5) : (v.type === 'AMTS Bus' ? Math.max(dMin, 5.6) : dMin));
         const d = (v.isTrain || v.isWatercraft)
           ? Math.hypot(this.position.x - v.position.x, this.position.z - v.position.z)
           : this.position.distanceTo(v.position);
@@ -446,7 +601,29 @@ window.KALUPUR = window.KALUPUR || {};
       if (this.currentVehicle) {
         const v = this.currentVehicle;
         let safePos = null;
-        if (v.isTrain) {
+        if (v.isHelicopter) {
+          const gCheck = K.Riverfront ? K.Riverfront.getGroundInfo(v.position.x, v.position.z, v.position.y) : { y: 0 };
+          const agl = v.position.y - Math.max(0, gCheck.y);
+          if (agl > 7.5 && K.Aviation) {
+            this.currentVehicle = null;
+            this.inVehicle = false;
+            this.scene.add(this.rig.root);
+            this.rig.setSeated(false);
+            K.AudioFX.stopEngine();
+            const bailPos = v.position.clone().add(new THREE.Vector3(Math.cos(v.rotationY) * 2.4, -0.5, -Math.sin(v.rotationY) * 2.4));
+            K.Aviation.startSkydive(bailPos, v.vel);
+            K.UI.syncMobileControlMode();
+            return { action: 'bailout', vehicle: v };
+          }
+          safePos = v.position.clone().add(new THREE.Vector3(-2.4, 0, 0));
+        } else if (v.isDubaiMetro) {
+          safePos = new THREE.Vector3(-8.2, 7.5, Math.max(-235, Math.min(225, v.position.z)));
+        } else if (v.isMetro) {
+          safePos = new THREE.Vector3(186.2, -10.5, Math.max(-165, Math.min(280, v.position.z)));
+        } else if (v.isAtalExpress) {
+          const outAng = K.Kankaria ? K.Kankaria.trainAngle : 0;
+          safePos = new THREE.Vector3(274 + Math.cos(outAng) * 98.2, 0.14, 312 + Math.sin(outAng) * 98.2);
+        } else if (v.isTrain) {
           // Step safely back onto Ahmedabad Junction Platform 1
           safePos = new THREE.Vector3(210.5, 0, Math.max(-50, Math.min(110, v.position.z)));
         } else {
@@ -467,7 +644,7 @@ window.KALUPUR = window.KALUPUR || {};
         this.rig.setSeated(false);
         const exitGround = K.Riverfront ? K.Riverfront.getGroundInfo(safePos.x, safePos.z, v.position.y) : { y: 0 };
         const exitWave = K.Flood ? K.Flood.getWaveHeight(safePos.x, safePos.z) : -99;
-        const exitY = (exitWave > exitGround.y + 1.05) ? Math.max(exitGround.y, exitWave - 1.12) : exitGround.y;
+        const exitY = v.isDubaiMetro ? 7.5 : v.isMetro ? -10.5 : (exitWave > exitGround.y + 1.05) ? Math.max(exitGround.y, exitWave - 1.12) : exitGround.y;
         this.position.set(safePos.x, exitY, safePos.z);
         this.vel.set(0, 0, 0);
         this.rig.root.position.copy(this.position);
@@ -483,7 +660,7 @@ window.KALUPUR = window.KALUPUR || {};
           K.PoliceSystem.reportCrime(2);
         }
         if (near.isTraffic) {
-          // Classic GTA Hijack: eject NPC driver and claim ANY moving AMTS Bus, Auto-Rickshaw, Car, Scooter or Tempo!
+          // Street Takeover: eject NPC driver and claim ANY moving AMTS Bus, Auto-Rickshaw, Car, Scooter or Tempo!
           if (near.driverRig) {
             near.mesh.remove(near.driverRig.root);
             near.driverRig = null;
@@ -528,7 +705,7 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
 
-      K.NPCs.list.concat(K.NPCs.ambientList).forEach((n) => {
+      K.NPCs.list.concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []).forEach((n) => {
         if (!n.inVehicle && n.knockdownTimer <= 0 && n.pos.distanceTo(this.position) < reach) {
           const force = isBat ? 12.5 : 7.8;
           n.knockdownTimer = isBat ? 6.0 : 4.5;
@@ -538,7 +715,7 @@ window.KALUPUR = window.KALUPUR || {};
           K.Physics.spawnCashDrop(n.pos.x + pushX * 0.6, n.pos.z + pushZ * 0.6, (isBat ? 45 : 25) + Math.floor(Math.random() * 40));
           if (!isBat) K.AudioFX.crash(0.65);
           K.PoliceSystem.reportCrime(1);
-          K.NPCs.panicNearby(n.pos, 16);
+          K.NPCs.panicNearby(n.pos, 16); if (K.Crowds) K.Crowds.panicNearby(n.pos, 18);
           hitAny = true;
         }
       });
@@ -571,11 +748,17 @@ window.KALUPUR = window.KALUPUR || {};
 
     update(dt, keys, cameraYaw, touchInput) {
       if ((K.Combat && K.Combat.droneActive) || (K.Multiplayer && K.Multiplayer.ridingAsPassenger)) return;
+      if (K.Aviation && K.Aviation.skydiving) {
+        K.Aviation.updateSkydive(dt, performance.now() * 0.001, keys, cameraYaw, touchInput);
+        return;
+      }
       if (this.punchCooldown > 0) this.punchCooldown = Math.max(0, this.punchCooldown - dt);
 
+      const activeCity = K.World ? K.World.activeCity : 'ahmedabad';
       for (let i = 0; i < this.vehicles.length; i++) {
         const v = this.vehicles[i];
-        if (v !== this.currentVehicle && !v.isWatercraft) {
+        if ((v.city || 'ahmedabad') !== activeCity) continue;
+        if (v !== this.currentVehicle && !v.isWatercraft && !v.isHelicopter) {
           if (K.Anime && K.Anime.isFrozenAt(v.position.x, v.position.z)) continue;
           v.vel.multiplyScalar(Math.pow(0.08, dt));
           v.position.x += v.vel.x * dt;
@@ -604,7 +787,9 @@ window.KALUPUR = window.KALUPUR || {};
 
         // SPECIAL BUOYANT PLANING PHYSICS FOR JET SKI & SPEEDBOAT
         if (v.isWatercraft && K.Flood) {
-          K.Flood.stepWatercraftPhysics(v, dt, gas, brakeOrRev, left, right, boost, handbrake, true);
+          const wcLeft = (touchInput && touchInput.steerAnalog < -0.15) ? Math.min(1, -touchInput.steerAnalog) : left;
+          const wcRight = (touchInput && touchInput.steerAnalog > 0.15) ? Math.min(1, touchInput.steerAnalog) : right;
+          K.Flood.stepWatercraftPhysics(v, dt, gas, brakeOrRev, wcLeft, wcRight, boost, handbrake, true);
           this.position.set(v.position.x, v.position.y, v.position.z);
           this.rotationY = v.rotationY;
           this.speed = Math.hypot(v.vel.x, v.vel.z);
@@ -613,8 +798,51 @@ window.KALUPUR = window.KALUPUR || {};
           return;
         }
 
-        // SPECIAL RAIL PHYSICS FOR DRIVABLE EXPRESS TRAIN
+        // SPECIAL 3D HELICOPTER FLIGHT PHYSICS FOR ZYRAC AIR-1!
+        if (v.isHelicopter && K.Aviation) {
+          K.Aviation.stepHelicopterPhysics(v, dt, keys, touchInput);
+          this.position.copy(v.position);
+          this.rotationY = v.rotationY;
+          this.speed = Math.hypot(v.vel.x, v.vel.z);
+          this.isMoving = this.speed > 0.4 || Math.abs(v.vy) > 0.4;
+          return;
+        }
+
+        // SPECIAL CIRCULAR LOOP RAIL PHYSICS FOR ATAL EXPRESS MINI-TRAIN (KANKARIA LAKE)!
+        if (v.isAtalExpress && K.Kankaria) {
+          const throttle = (gas ? 1 : 0) - (brakeOrRev ? 1 : 0);
+          const tgtAngVel = throttle * 0.24 * boost;
+          K.Kankaria.trainAngularVel += (tgtAngVel - K.Kankaria.trainAngularVel) * Math.min(1, dt * 3.5);
+          if (handbrake) K.Kankaria.trainAngularVel *= Math.pow(0.05, dt);
+          K.Kankaria.trainAngle = (K.Kankaria.trainAngle + K.Kankaria.trainAngularVel * dt + Math.PI * 2) % (Math.PI * 2);
+          this.position.copy(v.position);
+          this.rotationY = v.rotationY;
+          this.speed = Math.abs(K.Kankaria.trainAngularVel * 94);
+          this.isMoving = this.speed > 0.3;
+          K.AudioFX.updateEngine(this.speed / v.maxSpeed, gas || brakeOrRev, boost > 1);
+          return;
+        }
+
+        // SPECIAL RAIL PHYSICS FOR DRIVABLE EXPRESS TRAIN & UNDERGROUND 3-CAR AHMEDABAD METRO!
         if (v.isTrain) {
+          if (v.isMetro) {
+            if (gas) v.vel.z += v.accel * boost * dt;
+            else if (brakeOrRev) v.vel.z -= v.accel * 1.15 * dt;
+            else v.vel.z *= Math.pow(0.45, dt);
+            if (handbrake) v.vel.z *= Math.pow(0.08, dt);
+            const maxSpd = v.maxSpeed * boost;
+            v.vel.z = Math.max(-maxSpd, Math.min(maxSpd, v.vel.z));
+            const minZ = v.isDubaiMetro ? -245 : -175;
+            const maxZ = v.isDubaiMetro ? 235 : 286;
+            v.position.z = Math.max(minZ, Math.min(maxZ, v.position.z + v.vel.z * dt));
+            v.mesh.position.copy(v.position);
+            this.position.copy(v.position);
+            this.rotationY = v.vel.z >= 0 ? 0 : Math.PI;
+            this.speed = Math.abs(v.vel.z);
+            this.isMoving = this.speed > 0.3;
+            K.AudioFX.updateEngine(this.speed / v.maxSpeed, gas || brakeOrRev, boost > 1);
+            return;
+          }
           if (gas) v.vel.z -= v.accel * boost * dt;       // Drive North along rail yard
           else if (brakeOrRev) v.vel.z += v.accel * 1.15 * dt; // Brake / Reverse South
           else v.vel.z *= Math.pow(0.55, dt);
@@ -671,9 +899,26 @@ window.KALUPUR = window.KALUPUR || {};
         const maxSpd = v.maxSpeed * boost * flatMult;
         fwdVel = Math.max(-maxSpd * 0.4, Math.min(maxSpd, fwdVel));
 
-        // Weather-aware Hydroplane Drifting Grip!
-        const baseGrip = handbrake ? 0.90 : 0.78;
-        const lateralGrip = Math.min(0.955, baseGrip + wMode.gripAdd);
+        // Surface-Aware Pacejka-Inspired Tire Traction (Asphalt vs Wet vs Stone vs Go-Kart Slicks!)
+        const curG = K.Riverfront ? K.Riverfront.getGroundInfo(v.position.x, v.position.z, v.position.y) : { surface: 'ground' };
+        const isKart = v.type === 'Go-Kart';
+        const isBuggy = v.type === 'Desert Buggy' || v.type === 'Luxury SUV';
+        const isHeavy = v.type === 'AMTS Bus' || v.type === 'Mini Tempo';
+        const onSand = curG.surface === 'sand';
+        const onDubaiTarmac = curG.surface === 'dubai_tarmac';
+        if (onSand && !isBuggy && Math.abs(fwdVel) > 6) {
+          fwdVel *= Math.pow(0.86, dt); // Gentle deep-sand rolling drag for street cars; Desert Buggy & SUV power right through!
+        }
+        if (onSand && Math.abs(fwdVel) > 3.5 && Math.random() < 0.45) {
+          K.Physics.spawnDust(v.position.x - fwdX * 1.25, v.position.y + 0.24, v.position.z - fwdZ * 1.25, 0xE2B87A);
+        }
+        const surfGripMod = isKart ? -0.08
+          : onDubaiTarmac ? -0.035
+          : onSand ? (isBuggy ? 0.02 : 0.085)
+          : (curG.surface === 'atal_bridge' || curG.surface === 'lower_promenade') ? 0.03 : 0;
+        const slipRatio = Math.min(1, Math.abs(latVel) / Math.max(4.0, Math.abs(fwdVel) + 2.0));
+        const baseGrip = handbrake ? 0.915 : (isHeavy ? 0.81 : 0.765);
+        const lateralGrip = Math.max(0.64, Math.min(0.96, baseGrip + wMode.gripAdd + surfGripMod + slipRatio * 0.03));
         latVel *= Math.pow(lateralGrip, dt * 60);
 
         v.isDrifting = (handbrake || wMode.rainRate > 0.8) && Math.abs(fwdVel) > 7.5 && (left || right);
@@ -686,25 +931,50 @@ window.KALUPUR = window.KALUPUR || {};
         }
 
         const wobble = v.flatTires && Math.abs(fwdVel) > 3 ? Math.sin(performance.now() * 0.015) * 0.14 : 0;
-        const targetSteer = (left - right) * 0.56 + wobble;
+        const analogSteer = (touchInput && typeof touchInput.steerAnalog === 'number' && Math.abs(touchInput.steerAnalog) > 0.04) ? -touchInput.steerAnalog : 0;
+        const rawSteerInput = Math.abs(analogSteer) > 0.04 ? analogSteer : (left - right);
+        const targetSteer = rawSteerInput * 0.56 + wobble;
         v.steerAngle += (targetSteer - v.steerAngle) * Math.min(1, dt * 9.5);
         if (Math.abs(fwdVel) > 0.35) {
           const dir = fwdVel >= 0 ? 1 : -1;
           const lowSpdBoost = Math.min(1, Math.abs(fwdVel) / 4.5);
           const highSpdDamp = 1 - Math.min(0.32, Math.abs(fwdVel) / 65);
-          const turnRate = (handbrake ? 2.65 : 2.15) * v.steerAngle * lowSpdBoost * highSpdDamp * dir;
+          const isRixaVeh = (v.type === 'Auto-Rickshaw' || v.type === 'KTR Turbo Rixa');
+          const wbAgility = v.type === 'AMTS Bus' ? 0.76 : (v.type === 'KTR Turbo Rixa' ? 1.34 : v.type === 'Auto-Rickshaw' ? 1.28 : (v.type === 'Go-Kart' || v.type === 'Scooter' ? 1.22 : 1.0));
+          const turnRate = (handbrake ? 2.65 : 2.15) * wbAgility * v.steerAngle * lowSpdBoost * highSpdDamp * dir;
           v.rotationY += turnRate * dt;
+        }
+
+        // Apply Off-Center Crash Yaw Spin (angVel) & Damping!
+        if (v.angVel && Math.abs(v.angVel) > 0.01) {
+          v.rotationY += v.angVel * dt;
+          v.angVel *= Math.pow(0.06, dt);
         }
 
         const nFwdX = Math.sin(v.rotationY), nFwdZ = Math.cos(v.rotationY);
         const nRightX = Math.cos(v.rotationY), nRightZ = -Math.sin(v.rotationY);
+        const prevFwdVel = v.prevFwdVel !== undefined ? v.prevFwdVel : fwdVel;
+        const longAccel = Math.max(-28, Math.min(28, (fwdVel - prevFwdVel) / Math.max(0.01, dt)));
+        v.prevFwdVel = fwdVel;
+
+        // Real Spring-Damper Weight-Transfer Pitch (Rear Squat on Gas, Nose-Dive on Brakes!) & Centripetal Body Roll!
+        const tgtDynPitch = Math.max(-0.085, Math.min(0.095, -longAccel * (v.type === 'AMTS Bus' ? 0.0042 : 0.0030)));
+        const latG = v.steerAngle * Math.min(1.6, Math.abs(fwdVel) * 0.065) * (fwdVel >= 0 ? 1 : -1);
+        const rollGain = (v.type === 'Superbike' || v.type === 'Scooter') ? -0.34 : (v.type === 'Auto-Rickshaw' ? 0.165 : v.type === 'AMTS Bus' ? 0.14 : v.type === 'KTR Turbo Rixa' ? 0.115 : 0.082);
+        const tgtDynRoll = Math.max(-0.42, Math.min(0.42, latG * rollGain));
+
+        v.pitchVel = (v.pitchVel || 0) + ((tgtDynPitch - (v.dynPitch || 0)) * 56 - (v.pitchVel || 0) * 9.5) * dt;
+        v.dynPitch = (v.dynPitch || 0) + v.pitchVel * dt;
+        v.rollVel = (v.rollVel || 0) + ((tgtDynRoll - (v.dynRoll || 0)) * 52 - (v.rollVel || 0) * 9.0) * dt;
+        v.dynRoll = (v.dynRoll || 0) + v.rollVel * dt;
+
         v.vel.x = nFwdX * fwdVel + nRightX * latVel;
         v.vel.z = nFwdZ * fwdVel + nRightZ * latVel;
 
         v.position.x += v.vel.x * dt;
         v.position.z += v.vel.z * dt;
 
-        if (v.position.y <= 0.01 && Math.abs(fwdVel) > 6.5) {
+        if (Math.abs(v.position.y) < 0.35 && Math.abs(fwdVel) > 6.5) {
           for (let r = 0; r < K.Physics.stuntRamps.length; r++) {
             const rp = K.Physics.stuntRamps[r];
             if (Math.hypot(v.position.x - rp.x, v.position.z - rp.z) < rp.radius) {
@@ -712,10 +982,34 @@ window.KALUPUR = window.KALUPUR || {};
             }
           }
         }
-        // True 3D Terrain, Atal Bridge Arch & Ramp Elevation + Slope Gravity Physics!
+        // 4-Corner Independent Wheel Ground-Height Sampling (FL, FR, RL, RR) for True Bridge/Ramp/Curb Pitch & Roll!
         const gInfo = K.Riverfront ? K.Riverfront.getGroundInfo(v.position.x, v.position.z, v.position.y) : { y: 0, slopeX: 0, slopeZ: 0, surface: 'ground' };
-        const slopeFwd = gInfo.slopeX * nFwdX + gInfo.slopeZ * nFwdZ;
-        const slopeRight = gInfo.slopeX * nRightX + gInfo.slopeZ * nRightZ;
+        const halfWB = v.type === 'AMTS Bus' ? 2.1 : (v.type === 'Scooter' || v.type === 'Go-Kart' ? 0.65 : 1.32);
+        const halfTR = v.type === 'Scooter' || v.type === 'Superbike' ? 0.25 : 0.88;
+        let slopeFwd = gInfo.slopeX * nFwdX + gInfo.slopeZ * nFwdZ;
+        let slopeRight = gInfo.slopeX * nRightX + gInfo.slopeZ * nRightZ;
+        if (K.Riverfront && !v.isFloating) {
+          if (v.type === 'Auto-Rickshaw' || v.type === 'KTR Turbo Rixa') {
+            // Authentic 3-Wheeler Delta-Triangle Ground Sampling (1 Single Front Wheel + 2 Rear Axle Wheels!)
+            const yF  = K.Riverfront.getGroundInfo(v.position.x + nFwdX * 1.12, v.position.z + nFwdZ * 1.12, v.position.y + 0.5).y;
+            const yRL = K.Riverfront.getGroundInfo(v.position.x - nFwdX * 0.84 - nRightX * 0.68, v.position.z - nFwdZ * 0.84 - nRightZ * 0.68, v.position.y + 0.5).y;
+            const yRR = K.Riverfront.getGroundInfo(v.position.x - nFwdX * 0.84 + nRightX * 0.68, v.position.z - nFwdZ * 0.84 + nRightZ * 0.68, v.position.y + 0.5).y;
+            const yRearMid = (yRL + yRR) * 0.5;
+            if (Math.abs(yF - yRearMid) < 2.2) {
+              slopeFwd = (yF - yRearMid) / 1.96;
+              slopeRight = (yRR - yRL) / 1.36;
+            }
+          } else {
+            const yFL = K.Riverfront.getGroundInfo(v.position.x + nFwdX * halfWB - nRightX * halfTR, v.position.z + nFwdZ * halfWB - nRightZ * halfTR, v.position.y + 0.5).y;
+            const yFR = K.Riverfront.getGroundInfo(v.position.x + nFwdX * halfWB + nRightX * halfTR, v.position.z + nFwdZ * halfWB + nRightZ * halfTR, v.position.y + 0.5).y;
+            const yRL = K.Riverfront.getGroundInfo(v.position.x - nFwdX * halfWB - nRightX * halfTR, v.position.z - nFwdZ * halfWB - nRightZ * halfTR, v.position.y + 0.5).y;
+            const yRR = K.Riverfront.getGroundInfo(v.position.x - nFwdX * halfWB + nRightX * halfTR, v.position.z - nFwdZ * halfWB + nRightZ * halfTR, v.position.y + 0.5).y;
+            if (Math.abs((yFL + yFR) - (yRL + yRR)) < 3.5) {
+              slopeFwd = ((yFL + yFR) * 0.5 - (yRL + yRR) * 0.5) / (halfWB * 2);
+              slopeRight = ((yFR + yRR) * 0.5 - (yFL + yRL) * 0.5) / (halfTR * 2);
+            }
+          }
+        }
 
         if (!v.isFloating) {
           if (v.position.y > gInfo.y + 0.22 || v.vy > 0.5) {
@@ -723,7 +1017,7 @@ window.KALUPUR = window.KALUPUR || {};
             v.position.y += v.vy * dt;
             if (v.position.y <= gInfo.y) {
               v.position.y = gInfo.y;
-              if (v.vy < -6) K.Physics.triggerShake(0.35);
+              if (v.vy < -4.5) { v.suspVel = Math.max(-4.2, v.vy * 0.34); K.Physics.triggerShake(Math.min(0.48, Math.abs(v.vy) * 0.05)); }
               v.vy = 0;
             }
           } else {
@@ -739,7 +1033,7 @@ window.KALUPUR = window.KALUPUR || {};
           v.terrainPitch = 0; v.terrainRoll = 0;
         }
 
-        for (let b = 0; b < K.Physics.speedBreakers.length; b++) {
+        if (Math.abs(v.position.y) < 0.6) for (let b = 0; b < K.Physics.speedBreakers.length; b++) {
           const sb = K.Physics.speedBreakers[b];
           if (Math.hypot(v.position.x - sb.x, v.position.z - sb.z) < sb.radius && Math.abs(fwdVel) > 4) {
             v.suspVel = Math.min(3.2, Math.abs(fwdVel) * 0.14);
@@ -749,7 +1043,20 @@ window.KALUPUR = window.KALUPUR || {};
         v.suspY += v.suspVel * dt;
 
         v.wheels.forEach((w) => (w.rotation.x += fwdVel * dt * 2.5));
-        v.frontWheelPivots.forEach((p) => (p.rotation.y = v.steerAngle * 0.65));
+        const forkAngle = v.steerAngle * ((v.type === 'Auto-Rickshaw' || v.type === 'KTR Turbo Rixa') ? 0.82 : 0.65);
+        v.frontWheelPivots.forEach((p) => (p.rotation.y = forkAngle));
+        if (v.mesh && v.mesh.userData) {
+          const ud = v.mesh.userData;
+          if (ud.handlebarPivot) ud.handlebarPivot.rotation.y = forkAngle * 0.92;
+          if (ud.charmPivot) {
+            const tgtCharm = Math.max(-0.55, Math.min(0.55, -latG * 0.34));
+            v.charmSwing = (v.charmSwing || 0) + (tgtCharm - (v.charmSwing || 0)) * Math.min(1, dt * 8);
+            ud.charmPivot.rotation.z = v.charmSwing + Math.sin(performance.now() * 0.004) * 0.04;
+          }
+        }
+        if (v.type === 'KTR Turbo Rixa' && boost > 1.05 && gas && Math.random() < 0.55) {
+          K.Physics.spawnDust(v.position.x - nFwdX * 1.45, v.position.y + 0.30, v.position.z - nFwdZ * 1.45, 0x38BDF8);
+        }
         v.brakeLights.forEach((bl) => bl.material.color.setHex(braking ? 0xFF2222 : 0x7F1D1D));
 
         this.position.set(v.position.x, v.position.y, v.position.z);
@@ -775,12 +1082,13 @@ window.KALUPUR = window.KALUPUR || {};
         mx = touchInput.joyX; mz = touchInput.joyY; mag = touchInput.joyMag;
       }
 
-      const sprinting = !!(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.sprintToggle);
+      const sprinting = !!(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.sprintToggle || touchInput.joyMag > 0.92);
       const hero = K.Superheroes ? K.Superheroes.getActiveHero() : null;
       const flying = !!(K.Superheroes && K.Superheroes.isFlying);
       const spdMult = (hero ? hero.speedMult : 1.0) * (K.Anime ? K.Anime.getSpeedBonus(hero) : 1.0);
       const baseSpd = flying ? 18.5 : (sprinting ? 5.9 : 3.5);
-      const targetSpd = baseSpd * spdMult * mag;
+      const slopePace = flying ? 1.0 : Math.max(0.76, Math.min(1.14, 1.0 - (this.groundSlope || 0) * 0.65));
+      const targetSpd = baseSpd * spdMult * slopePace * mag;
 
       // Support Street View Click/Tap-to-Walk Autopilot if active!
       if (mag <= 0.08 && K.StreetView && K.StreetView.active && K.StreetView.moveTarget) {
@@ -863,6 +1171,7 @@ window.KALUPUR = window.KALUPUR || {};
         K.AudioFX.waterSplash(Math.min(1.0, Math.abs(this.vy) / 10));
       }
 
+
       if (K.Superheroes && K.Superheroes.isFlying) {
         this.position.x += this.vel.x * dt;
         this.position.z += this.vel.z * dt;
@@ -907,8 +1216,10 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     syncTransforms(t, isNight) {
+      const activeCity = K.World ? K.World.activeCity : 'ahmedabad';
       for (let i = 0; i < this.vehicles.length; i++) {
         const v = this.vehicles[i];
+        if ((v.city || 'ahmedabad') !== activeCity || v.isHelicopter) continue;
         if (v.isWatercraft) {
           v.mesh.position.set(v.position.x, v.position.y, v.position.z);
           v.mesh.rotation.set(v.pitch || 0, v.rotationY, v.roll || 0, 'YXZ');
@@ -918,10 +1229,16 @@ window.KALUPUR = window.KALUPUR || {};
         const fwdX = Math.sin(v.rotationY), fwdZ = Math.cos(v.rotationY);
         const fwdVel = v.vel.x * fwdX + v.vel.z * fwdZ;
         const leanFactor = v.type === 'Superbike' ? 0.36 : 0.08;
-        v.mesh.position.set(v.position.x, v.position.y + v.suspY, v.position.z);
-        const basePitch = v.isFloating ? (v.floodPitch || 0) : ((v.terrainPitch || 0) + (fwdVel > 2 ? -0.016 : 0));
-        const baseRoll = v.isFloating ? (v.floodRoll || 0) : ((v.terrainRoll || 0) + v.steerAngle * Math.min(leanFactor, Math.abs(fwdVel) * (v.type === 'Superbike' ? 0.015 : 0.003)));
+        const idleVib = (v === this.currentVehicle && v.mesh && v.mesh.userData && v.mesh.userData.isRixa)
+          ? Math.sin(t * 42) * (this.speed < 2 ? 0.0055 : 0.0018) : 0;
+        v.mesh.position.set(v.position.x, v.position.y + v.suspY + idleVib, v.position.z);
+        const basePitch = v.isFloating ? (v.floodPitch || 0) : ((v.terrainPitch || 0) + (v.dynPitch || 0) + (v.position.y > 0.45 ? Math.max(-0.24, Math.min(0.24, -(v.vy || 0) * 0.025)) : 0));
+        const baseRoll = v.isFloating ? (v.floodRoll || 0) : ((v.terrainRoll || 0) + (v.dynRoll || 0));
         v.mesh.rotation.set(basePitch, v.rotationY, baseRoll, 'YXZ');
+        if (v.mesh && v.mesh.userData && v.mesh.userData.wiperPivot) {
+          const wet = K.Weather && K.Weather.isWet();
+          v.mesh.userData.wiperPivot.rotation.z = wet ? Math.sin(t * (K.Weather.modeIndex === 2 ? 7.5 : 4.8)) * 0.72 : -0.58;
+        }
         if (v.lightBeams) v.lightBeams.forEach((b) => (b.visible = isNight && v.lightsOn));
       }
 
@@ -933,6 +1250,24 @@ window.KALUPUR = window.KALUPUR || {};
       if (this.usingGLB && this.glbModel && !(K.Superheroes && K.Superheroes.getActiveHero())) {
         const bob = this.isMoving && this.isGrounded ? Math.abs(Math.sin(this.walkCycle)) * 0.045 : 0;
         this.rig.root.position.y += bob;
+        return;
+      }
+      if (K.Aviation && K.Aviation.skydiving) {
+        if (K.Aviation.parachuteOpen) {
+          this.rig.body.rotation.set(0.14, 0, Math.sin(t * 2.4) * 0.04);
+          this.rig.leftArm.shoulder.rotation.set(-2.7, 0, 0.25);
+          this.rig.rightArm.shoulder.rotation.set(-2.7, 0, -0.25);
+          this.rig.leftLeg.hip.rotation.x = -0.35;
+          this.rig.rightLeg.hip.rotation.x = -0.25;
+          this.rig.leftLeg.knee.rotation.x = 0.45;
+          this.rig.rightLeg.knee.rotation.x = 0.45;
+        } else {
+          this.rig.body.rotation.set(1.22, 0, Math.sin(t * 8) * 0.08);
+          this.rig.leftArm.shoulder.rotation.set(-0.6, 0, 0.95);
+          this.rig.rightArm.shoulder.rotation.set(-0.6, 0, -0.95);
+          this.rig.leftLeg.hip.rotation.x = 0.25;
+          this.rig.rightLeg.hip.rotation.x = 0.25;
+        }
         return;
       }
       if (K.Superheroes && K.Superheroes.isFlying) {
@@ -1114,7 +1449,7 @@ window.KALUPUR = window.KALUPUR || {};
 
     callToPlayer(pPos) {
       this.fetchingBall = false;
-      this.position.set(pPos.x + 1.3, 0, pPos.z + 1.0);
+      this.position.set(pPos.x + 1.3, pPos.y || 0, pPos.z + 1.0);
       this.mesh.position.copy(this.position);
       K.AudioFX.meow('purr');
     },
@@ -1184,7 +1519,7 @@ window.KALUPUR = window.KALUPUR || {};
       const dx = target.x - this.position.x, dz = target.z - this.position.z, dist = Math.hypot(dx, dz);
 
       if (dist > 26) {
-        this.position.set(target.x, 0, target.z);
+        this.position.set(target.x, player.position.y || 0, target.z);
       } else if (dist > 0.45) {
         const spd = Math.min(8.5, 3.2 + dist * 1.8);
         this.position.x += (dx / dist) * spd * dt; this.position.z += (dz / dist) * spd * dt;
@@ -1480,6 +1815,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     panicNearby(origin, radius = 16) {
+      if (K.Crowds) K.Crowds.panicNearby(origin, radius);
       this.list.concat(this.ambientList).forEach((hum) => {
         if (hum.pos.distanceTo(origin) < radius && hum.knockdownTimer <= 0) hum.panicTimer = 5.0;
       });
@@ -1495,6 +1831,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     findNearest(pPos, maxDist = 4.6) {
+      if (K.World && K.World.isDubai()) return null;
       let best = null, dMin = maxDist;
       for (let i = 0; i < this.list.length; i++) {
         const n = this.list[i];
@@ -1549,11 +1886,44 @@ window.KALUPUR = window.KALUPUR || {};
     stepKnockdown(hum, dt) {
       hum.knockdownTimer -= dt; hum.vy -= 22 * dt;
       hum.pos.x += hum.vel.x * dt; hum.pos.z += hum.vel.z * dt; hum.pos.y += hum.vy * dt;
-      hum.vel.multiplyScalar(Math.pow(0.18, dt));
-      if (hum.pos.y <= 0.16) { hum.pos.y = 0.16; hum.vy = 0; hum.vel.multiplyScalar(Math.pow(0.04, dt)); }
-      hum.rig.body.rotation.x = Math.PI / 2; hum.rig.body.rotation.z += hum.tumbleSpeed * dt;
-      hum.tumbleSpeed *= Math.pow(0.1, dt);
-      if (hum.knockdownTimer <= 0) { hum.pos.y = 0; hum.rig.body.rotation.set(0, 0, 0); }
+      const kdGround = K.Riverfront ? K.Riverfront.getGroundInfo(hum.pos.x, hum.pos.z, hum.pos.y + 0.5).y : 0;
+      const kdFloor = kdGround + 0.16;
+      if (hum.pos.y <= kdFloor) {
+        hum.pos.y = kdFloor;
+        if (hum.vy < -2.4) {
+          hum.vy = -hum.vy * 0.34;
+          K.Physics.spawnDust(hum.pos.x, 0.16, hum.pos.z, 0xA8A29E);
+        } else {
+          hum.vy = 0;
+        }
+        hum.vel.multiplyScalar(Math.pow(0.035, dt));
+      } else {
+        hum.vel.multiplyScalar(Math.pow(0.55, dt));
+      }
+      // Realistic limp ragdoll limb flailing while tumbling & sliding!
+      const flail = Math.sin(hum.knockdownTimer * 12) * Math.min(1, Math.hypot(hum.vel.x, hum.vel.z) * 0.25 + (hum.pos.y > 0.25 ? 0.8 : 0));
+      hum.rig.leftArm.shoulder.rotation.set(-1.3 + flail * 0.8, 0, 0.75);
+      hum.rig.rightArm.shoulder.rotation.set(-1.1 - flail * 0.8, 0, -0.75);
+      hum.rig.leftLeg.hip.rotation.x = 0.25 + flail * 0.45;
+      hum.rig.rightLeg.hip.rotation.x = -0.15 - flail * 0.45;
+      hum.rig.leftLeg.knee.rotation.x = 0.45;
+      hum.rig.rightLeg.knee.rotation.x = 0.35;
+
+      if (hum.knockdownTimer < 0.75) {
+        // Smooth push-up stand-up recovery
+        const upFrac = Math.max(0, hum.knockdownTimer / 0.75);
+        hum.rig.body.rotation.x = (Math.PI / 2) * upFrac;
+        hum.rig.body.rotation.z *= upFrac;
+      } else {
+        hum.rig.body.rotation.x = Math.PI / 2;
+        hum.rig.body.rotation.z += hum.tumbleSpeed * dt;
+        hum.tumbleSpeed *= Math.pow(0.12, dt);
+      }
+      if (hum.knockdownTimer <= 0) {
+        hum.pos.y = kdGround;
+        hum.rig.body.rotation.set(0, 0, 0);
+        hum.rig.setSeated(false);
+      }
     },
 
     update(dt, t, player) {
@@ -1625,7 +1995,9 @@ window.KALUPUR = window.KALUPUR || {};
           amb.pos.x += (dx / d) * spd * dt; amb.pos.z += (dz / d) * spd * dt;
           amb.rig.root.rotation.y = Math.atan2(dx, dz);
           amb.walkCycle += dt * (amb.panicTimer > 0 ? 9.8 : 4.6);
-          applyRealisticGait(amb.rig, amb.walkCycle, spd, t + i * 0.7, { blend: 1 });
+          if (!K.Perf || K.Perf.withinLOD(amb.pos.x, amb.pos.z, player.position, 0.85)) {
+            applyRealisticGait(amb.rig, amb.walkCycle, spd, t + i * 0.7, { blend: 1 });
+          }
         }
       }
     },

@@ -3,6 +3,24 @@ window.KALUPUR = window.KALUPUR || {};
 (function (K) {
   'use strict';
 
+  // 14 Verified Open Release Locations across Ahmedabad — Shuffled so EVERY arrest respawns somewhere different!
+  const BUSTED_RESPAWN_SPOTS = [
+    { id: 'zyrac_hq', name: 'ZYRAC Software HQ (by Faiz)', x: 14, z: -36 },
+    { id: 'riverfront_east', name: 'Sabarmati Riverfront East', x: -246, z: 42 },
+    { id: 'atal_bridge', name: 'Atal Bridge Entrance', x: -252, z: 22 },
+    { id: 'flower_park', name: 'Riverfront Flower Park (West)', x: -460, z: 22 },
+    { id: 'manek_chowk', name: 'Manek Chowk Night Plaza', x: -44, z: 174 },
+    { id: 'mandir', name: 'Shree Swaminarayan Mandir Gate', x: -142, z: -58 },
+    { id: 'station', name: 'Ahmedabad Junction Forecourt', x: 188, z: 52 },
+    { id: 'darwaza', name: 'Panchkuva Darwaza', x: 54, z: 124 },
+    { id: 'jhulta', name: 'Jhulta Minara (Sidi Bashir)', x: 166, z: 168 },
+    { id: 'tankshal', name: 'Tankshal City Market', x: -106, z: 74 },
+    { id: 'hospital', name: 'Civil Hospital Relief Outpost', x: -168, z: -112 },
+    { id: 'sindhi', name: 'Sindhi Market · Revdi Bazar', x: 136, z: 108 },
+    { id: 'chokha', name: 'Chokha & Shak Market', x: -62, z: -142 },
+    { id: 'tower', name: 'Kalupur Tower Chowk', x: -14, z: -54 }
+  ];
+
   const PoliceSystem = {
     wantedStars: 0,
     escapeTimer: 0,
@@ -14,12 +32,17 @@ window.KALUPUR = window.KALUPUR || {};
     sirenClock: 0,
     sirenPhase: false,
     bustedCooldown: 0,
+    bustHoldTimer: 0,
+    respawnQueue: [],
+    lastRespawnId: null,
+    pendingRespawnSpot: null,
     scene: null,
 
     init(scene) {
       this.scene = scene;
       this.wantedStars = 0;
       this.escapeTimer = 0;
+      this.bustHoldTimer = 0;
       this.cruisers = [];
       this.roadblocks = [];
       this.chopper = null;
@@ -27,16 +50,20 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     reportCrime(starAdd = 1) {
+      if (K.Cheats && K.Cheats.neverWanted) {
+        if (this.wantedStars > 0) this.clearWanted();
+        return;
+      }
       const wasZero = this.wantedStars === 0;
       const prevStars = this.wantedStars;
       this.wantedStars = Math.min(5, this.wantedStars + starAdd);
       this.escapeTimer = 300;
       if (wasZero) {
-        K.UI.showToast('WANTED! Evade Gujarat Police for 05:00 to clear stars!');
+        K.UI.showToast('WANTED! Evade KTR Rixa Patrol for 05:00 to clear stars!');
       } else if (prevStars < 3 && this.wantedStars >= 3) {
-        K.UI.showToast('3★ ALERT! Police Roadblocks & Spike Strips deployed in Kalupur!');
+        K.UI.showToast('3★ ALERT! KTR Patrol Roadblocks & Spike Strips deployed!');
       } else if (prevStars < 4 && this.wantedStars >= 4) {
-        K.UI.showToast('4★ ALERT! Police Air Wing Helicopter & Searchlight inbound!');
+        K.UI.showToast('4★ ALERT! KTR Air Patrol Helicopter & Searchlight inbound!');
       }
       this.syncCruiserCount();
       if (this.wantedStars >= 3 && this.roadblocks.length < 2) this.deployRoadblock();
@@ -71,22 +98,9 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     deployRoadblock() {
-      const spots = [
-        { x: 174, z: 16, rotY: 0 },
-        { x: -16, z: 129, rotY: Math.PI / 2 },
-        { x: -56, z: -8, rotY: 0.7 },
-        { x: 124, z: 82, rotY: 0.78 },
-        { x: 44, z: 4, rotY: Math.PI / 2 }
-      ];
-      let chosen = spots[0], bestScore = -1;
-      spots.forEach((sp) => {
-        const d = Math.hypot(sp.x - K.Player.position.x, sp.z - K.Player.position.z);
-        const already = this.roadblocks.some((r) => Math.hypot(r.x - sp.x, r.z - sp.z) < 25);
-        if (!already && d > 28 && d < 170) {
-          const score = 200 - Math.abs(d - 65);
-          if (score > bestScore) { bestScore = score; chosen = sp; }
-        }
-      });
+      const chosen = (K.RoadGraph && K.RoadGraph.ready)
+        ? K.RoadGraph.getRoadblockSpot(K.Player.position, this.roadblocks)
+        : { x: 174, z: 48, rotY: 0 };
 
       const group = new THREE.Group();
       group.position.set(chosen.x, 0, chosen.z);
@@ -122,7 +136,7 @@ window.KALUPUR = window.KALUPUR || {};
         ctx.fillStyle = '#FFFFFF'; ctx.fillRect(14, 28, W - 28, 38);
         ctx.fillStyle = '#DC2626'; ctx.font = 'bold 20px "Space Grotesk", sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('GUJARAT POLICE', W / 2, 47);
+        ctx.fillText('KTR RIXA PATROL', W / 2, 47);
       });
       const barMat = new THREE.MeshStandardMaterial({ map: barTex, roughness: 0.5 });
 
@@ -179,18 +193,15 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     spawnCruiser() {
-      const candidates = [
-        { x: 174, z: 75 }, { x: 158, z: -85 }, { x: -165, z: 132 },
-        { x: -155, z: -12 }, { x: 48, z: 118 }
-      ];
-      let best = candidates[0], bestDist = 0;
-      candidates.forEach((c) => {
-        const d = Math.hypot(c.x - K.Player.position.x, c.z - K.Player.position.z);
-        if (d > bestDist && K.Physics.isSpotClear(c.x, c.z, 2.2)) { bestDist = d; best = c; }
-      });
+      const rg = K.RoadGraph;
+      const best = (rg && rg.ready)
+        ? rg.getBestSpawnOnRoad(K.Player.position, 44, 145, 9.5)
+        : { x: 174, z: 75, rotY: 0, edgeId: 0 };
+      const spawnY = K.Riverfront ? K.Riverfront.getGroundInfo(best.x, best.z, 6.0).y : 0;
 
-      const mesh = K.Vehicles.buildPoliceInterceptorMesh();
-      mesh.position.set(best.x, 0, best.z);
+      const inDxb = !!(K.World && K.World.isDubai());
+      const mesh = inDxb ? K.Vehicles.buildDubaiPoliceMesh() : K.Vehicles.buildPoliceInterceptorMesh();
+      mesh.position.set(best.x, spawnY, best.z);
       this.scene.add(mesh);
 
       const cop1 = K.Characters.createRealisticHumanRig({ skin: '#b57445', shirt: '#D2B48C', pants: '#A1887F' });
@@ -199,10 +210,13 @@ window.KALUPUR = window.KALUPUR || {};
       cop2.setSeated(true); cop2.root.position.set(0.46, 0.58, -0.05); mesh.add(cop2.root);
 
       this.cruisers.push({
-        type: 'Police Interceptor', label: 'Gujarat Police PCR', isPolice: true, mesh,
-        position: new THREE.Vector3(best.x, 0, best.z), vel: new THREE.Vector3(),
+        type: inDxb ? 'Dubai Super Patrol' : 'Police Interceptor', city: inDxb ? 'dubai' : 'ahmedabad', label: inDxb ? 'KTR Dubai Super-Patrol' : 'KTR Patrol Cruiser', isPolice: true, mesh,
+        position: new THREE.Vector3(best.x, spawnY, best.z), vel: new THREE.Vector3(),
         vy: 0, suspY: 0, suspVel: 0, flatTires: false, lightsOn: true,
-        rotationY: Math.atan2(K.Player.position.x - best.x, K.Player.position.z - best.z),
+        rotationY: best.rotY || 0,
+        currentEdgeId: best.edgeId ?? -1,
+        roadPath: [],
+        pathTimer: 0,
         steerAngle: 0, maxSpeed: 32, accel: 26, mass: 1280,
         hullCircles: [{ x: 0, z: 1.4, r: 1.08 }, { x: 0, z: 0, r: 1.1 }, { x: 0, z: -1.4, r: 1.08 }],
         driverSeat: new THREE.Vector3(-0.46, 0.58, -0.05),
@@ -219,12 +233,16 @@ window.KALUPUR = window.KALUPUR || {};
 
     update(dt, t) {
       if (this.bustedCooldown > 0) this.bustedCooldown -= dt;
+      if (K.Cheats && K.Cheats.neverWanted) {
+        if (this.wantedStars > 0 || this.cruisers.length > 0 || this.chopper) this.clearWanted();
+        return;
+      }
 
       if (this.wantedStars > 0) {
         this.escapeTimer = Math.max(0, this.escapeTimer - dt);
         if (this.escapeTimer <= 0) {
           this.clearWanted();
-          K.UI.showToast('ESCAPED! Gujarat Police lost your trail. Stars cleared!');
+          K.UI.showToast('ESCAPED! KTR Rixa Patrol lost your trail. Stars cleared!');
           return;
         }
         this.sirenClock += dt;
@@ -242,7 +260,7 @@ window.KALUPUR = window.KALUPUR || {};
           const dx = pv.position.x - rb.x, dz = pv.position.z - rb.z;
           const cosR = Math.cos(-rb.rotY), sinR = Math.sin(-rb.rotY);
           const lx = dx * cosR - dz * sinR, lz = dx * sinR + dz * cosR;
-          if (Math.abs(lx) < 4.7 && Math.abs(lz) < 1.15) {
+          if (Math.abs(pv.position.y || 0) < 1.4 && Math.abs(lx) < 4.7 && Math.abs(lz) < 1.15) {
             pv.flatTires = true;
             K.AudioFX.tirePop();
             K.Physics.triggerShake(0.65);
@@ -286,14 +304,15 @@ window.KALUPUR = window.KALUPUR || {};
           K.AudioFX.chopperThump();
         }
 
-        if (Math.hypot(K.Player.position.x - ch.spotPos.x, K.Player.position.z - ch.spotPos.z) < 5.2) {
+        const sheltered = (K.Metro && K.Metro.isPlayerUnderground()) || (K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position));
+        if (!sheltered && Math.hypot(K.Player.position.x - ch.spotPos.x, K.Player.position.z - ch.spotPos.z) < 5.2) {
           this.spotlightHitTime += dt;
           if (this.spotlightHitTime > 2.5 && this.wantedStars < 5) {
             this.spotlightHitTime = 0;
             this.wantedStars = 5;
             this.escapeTimer = 300;
             this.syncCruiserCount();
-            K.UI.showToast('5★ MAX ALERT! Caught in Police Chopper Spotlight!');
+            K.UI.showToast('5★ MAX ALERT! Caught in KTR Air Patrol Spotlight!');
           }
         }
       }
@@ -319,38 +338,131 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
 
-        const flankAngle = (i - 1) * 0.45;
+        const rg = K.RoadGraph;
         const distracted = K.Combat && K.Combat.distractionTimer > 0 && K.Combat.distractionPos &&
           Math.hypot(K.Combat.distractionPos.x - pc.position.x, K.Combat.distractionPos.z - pc.position.z) < 75;
         const aimX = distracted ? K.Combat.distractionPos.x : K.Player.position.x;
         const aimZ = distracted ? K.Combat.distractionPos.z : K.Player.position.z;
-        const toPlayerX = aimX - pc.position.x;
-        const toPlayerZ = aimZ - pc.position.z;
         const distToPlayer = Math.hypot(K.Player.position.x - pc.position.x, K.Player.position.z - pc.position.z);
 
-        const targetYaw = Math.atan2(toPlayerX, toPlayerZ) + (distToPlayer > 14 ? flankAngle * 0.3 : 0);
+        // STRICT ROAD-ONLY A* POLICE PURSUIT (Police NEVER leave drivable roads, even when Player drives off-road!)
+        let navX = aimX, navZ = aimZ;
+        let holdAtRoadCurb = false;
+
+        if (rg && rg.ready) {
+          const pcSnap = rg.projectToRoad(pc.position.x, pc.position.z, pc.currentEdgeId ?? -1);
+          const goalSnap = rg.projectToRoad(aimX, aimZ, -1);
+          if (pcSnap) pc.currentEdgeId = pcSnap.edgeId;
+
+          // Recompute A* road route cleanly every 0.45s
+          pc.pathTimer = (pc.pathTimer || 0) - dt;
+          if (pc.pathTimer <= 0 && goalSnap) {
+            pc.pathTimer = 0.45 + i * 0.08;
+            pc.roadPath = rg.findPath(pc.position.x, pc.position.z, goalSnap.x, goalSnap.z, 8.0);
+          }
+
+          if (goalSnap && pcSnap && pcSnap.edgeId === goalSnap.edgeId) {
+            // Same road segment! Drive straight along the road to intercept right at the closest road point to Player!
+            const flankLane = ((i % 3) - 1) * Math.min(1.8, goalSnap.halfWidth * 0.25);
+            const e = goalSnap.edge;
+            const lx = e.dz, lz = -e.dx;
+            navX = goalSnap.x + lx * flankLane;
+            navZ = goalSnap.z + lz * flankLane;
+            // If Player is hiding off-road and PCR reached the closest roadside point, hold perimeter on the road!
+            if (!goalSnap.inDrivableArea && Math.hypot(navX - pc.position.x, navZ - pc.position.z) < 4.5) {
+              holdAtRoadCurb = true;
+            }
+          } else if (pc.roadPath && pc.roadPath.length > 0) {
+            // Advance past nodes we've already reached
+            while (pc.roadPath.length > 1) {
+              const nd = rg.nodes[pc.roadPath[0]];
+              if (Math.hypot(nd.x - pc.position.x, nd.z - pc.position.z) < 8.5) {
+                pc.roadPath.shift();
+              } else {
+                break;
+              }
+            }
+            const nextNode = rg.nodes[pc.roadPath[0]];
+            if (pc.roadPath.length >= 2) {
+              const e = rg.getEdgeBetween(pc.roadPath[0], pc.roadPath[1]);
+              if (e) {
+                const lp = rg.getLanePoint(pc.roadPath[0], pc.roadPath[1], e.id, 0.2, 0.16);
+                navX = lp.x; navZ = lp.z;
+              } else {
+                navX = nextNode.x; navZ = nextNode.z;
+              }
+            } else if (goalSnap) {
+              const dToLast = Math.hypot(nextNode.x - pc.position.x, nextNode.z - pc.position.z);
+              if (dToLast < 9.0) {
+                navX = goalSnap.x; navZ = goalSnap.z;
+                if (!goalSnap.inDrivableArea && Math.hypot(navX - pc.position.x, navZ - pc.position.z) < 4.5) {
+                  holdAtRoadCurb = true;
+                }
+              } else {
+                navX = nextNode.x; navZ = nextNode.z;
+              }
+            }
+          } else if (goalSnap) {
+            navX = goalSnap.x; navZ = goalSnap.z;
+          }
+        }
+
+        const toNavX = navX - pc.position.x;
+        const toNavZ = navZ - pc.position.z;
+        const distToNav = Math.hypot(toNavX, toNavZ);
+        // When holding perimeter at the road curb overlooking an off-road player, face the road or angle headlights toward player
+        const targetYaw = holdAtRoadCurb
+          ? Math.atan2(K.Player.position.x - pc.position.x, K.Player.position.z - pc.position.z)
+          : Math.atan2(toNavX, toNavZ);
+
         let diff = targetYaw - pc.rotationY;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
 
         pc.steerAngle = Math.max(-0.55, Math.min(0.55, diff));
-        pc.rotationY += Math.max(-2.4 * dt, Math.min(2.4 * dt, diff));
+        pc.rotationY += Math.max(-2.9 * dt, Math.min(2.9 * dt, diff));
 
-        const chaseSpeed = Math.min(26, 15 + this.wantedStars * 2.0);
-        const desiredSpd = distToPlayer < 4.5 ? 5 : chaseSpeed;
-        pc.vel.x += (Math.sin(pc.rotationY) * desiredSpd - pc.vel.x) * Math.min(1, dt * 3.6);
-        pc.vel.z += (Math.cos(pc.rotationY) * desiredSpd - pc.vel.z) * Math.min(1, dt * 3.6);
+        const chaseSpeed = Math.min(27, 15.5 + this.wantedStars * 2.1);
+        const turnSlow = Math.max(0.45, 1.0 - Math.abs(diff) * 0.52);
+        let desiredSpd = holdAtRoadCurb ? 0 : (distToNav < 4.5 ? 5.5 : chaseSpeed * turnSlow);
+        if (distToPlayer < 4.2 && !holdAtRoadCurb) desiredSpd = Math.min(desiredSpd, 4.5);
+
+        pc.vel.x += (Math.sin(pc.rotationY) * desiredSpd - pc.vel.x) * Math.min(1, dt * 4.2);
+        pc.vel.z += (Math.cos(pc.rotationY) * desiredSpd - pc.vel.z) * Math.min(1, dt * 4.2);
 
         pc.position.x += pc.vel.x * dt;
         pc.position.z += pc.vel.z * dt;
+
+        // STRICT ROAD-ONLY CONTAINMENT FOR CHASING POLICE CRUISERS!
+        if (rg && rg.ready) rg.constrainToRoad(pc, dt);
+
+        // Smooth bridge elevation (Gandhi–Riverfront Arch Bridge!)
+        if (!pc.isFloating && K.Riverfront) {
+          const gInf = K.Riverfront.getGroundInfo(pc.position.x, pc.position.z, pc.position.y + 0.65);
+          if (pc.position.y <= gInf.y + 0.65 && (pc.vy || 0) <= 0.5) {
+            pc.position.y += (gInf.y - pc.position.y) * Math.min(1, dt * 16);
+            pc.floodPitch = -Math.atan((gInf.slopeX || 0) * Math.sin(pc.rotationY));
+          }
+        }
+        if (pc.brakeLights) {
+          pc.brakeLights.forEach((bl) => bl.material.color.setHex(holdAtRoadCurb ? 0xFF2222 : 0x7F1D1D));
+        }
 
         const spd = Math.hypot(pc.vel.x, pc.vel.z);
         pc.wheels.forEach((w) => (w.rotation.x += spd * dt * 2.5));
         pc.frontWheelPivots.forEach((p) => (p.rotation.y = pc.steerAngle * 0.6));
 
-        if (this.wantedStars > 0 && distToPlayer < 4.0 && K.Player.speed < 3.6 && !(K.Player.currentVehicle && K.Player.currentVehicle.isTrain) && this.bustedCooldown <= 0) {
-          this.triggerBusted();
-          return;
+        const dyPlayer = Math.abs((K.Player.position.y || 0) - (pc.position.y || 0));
+        const canBustHere = dyPlayer < 2.4 && !(K.Aviation && K.Aviation.skydiving) && !(K.Metro && K.Metro.isPlayerUnderground()) && !(K.Player.currentVehicle && K.Player.currentVehicle.isTrain);
+        if (this.wantedStars > 0 && canBustHere && distToPlayer < 3.8 && K.Player.speed < 3.2 && this.bustedCooldown <= 0) {
+          this.bustHoldTimer += dt;
+          if (this.bustHoldTimer >= 1.35) {
+            this.bustHoldTimer = 0;
+            this.triggerBusted();
+            return;
+          }
+        } else if (distToPlayer >= 5.0) {
+          this.bustHoldTimer = Math.max(0, this.bustHoldTimer - dt * 0.6);
         }
       }
     },
@@ -365,14 +477,61 @@ window.KALUPUR = window.KALUPUR || {};
       }
     },
 
+    pickNextRespawnSpot() {
+      if (K.World && K.World.isDubai()) {
+        const dSpots = [
+          { id: 'dxb_t3', name: 'DXB Terminal 3 Arrivals', x: 218, z: -210 },
+          { id: 'dxb_burj', name: 'Burj Khalifa Boulevard', x: 52, z: 4 },
+          { id: 'dxb_palm', name: 'Palm Jumeirah Crescent', x: -272, z: -10 },
+          { id: 'dxb_marina', name: 'Dubai Marina & JBR Walk', x: -105, z: 175 },
+          { id: 'dxb_souk', name: 'Deira Gold Souk', x: 210, z: -40 }
+        ];
+        const pick = dSpots.find((s) => s.id !== this.lastRespawnId && Math.hypot(s.x - K.Player.position.x, s.z - K.Player.position.z) > 40) || dSpots[0];
+        this.lastRespawnId = pick.id;
+        return pick;
+      }
+      if (!this.respawnQueue || this.respawnQueue.length === 0) {
+        // Fisher-Yates shuffle of all 14 Ahmedabad locations
+        this.respawnQueue = BUSTED_RESPAWN_SPOTS.slice();
+        for (let i = this.respawnQueue.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = this.respawnQueue[i];
+          this.respawnQueue[i] = this.respawnQueue[j];
+          this.respawnQueue[j] = tmp;
+        }
+        // Guarantee we NEVER repeat the exact previous spot even across deck reshuffles,
+        // and also avoid releasing right next to where you were just caught!
+        if (this.lastRespawnId && this.respawnQueue[0].id === this.lastRespawnId) {
+          this.respawnQueue.push(this.respawnQueue.shift());
+        }
+      }
+      // Prefer a spot at least 35m away from the arrest spot when available
+      let pickIdx = 0;
+      for (let i = 0; i < this.respawnQueue.length; i++) {
+        const cand = this.respawnQueue[i];
+        const d = Math.hypot(cand.x - K.Player.position.x, cand.z - K.Player.position.z);
+        if (cand.id !== this.lastRespawnId && d > 35) {
+          pickIdx = i;
+          break;
+        }
+      }
+      const spot = this.respawnQueue.splice(pickIdx, 1)[0];
+      this.lastRespawnId = spot.id;
+      return spot;
+    },
+
     triggerBusted() {
       this.bustedCooldown = 5;
       const fine = Math.min(K.Player.cash, 150);
       K.Player.cash -= fine;
       this.clearWanted();
       if (K.Player.currentVehicle) K.Player.toggleVehicle();
-      if (K.Missions && K.Missions.activeMission) K.Missions.failMission('You were BUSTED by Gujarat Police!');
-      document.getElementById('busted-desc').textContent = `Gujarat Police intercepted you in Kalupur. Fine deducted: ₹${fine}`;
+      if (K.Missions && K.Missions.activeMission) K.Missions.failMission('You were caught by KTR Rixa Patrol!');
+      const spot = this.pickNextRespawnSpot();
+      this.pendingRespawnSpot = spot;
+      document.getElementById('busted-desc').textContent = `KTR Rixa Patrol intercepted you! Game fine deducted: ₹${fine} · Next release drop: ${spot.name}`;
+      const btn = document.getElementById('btn-busted-continue');
+      if (btn) btn.textContent = `Release at ${spot.name}`;
       document.getElementById('busted-overlay').classList.remove('d-none');
     }
   };

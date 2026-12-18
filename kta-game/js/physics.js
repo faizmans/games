@@ -4,6 +4,9 @@ window.KALUPUR = window.KALUPUR || {};
   'use strict';
 
   const Physics = {
+    banks: {},
+    activeCity: 'ahmedabad',
+    activePolygon: null,
     aabbs: [],
     staticCircles: [],
     speedBreakers: [],
@@ -18,23 +21,53 @@ window.KALUPUR = window.KALUPUR || {};
 
     init(scene) {
       this.scene = scene;
-      this.aabbs = [];
-      this.staticCircles = [];
-      this.speedBreakers = [];
-      this.stuntRamps = [];
-      this.props = [];
+      this.activeCity = 'ahmedabad';
+      this.activePolygon = K.KALUPUR_POLYGON;
+      this.banks = {
+        ahmedabad: { aabbs: [], staticCircles: [], speedBreakers: [], stuntRamps: [], props: [] },
+        dubai: { aabbs: [], staticCircles: [], speedBreakers: [], stuntRamps: [], props: [] }
+      };
+      this.loadBank('ahmedabad');
       this.bloodDecals = [];
       this.bloodParticles = [];
       this.dustParticles = [];
       this.cashDrops = [];
     },
 
-    addStaticBox(cx, cz, w, d) {
-      this.aabbs.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 });
+    loadBank(city) {
+      if (!this.banks[city]) {
+        this.banks[city] = { aabbs: [], staticCircles: [], speedBreakers: [], stuntRamps: [], props: [] };
+      }
+      const b = this.banks[city];
+      this.activeCity = city;
+      this.activePolygon = city === 'dubai' ? K.DUBAI_POLYGON : K.KALUPUR_POLYGON;
+      this.aabbs = b.aabbs;
+      this.staticCircles = b.staticCircles;
+      this.speedBreakers = b.speedBreakers;
+      this.stuntRamps = b.stuntRamps;
+      this.props = b.props;
     },
 
-    addStaticCircle(x, z, r) {
-      this.staticCircles.push({ x, z, r });
+    switchCity(city) {
+      this.loadBank(city);
+      // Clear transient effects so decals/cash from one city never float in the other
+      for (let i = this.bloodDecals.length - 1; i >= 0; i--) {
+        this.scene.remove(this.bloodDecals[i].mesh);
+        if (this.bloodDecals[i].mesh.material) this.bloodDecals[i].mesh.material.dispose();
+      }
+      this.bloodDecals = [];
+      for (let i = this.cashDrops.length - 1; i >= 0; i--) {
+        this.scene.remove(this.cashDrops[i].mesh);
+      }
+      this.cashDrops = [];
+    },
+
+    addStaticBox(cx, cz, w, d, maxY = 13.4) {
+      this.aabbs.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, maxY });
+    },
+
+    addStaticCircle(x, z, r, maxY = 13.4) {
+      this.staticCircles.push({ x, z, r, maxY });
     },
 
     pointInPolygon(x, z, poly) {
@@ -48,7 +81,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     clampToKalupurPolygon(pos, radius) {
-      const poly = K.KALUPUR_POLYGON;
+      const poly = this.activePolygon || K.KALUPUR_POLYGON;
       if (!this.pointInPolygon(pos.x, pos.z, poly)) {
         let bestX = pos.x, bestZ = pos.z, bestDist = Infinity;
         for (let i = 0; i < poly.length - 1; i++) {
@@ -69,10 +102,16 @@ window.KALUPUR = window.KALUPUR || {};
       return false;
     },
 
-    resolveCircleWorld(pos, r, vel) {
+    resolveCircleWorld(pos, r, vel, yOverride) {
       let hit = false;
+      const entY = typeof yOverride === 'number' ? yOverride : (typeof pos.y === 'number' ? pos.y : 0);
+      if (entY < -2.6) {
+        if (this.clampToKalupurPolygon(pos, r)) hit = true;
+        return hit;
+      }
       for (let i = 0; i < this.aabbs.length; i++) {
         const b = this.aabbs[i];
+        if (entY > (b.maxY !== undefined ? b.maxY : 13.4)) continue;
         const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
         const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
         const dx = pos.x - closestX, dz = pos.z - closestZ;
@@ -97,8 +136,17 @@ window.KALUPUR = window.KALUPUR || {};
           if (vel) {
             const vn = vel.x * nx + vel.z * nz;
             if (vn < 0) {
-              vel.x -= 1.25 * vn * nx;
-              vel.z -= 1.25 * vn * nz;
+              // Realistic tangential wall-sliding: absorb normal impact, preserve sliding momentum with metal-on-concrete friction!
+              const tx = -nz, tz = nx;
+              const vt = vel.x * tx + vel.z * tz;
+              const restit = Math.abs(vn) > 6.5 ? 0.14 : 0.06;
+              const newVn = -vn * restit;
+              const newVt = vt * 0.88;
+              vel.x = nx * newVn + tx * newVt;
+              vel.z = nz * newVn + tz * newVt;
+              if (Math.abs(vt) > 5.5 && Math.random() < 0.45) {
+                this.spawnDust(pos.x - nx * r * 0.8, (pos.y || 0) + 0.55, pos.z - nz * r * 0.8, 0xFACC15);
+              }
             }
           }
         }
@@ -106,6 +154,7 @@ window.KALUPUR = window.KALUPUR || {};
 
       for (let i = 0; i < this.staticCircles.length; i++) {
         const sc = this.staticCircles[i];
+        if (entY > (sc.maxY !== undefined ? sc.maxY : 13.4)) continue;
         const dx = pos.x - sc.x, dz = pos.z - sc.z;
         const minD = r + sc.r, dSq = dx * dx + dz * dz;
         if (dSq < minD * minD) {
@@ -116,8 +165,17 @@ window.KALUPUR = window.KALUPUR || {};
           if (vel) {
             const vn = vel.x * nx + vel.z * nz;
             if (vn < 0) {
-              vel.x -= 1.25 * vn * nx;
-              vel.z -= 1.25 * vn * nz;
+              // Realistic tangential wall-sliding: absorb normal impact, preserve sliding momentum with metal-on-concrete friction!
+              const tx = -nz, tz = nx;
+              const vt = vel.x * tx + vel.z * tz;
+              const restit = Math.abs(vn) > 6.5 ? 0.14 : 0.06;
+              const newVn = -vn * restit;
+              const newVt = vt * 0.88;
+              vel.x = nx * newVn + tx * newVt;
+              vel.z = nz * newVn + tz * newVt;
+              if (Math.abs(vt) > 5.5 && Math.random() < 0.45) {
+                this.spawnDust(pos.x - nx * r * 0.8, (pos.y || 0) + 0.55, pos.z - nz * r * 0.8, 0xFACC15);
+              }
             }
           }
         }
@@ -138,7 +196,7 @@ window.KALUPUR = window.KALUPUR || {};
         const sc = this.staticCircles[i];
         if (Math.hypot(x - sc.x, z - sc.z) < r + sc.r) return false;
       }
-      return this.pointInPolygon(x, z, K.KALUPUR_POLYGON);
+      return this.pointInPolygon(x, z, this.activePolygon || K.KALUPUR_POLYGON);
     },
 
     getVehicleWorldCircles(v) {
@@ -152,28 +210,34 @@ window.KALUPUR = window.KALUPUR || {};
 
     spawnBloodSplatter(x, y, z, vx, vz) {
       if (!this.scene) return;
-      const dropMat = new THREE.MeshBasicMaterial({ color: 0xDC2626 });
-      for (let i = 0; i < 12; i++) {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(0.08 + Math.random() * 0.06, 6, 6), dropMat);
+      const dropGeo = K.Perf ? K.Perf.getGeo('bloodDrop', () => new THREE.SphereGeometry(0.095, 5, 5)) : new THREE.SphereGeometry(0.095, 5, 5);
+      const dropMat = K.Perf ? K.Perf.getMat('bloodMat', () => new THREE.MeshBasicMaterial({ color: 0xDC2626 })) : new THREE.MeshBasicMaterial({ color: 0xDC2626 });
+      const count = (K.Perf && K.Perf.mode === 'cool') ? 6 : 10;
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(dropGeo, dropMat);
+        m.scale.setScalar(0.75 + Math.random() * 0.6);
         m.position.set(x, y + 0.9, z);
         this.scene.add(m);
         this.bloodParticles.push({
           mesh: m,
           vel: new THREE.Vector3(vx * 0.35 + (Math.random() - 0.5) * 6, 2.5 + Math.random() * 4.2, vz * 0.35 + (Math.random() - 0.5) * 6),
-          life: 0.9
+          life: 0.85
         });
       }
+      const pudGeo = K.Perf ? K.Perf.getGeo('bloodPud', () => new THREE.CircleGeometry(0.85, 12)) : new THREE.CircleGeometry(0.85, 12);
       const puddle = new THREE.Mesh(
-        new THREE.CircleGeometry(0.65 + Math.random() * 0.55, 14),
-        new THREE.MeshBasicMaterial({ color: 0x991B1B, transparent: true, opacity: 0.85, depthWrite: false })
+        pudGeo,
+        new THREE.MeshBasicMaterial({ color: 0x991B1B, transparent: true, opacity: 0.82, depthWrite: false })
       );
+      puddle.scale.setScalar(0.75 + Math.random() * 0.55);
       puddle.rotation.x = -Math.PI / 2;
       puddle.position.set(x, 0.135, z);
       this.scene.add(puddle);
-      this.bloodDecals.push({ mesh: puddle, life: 28 });
-      if (this.bloodDecals.length > 45) {
+      this.bloodDecals.push({ mesh: puddle, life: 24 });
+      if (this.bloodDecals.length > 26) {
         const old = this.bloodDecals.shift();
         this.scene.remove(old.mesh);
+        old.mesh.material.dispose();
       }
     },
 
@@ -190,17 +254,17 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     spawnDust(x, y, z, colorHex = 0x9CA3AF) {
-      if (!this.scene || this.dustParticles.length > 65) return;
-      const m = new THREE.Mesh(
-        new THREE.SphereGeometry(0.18, 6, 6),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.52 })
-      );
+      const cap = K.Perf ? K.Perf.getProfile().maxParticles : 48;
+      if (!this.scene || this.dustParticles.length >= cap) return;
+      const geo = K.Perf ? K.Perf.getGeo('dustGeo', () => new THREE.SphereGeometry(0.17, 5, 5)) : new THREE.SphereGeometry(0.17, 5, 5);
+      const mat = K.Perf ? K.Perf.getMat(`dust_${colorHex}`, () => new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.48, depthWrite: false })) : new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.48, depthWrite: false });
+      const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
       this.scene.add(m);
       this.dustParticles.push({
         mesh: m,
         vel: new THREE.Vector3((Math.random() - 0.5) * 1.8, 0.9 + Math.random() * 1.2, (Math.random() - 0.5) * 1.8),
-        life: 0.55
+        life: 0.52
       });
     },
 
@@ -209,7 +273,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     stepSubsteps(dt, allVehicles, allHumans, cat) {
-      const steps = 4;
+      const steps = K.Perf ? K.Perf.getPhysicsSubsteps(K.Player ? K.Player.speed : 0) : 3;
       const subDt = dt / steps;
       const Player = K.Player;
       const PoliceSystem = K.PoliceSystem;
@@ -225,8 +289,8 @@ window.KALUPUR = window.KALUPUR || {};
             const hc = circles[c];
             const beforeX = hc.x, beforeZ = hc.z;
             const posTmp = { x: hc.x, z: hc.z };
-            const hitWorld = this.resolveCircleWorld(posTmp, hc.r, v.vel);
-            const hitRf = K.Riverfront ? K.Riverfront.constrainEntity(posTmp, hc.r, v.vel, v.position.y || 0, true) : false;
+            const hitWorld = this.resolveCircleWorld(posTmp, hc.r, v.vel, v.position.y || 0);
+            const hitRf = (K.World && K.World.activeCity === 'dubai') ? (K.Dubai ? K.Dubai.constrainEntity(posTmp, hc.r, v.vel, v.position.y || 0, true) : false) : (K.Riverfront ? K.Riverfront.constrainEntity(posTmp, hc.r, v.vel, v.position.y || 0, true) : false);
             if (hitWorld || hitRf) {
               v.position.x += posTmp.x - beforeX;
               v.position.z += posTmp.z - beforeZ;
@@ -267,13 +331,22 @@ window.KALUPUR = window.KALUPUR || {};
                     vA.vel.z -= (imp / vA.mass) * nz;
                     vB.vel.x += (imp / vB.mass) * nx;
                     vB.vel.z += (imp / vB.mass) * nz;
+                    // Realistic off-center torque impulse spins cars on T-bone / glancing hits!
+                    const rAx = cA[a].x - vA.position.x, rAz = cA[a].z - vA.position.z;
+                    const rBx = cB[b].x - vB.position.x, rBz = cB[b].z - vB.position.z;
+                    const torqueA = (rAx * (-nz) - rAz * (-nx)) * (imp / vA.mass) * 0.24;
+                    const torqueB = (rBx * nz - rBz * nx) * (imp / vB.mass) * 0.24;
+                    vA.angVel = Math.max(-4.5, Math.min(4.5, (vA.angVel || 0) + torqueA));
+                    vB.angVel = Math.max(-4.5, Math.min(4.5, (vB.angVel || 0) + torqueB));
+                    vA.suspVel = (vA.suspVel || 0) + Math.min(2.2, Math.abs(velAlongN) * 0.12);
+                    vB.suspVel = (vB.suspVel || 0) + Math.min(2.2, Math.abs(velAlongN) * 0.12);
                     const impactSpd = Math.abs(velAlongN);
                     if (impactSpd > 5.0 && s === 0) {
                       AudioFX.crash(Math.min(1, impactSpd / 22));
                       this.spawnDust((cA[a].x + cB[b].x) * 0.5, 0.7, (cA[a].z + cB[b].z) * 0.5, 0xFACC15);
                       if (vA === Player.currentVehicle || vB === Player.currentVehicle) {
                         this.triggerShake(Math.min(0.8, impactSpd / 24));
-                        if (vA.isPolice || vB.isPolice) { PoliceSystem.reportCrime(1); if (impactSpd > 8 && K.Combat) K.Combat.takeDamage(Math.min(20, impactSpd * 0.9), 'Rammed by Gujarat Police PCR!'); }
+                        if (vA.isPolice || vB.isPolice) { PoliceSystem.reportCrime(1); if (impactSpd > 8 && K.Combat) K.Combat.takeDamage(Math.min(20, impactSpd * 0.9), 'Rammed by KTR Patrol Cruiser!'); }
                       }
                       if (vA.isTraffic) vA.stunTimer = 1.6;
                       if (vB.isTraffic) vB.stunTimer = 1.6;
@@ -329,7 +402,7 @@ window.KALUPUR = window.KALUPUR || {};
           const hA = allHumans[i];
           if (hA.inVehicle) continue;
           this.resolveCircleWorld(hA.pos, hA.r, hA.vel);
-          if (K.Riverfront) K.Riverfront.constrainEntity(hA.pos, hA.r, hA.vel, hA.pos.y || 0, false);
+          if (K.World && K.World.activeCity === 'dubai') { if (K.Dubai) K.Dubai.constrainEntity(hA.pos, hA.r, hA.vel, hA.pos.y || 0, false); } else if (K.Riverfront) K.Riverfront.constrainEntity(hA.pos, hA.r, hA.vel, hA.pos.y || 0, false);
           for (let j = i + 1; j < allHumans.length; j++) {
             const hB = allHumans[j];
             if (hB.inVehicle) continue;
@@ -351,12 +424,46 @@ window.KALUPUR = window.KALUPUR || {};
         for (let p = 0; p < this.props.length; p++) {
           const pr = this.props[p];
           if (K.Anime && K.Anime.isFrozenAt(pr.pos.x, pr.pos.z)) continue;
+          if (pr.baseY === undefined) pr.baseY = pr.pos.y;
           pr.pos.x += pr.vel.x * subDt;
           pr.pos.z += pr.vel.z * subDt;
-          pr.vel.multiplyScalar(Math.pow(0.14, subDt));
+
+          // True 3D Gravity & Elastic Bounce for Struck Crates, Cones & Barricades!
+          if (pr.pos.y > pr.baseY + 0.01 || (pr.vy && Math.abs(pr.vy) > 0.05)) {
+            pr.vy = (pr.vy || 0) - 21.5 * subDt;
+            pr.pos.y += pr.vy * subDt;
+            if (pr.pos.y <= pr.baseY) {
+              pr.pos.y = pr.baseY;
+              if (Math.abs(pr.vy) > 1.8) {
+                pr.vy = -pr.vy * 0.42;
+                pr.vel.multiplyScalar(0.76);
+                pr.tumbleX = (pr.tumbleX || 0) * 0.65;
+                pr.tumbleZ = (pr.tumbleZ || 0) * 0.65;
+              } else {
+                pr.vy = 0;
+              }
+            }
+          }
+          // Ground friction vs low air drag
+          const dragPow = pr.pos.y > pr.baseY + 0.05 ? 0.65 : 0.12;
+          pr.vel.multiplyScalar(Math.pow(dragPow, subDt));
           this.resolveCircleWorld(pr.pos, pr.r, pr.vel);
           pr.mesh.position.copy(pr.pos);
-          if (Math.hypot(pr.vel.x, pr.vel.z) > 0.2) pr.mesh.rotation.y += pr.spin * subDt;
+
+          const hSpd = Math.hypot(pr.vel.x, pr.vel.z);
+          if (hSpd > 0.15 || pr.pos.y > pr.baseY + 0.05) {
+            pr.mesh.rotation.y += (pr.spin || 0) * subDt;
+            pr.mesh.rotation.x += (pr.tumbleX || 0) * subDt;
+            pr.mesh.rotation.z += (pr.tumbleZ || 0) * subDt;
+            pr.spin = (pr.spin || 0) * Math.pow(0.35, subDt);
+            pr.tumbleX = (pr.tumbleX || 0) * Math.pow(0.35, subDt);
+            pr.tumbleZ = (pr.tumbleZ || 0) * Math.pow(0.35, subDt);
+          } else {
+            // Gently settle upright when stationary
+            pr.mesh.rotation.x *= Math.pow(0.15, subDt);
+            pr.mesh.rotation.z *= Math.pow(0.15, subDt);
+          }
+
           for (let i = 0; i < allVehicles.length; i++) {
             const v = allVehicles[i];
             if (v.isTrain) continue;
@@ -366,11 +473,15 @@ window.KALUPUR = window.KALUPUR || {};
               const minD = pr.r + circles[c].r;
               if (dx * dx + dz * dz < minD * minD) {
                 const d = Math.hypot(dx, dz) || 0.01;
+                const vSpd = Math.hypot(v.vel.x, v.vel.z);
                 pr.pos.x += (dx / d) * (minD - d);
                 pr.pos.z += (dz / d) * (minD - d);
-                pr.vel.x = v.vel.x * 1.3 + (dx / d) * 4;
-                pr.vel.z = v.vel.z * 1.3 + (dz / d) * 4;
-                pr.spin = 8;
+                pr.vel.x = v.vel.x * 1.25 + (dx / d) * (3.5 + vSpd * 0.25);
+                pr.vel.z = v.vel.z * 1.25 + (dz / d) * (3.5 + vSpd * 0.25);
+                pr.vy = Math.min(9.5, 2.4 + vSpd * 0.34);
+                pr.spin = (Math.random() > 0.5 ? 1 : -1) * (5 + vSpd * 0.45);
+                pr.tumbleX = (Math.random() - 0.5) * (6 + vSpd * 0.5);
+                pr.tumbleZ = (Math.random() - 0.5) * (6 + vSpd * 0.5);
               }
             }
           }
@@ -398,6 +509,7 @@ window.KALUPUR = window.KALUPUR || {};
         if (bd.life < 4) bd.mesh.material.opacity = Math.max(0, (bd.life / 4) * 0.85);
         if (bd.life <= 0) {
           this.scene.remove(bd.mesh);
+          if (bd.mesh.material) bd.mesh.material.dispose();
           this.bloodDecals.splice(i, 1);
         }
       }
@@ -406,8 +518,8 @@ window.KALUPUR = window.KALUPUR || {};
         const dp = this.dustParticles[i];
         dp.life -= dt;
         dp.mesh.position.addScaledVector(dp.vel, dt);
-        dp.mesh.scale.addScalar(dt * 1.6);
-        dp.mesh.material.opacity = Math.max(0, dp.life);
+        const sCurve = Math.sin(Math.min(1, dp.life / 0.52) * Math.PI);
+        dp.mesh.scale.setScalar(Math.max(0.05, 0.55 + sCurve * 1.45));
         if (dp.life <= 0) {
           this.scene.remove(dp.mesh);
           this.dustParticles.splice(i, 1);

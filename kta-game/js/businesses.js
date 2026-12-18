@@ -155,7 +155,7 @@ window.KALUPUR = window.KALUPUR || {};
 
     getBusinessIncomePerTick(biz, level, isNightOrGolden) {
       if (!level) return 0;
-      const nightBonus = (biz.id === 'manek_food' && isNightOrGolden) ? 1.8 : 1.0;
+      const nightBonus = ((biz.id === 'manek_food' || biz.id === 'river_cruise' || biz.id === 'dubai_yacht') && isNightOrGolden) ? 1.85 : 1.0;
       return Math.round(biz.incomeBase * (1 + (level - 1) * 0.75) * nightBonus);
     },
 
@@ -212,10 +212,12 @@ window.KALUPUR = window.KALUPUR || {};
       K.BUSINESS_CATALOG.forEach((b) => {
         const lv = this.owned[b.id] || 0;
         if (this.ownedBadges[b.id]) {
-          this.scene.remove(this.ownedBadges[b.id]);
+          if (this.ownedBadges[b.id].parent) this.ownedBadges[b.id].parent.remove(this.ownedBadges[b.id]);
+          else this.scene.remove(this.ownedBadges[b.id]);
           delete this.ownedBadges[b.id];
         }
-        if (lv > 0) {
+        const targetContainer = (b.city === 'dubai' && K.World && K.World.dubaiRoot) ? K.World.dubaiRoot : this.scene;
+        if (lv > 0 && targetContainer) {
           const tex = K.Textures.makeCanvasTexture(384, 72, (ctx, W, H) => {
             ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
             ctx.beginPath(); ctx.roundRect(6, 6, W - 12, H - 12, 14); ctx.fill();
@@ -228,7 +230,7 @@ window.KALUPUR = window.KALUPUR || {};
           const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
           sp.scale.set(5.4, 1.05, 1);
           sp.position.set(b.x, 9.2, b.z);
-          this.scene.add(sp);
+          targetContainer.add(sp);
           this.ownedBadges[b.id] = sp;
         }
       });

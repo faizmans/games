@@ -27,7 +27,13 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     getMode() {
-      return WEATHER_MODES[this.modeIndex];
+      const m = WEATHER_MODES[this.modeIndex];
+      if (K.World && K.World.isDubai()) {
+        if (this.modeIndex === 0) return { ...m, label: 'Desert Sun', icon: 'bi-sun-fill', isSandstorm: false };
+        if (this.modeIndex === 1) return { ...m, label: 'Haboob Wind', icon: 'bi-wind', gripAdd: 0.05, brakeMult: 0.88, fogAdd: 0.0022, isSandstorm: true };
+        return { ...m, label: 'Sandstorm', icon: 'bi-tornado', gripAdd: 0.09, brakeMult: 0.78, fogAdd: 0.0040, isSandstorm: true };
+      }
+      return m;
     },
 
     isWet() {
@@ -41,7 +47,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.applyWeatherUI();
       if (K.Map && K.Map.setWetRoadSheen) K.Map.setWetRoadSheen(m.rainRate);
       if (K.Main && K.Main.applyTimeMode) K.Main.applyTimeMode();
-      K.UI.showToast(`Weather: ${m.label}${m.rainRate > 0 ? ' — Slick roads & hydroplane drift active!' : ''}`);
+      K.UI.showToast(`Weather: ${m.label}${m.isSandstorm ? ' — Golden Haboob sandstorm blowing across Dubai!' : m.rainRate > 0 ? ' — Slick roads & hydroplane drift active!' : ''}`);
     },
 
     applyWeatherUI() {
@@ -52,8 +58,13 @@ window.KALUPUR = window.KALUPUR || {};
       if (lbl) lbl.textContent = m.label;
       if (icn) icn.className = `bi ${m.icon}`;
       if (btn) btn.classList.toggle('active', this.modeIndex > 0);
-      this.puddles.forEach((p) => { p.visible = this.modeIndex > 0; });
-      if (this.rainLines) this.rainLines.visible = this.modeIndex > 0;
+      const inDubai = !!(K.World && K.World.isDubai());
+      this.puddles.forEach((p) => { p.visible = !inDubai && this.modeIndex > 0; });
+      if (this.rainLines) {
+        this.rainLines.visible = this.modeIndex > 0;
+        this.rainLines.material.color.setHex(inDubai ? 0xF5C378 : 0xBAE6FD);
+        this.rainLines.material.opacity = inDubai ? 0.48 : 0.42;
+      }
     },
 
     buildRainStreaks(scene) {
@@ -110,9 +121,10 @@ window.KALUPUR = window.KALUPUR || {};
       // Update 3D Rain Streaks centered around player
       const posAttr = this.rainLines.geometry.attributes.position;
       const arr = posAttr.array;
-      const windX = this.modeIndex === 2 ? 7.5 : 2.2;
-      const streakLen = this.modeIndex === 2 ? 1.85 : 1.25;
-      const fallMult = this.modeIndex === 2 ? 1.35 : 0.95;
+      const isSand = !!m.isSandstorm;
+      const windX = isSand ? (this.modeIndex === 2 ? 26.0 : 14.0) : (this.modeIndex === 2 ? 7.5 : 2.2);
+      const streakLen = isSand ? 0.35 : (this.modeIndex === 2 ? 1.85 : 1.25);
+      const fallMult = isSand ? 0.18 : (this.modeIndex === 2 ? 1.35 : 0.95);
 
       for (let i = 0; i < this.rainDrops.length; i++) {
         const d = this.rainDrops[i];
@@ -129,7 +141,7 @@ window.KALUPUR = window.KALUPUR || {};
         arr[idx] = wx;
         arr[idx + 1] = d.ry;
         arr[idx + 2] = wz;
-        arr[idx + 3] = wx + windX * 0.04;
+        arr[idx + 3] = wx + windX * (isSand ? 0.10 : 0.04);
         arr[idx + 4] = d.ry - streakLen;
         arr[idx + 5] = wz;
       }
@@ -144,7 +156,7 @@ window.KALUPUR = window.KALUPUR || {};
 
       // Periodic Lightning Flashes & Thunder in Heavy Storm
       const flashEl = document.getElementById('lightning-flash');
-      if (this.modeIndex === 2) {
+      if (this.modeIndex === 2 && !isSand) {
         this.lightningTimer -= dt;
         if (this.lightningTimer <= 0) {
           this.lightningTimer = 7 + Math.random() * 11;

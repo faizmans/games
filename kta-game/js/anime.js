@@ -661,7 +661,7 @@ window.KALUPUR = window.KALUPUR || {};
 
       const overlay = document.getElementById('domain-overlay');
       if (overlay) overlay.classList.remove('d-none');
-      K.UI.showToast('DOMAIN EXPANSION: UNLIMITED VOID! Traffic & Police frozen mid-air for 9s!');
+      K.UI.showToast('DOMAIN EXPANSION: UNLIMITED VOID! Traffic & KTR Patrol frozen mid-air for 9s!');
     },
 
     endDomainExpansion() {

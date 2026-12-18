@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Tiny Planet Delivery</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Special+Elite&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css"></head>
+<body>
+<div id="c"></div>
+<div id="hud">
+ <div class="row"><span class="pill" id="lvl">Level 1</span><div class="bar"><i id="tbar"></i></div><span class="pill" id="tt">0s</span></div>
+ <div class="row"><span class="pill" id="parc">📦 0/0</span><span class="pill" id="score">⭐ 0</span><span class="pill" id="coins">🪙 0</span><span class="pill" id="combo" style="display:none"></span></div>
+ <div class="row" id="bossrow" style="display:none"><span class="pill">BOSS</span><div class="bar"><i id="bbar" style="background:#e53935"></i></div></div>
+ <div id="arrow"><b id="arr">▲</b><span id="dist"></span></div>
+ <div id="toast"></div>
+</div>
+<div id="stick"><i></i></div><div id="flash"></div><div id="glbar"><i></i></div>
+<div id="jumphint">JUMP</div>
+<div class="ov" id="ov"></div>
+<script src="lib/three.min.js"></script>
+<script src="js/game.js"></script></body></html>

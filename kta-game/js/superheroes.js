@@ -316,7 +316,8 @@ window.KALUPUR = window.KALUPUR || {};
     fxList: [],
     scene: null,
 
-    init(scene, profile) {
+    init(scene, profile, worldRoot) {
+      const heroContainer = worldRoot || scene;
       this.scene = scene;
       this.worldHeroes = [];
       this.squadIds = [];
@@ -336,7 +337,7 @@ window.KALUPUR = window.KALUPUR || {};
         badge.position.set(0, 2.25, 0);
         rig.root.add(badge);
         rig.root.position.set(hero.x, 0, hero.z);
-        scene.add(rig.root);
+        heroContainer.add(rig.root);
 
         this.worldHeroes.push({
           ...hero,
@@ -436,6 +437,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     findNearestWorldHero(pPos, maxDist = 4.8) {
+      if (K.World && K.World.isDubai()) return null;
       let best = null, dMin = maxDist;
       for (let i = 0; i < this.worldHeroes.length; i++) {
         const wh = this.worldHeroes[i];
@@ -460,6 +462,12 @@ window.KALUPUR = window.KALUPUR || {};
         if (hero) pBtn.innerHTML = `<i class="bi bi-lightning-charge-fill text-warning"></i> ${hero.powerName} [Z]`;
       }
       if (mBtn) mBtn.classList.toggle('d-none', !hero);
+      const jBtn = document.getElementById('t-jump');
+      if (jBtn) {
+        jBtn.innerHTML = (hero && hero.canFly)
+          ? '<i class="bi bi-arrow-up-circle-fill"></i>FLY ↑'
+          : '<i class="bi bi-arrow-up-circle-fill"></i>JUMP';
+      }
       if (K.Anime) K.Anime.syncTransformHUD();
     },
 
@@ -634,7 +642,7 @@ window.KALUPUR = window.KALUPUR || {};
       }
 
       // Knock back nearby ambient pedestrians (skipping hero allies)
-      K.NPCs.ambientList.forEach((hum) => {
+      K.NPCs.ambientList.concat(K.Crowds ? K.Crowds.citizens : []).forEach((hum) => {
         const dx = hum.pos.x - origin.x, dz = hum.pos.z - origin.z;
         const d = Math.hypot(dx, dz);
         if (d < radius && hum.knockdownTimer <= 0) {
@@ -671,16 +679,19 @@ window.KALUPUR = window.KALUPUR || {};
       if (activeHero && !K.Player.currentVehicle && !(K.Combat && K.Combat.droneActive)) {
         if (activeHero.canFly) {
           const climb = !!(keys['Space'] || touchInput.jump);
-          const descend = !!(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.sprintToggle);
+          const descend = !!(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.flyDown || (touchInput.sprintToggle && !this.isFlying));
           if (climb && K.Player.position.y > 0.4) this.isFlying = true;
           if (this.isFlying) {
             if (climb) K.Player.vy = 11.5;
             else if (descend) K.Player.vy = -12.0;
             else K.Player.vy = Math.sin(t * 3) * 0.6;
 
-            K.Player.position.y = Math.max(0, Math.min(54, K.Player.position.y + K.Player.vy * dt));
-            if (K.Player.position.y <= 0.05 && descend) {
-              K.Player.position.y = 0; K.Player.vy = 0; K.Player.isGrounded = true; this.isFlying = false;
+            const gFly = K.Riverfront ? K.Riverfront.getGroundInfo(K.Player.position.x, K.Player.position.z, K.Player.position.y).y : 0;
+            const minFlyY = Math.max(-10.5, gFly);
+            const maxHeroY = (K.World && K.World.isDubai()) ? 185 : 72;
+            K.Player.position.y = Math.max(minFlyY, Math.min(maxHeroY, K.Player.position.y + K.Player.vy * dt));
+            if (K.Player.position.y <= minFlyY + 0.06 && descend) {
+              K.Player.position.y = minFlyY; K.Player.vy = 0; K.Player.isGrounded = true; this.isFlying = false;
             }
             // Glowing flight thruster / aura particles
             if (Math.random() < 0.55) {

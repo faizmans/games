@@ -7,6 +7,8 @@ window.KALUPUR = window.KALUPUR || {};
     profileModal: null,
     mapModal: null,
     dialogueModal: null,
+    zyracModal: null,
+    legalModal: null,
     phoneOpen: false,
     photoMode: false,
     streetViewMode: false,
@@ -18,9 +20,11 @@ window.KALUPUR = window.KALUPUR || {};
     profile: null,
 
     touchInput: {
-      joyX: 0, joyY: 0, joyMag: 0, sprintToggle: false, jump: false,
-      steerLeft: false, steerRight: false, gas: false, brake: false, drift: false, nitro: false
+      joyX: 0, joyY: 0, joyMag: 0, sprintToggle: false, jump: false, flyDown: false,
+      steerLeft: false, steerRight: false, steerAnalog: 0, steerMode: 'arrows',
+      gas: false, brake: false, drift: false, nitro: false
     },
+    mobileMenuOpen: false,
 
     defaultProfile() {
       return {
@@ -31,13 +35,15 @@ window.KALUPUR = window.KALUPUR || {};
         cash: 500, health: 100, armor: 50,
         friendships: {}, completedMissions: [],
         unlockedRides: { superbike: false, hypercar: false },
-        businesses: {}, vaultCash: 0, activeHeroId: null
+        businesses: {}, vaultCash: 0, activeHeroId: null,
+        neverWanted: false, godMode: false, muted: false,
+        zyracClients: 0, zyracLiveryIdx: 0, shippedRixaUnlocked: false, perfMode: K.IS_MOBILE ? 'cool' : 'ultra'
       };
     },
 
     loadSave() {
       try {
-        const raw = localStorage.getItem(K.STORAGE_KEY);
+        const raw = localStorage.getItem(K.STORAGE_KEY) || (K.LEGACY_STORAGE_KEY && localStorage.getItem(K.LEGACY_STORAGE_KEY));
         if (raw) return { ...this.defaultProfile(), ...JSON.parse(raw), isFirstTime: false };
       } catch (e) {}
       return { ...this.defaultProfile(), isFirstTime: true };
@@ -56,7 +62,14 @@ window.KALUPUR = window.KALUPUR || {};
           unlockedRides: K.Missions.unlockedRides,
           businesses: K.Businesses ? K.Businesses.owned : {},
           vaultCash: K.Businesses ? K.Businesses.vaultCash : 0,
-          activeHeroId: K.Superheroes ? K.Superheroes.activeHeroId : null
+          activeHeroId: K.Superheroes ? K.Superheroes.activeHeroId : null,
+          neverWanted: K.Cheats ? K.Cheats.neverWanted : false,
+          godMode: K.Cheats ? K.Cheats.godMode : false,
+          muted: K.AudioFX ? K.AudioFX.muted : false,
+          zyracClients: K.Zyrac ? K.Zyrac.clientsServed : 0,
+          zyracLiveryIdx: K.Zyrac ? K.Zyrac.activeLiveryIdx : 0,
+          shippedRixaUnlocked: K.Dubai ? K.Dubai.shippedRixaUnlocked : false,
+          perfMode: K.Perf ? K.Perf.mode : 'cool'
         };
         delete data.isFirstTime;
         localStorage.setItem(K.STORAGE_KEY, JSON.stringify(data));
@@ -69,6 +82,10 @@ window.KALUPUR = window.KALUPUR || {};
         this.profileModal = new bootstrap.Modal(document.getElementById('profileModal'));
         this.mapModal = new bootstrap.Modal(document.getElementById('mapModal'));
         this.dialogueModal = new bootstrap.Modal(document.getElementById('dialogueModal'));
+        const zmEl = document.getElementById('zyracModal');
+        if (zmEl) this.zyracModal = new bootstrap.Modal(zmEl);
+        const lgEl = document.getElementById('legalModal');
+        if (lgEl) this.legalModal = new bootstrap.Modal(lgEl);
       }
 
       this.fillProfileForm(profile);
@@ -76,6 +93,8 @@ window.KALUPUR = window.KALUPUR || {};
       this.populateLandmarkList();
       this.bindDOMEvents(scene);
       this.setupMobileTouchControls(domElement);
+      if (K.Cheats) K.Cheats.syncUI();
+      if (K.AudioFX) K.AudioFX.init(profile.muted);
     },
 
     showToast(msg) {
@@ -129,19 +148,40 @@ window.KALUPUR = window.KALUPUR || {};
       const mc = document.getElementById('mobile-controls');
       if (!mc) return;
       const driving = !!K.Player.currentVehicle;
+      const jZone = document.getElementById('joy-touch-zone');
+      if (jZone) jZone.classList.toggle('d-none', driving);
       document.getElementById('touch-foot-left').classList.toggle('d-none', driving);
       document.getElementById('touch-foot-right').classList.toggle('d-none', driving);
       document.getElementById('touch-drive-left').classList.toggle('d-none', !driving);
       document.getElementById('touch-drive-right').classList.toggle('d-none', !driving);
       const isTrain = !!(K.Player.currentVehicle && K.Player.currentVehicle.isTrain);
       const isBoat = !!(K.Player.currentVehicle && K.Player.currentVehicle.isWatercraft);
+      const isHeli = !!(K.Player.currentVehicle && K.Player.currentVehicle.isHelicopter);
+      const useStick = this.touchInput.steerMode === 'stick';
+      const pad = document.getElementById('t-steer-pad');
+      const sld = document.getElementById('t-steer-slider');
+      const smBtn = document.getElementById('t-steer-mode');
+      if (pad) pad.classList.toggle('d-none', isTrain || useStick);
+      if (sld) sld.classList.toggle('d-none', isTrain || !useStick);
+      if (smBtn) {
+        smBtn.classList.toggle('d-none', isTrain);
+        smBtn.innerHTML = useStick
+          ? '<i class="bi bi-arrows-expand-vertical text-info"></i>ARROWS'
+          : '<i class="bi bi-sliders2 text-info"></i>STICK';
+      }
       document.getElementById('t-steer-left').classList.toggle('d-none', isTrain);
       document.getElementById('t-steer-right').classList.toggle('d-none', isTrain);
       const gasBtn = document.getElementById('t-gas');
+      const brakeBtn = document.getElementById('t-brake');
       const driftBtn = document.getElementById('t-drift');
-      if (gasBtn) gasBtn.innerHTML = `<i class="bi bi-caret-up-fill"></i>${isBoat ? 'THROTTLE' : 'GAS'}`;
-      if (driftBtn) driftBtn.innerHTML = `<i class="bi bi-slash-circle"></i>${isBoat ? 'CARVE' : 'DRIFT'}`;
-      this.touchInput.steerLeft = false; this.touchInput.steerRight = false;
+      const nitroBtn = document.getElementById('t-nitro');
+      const exitBtn = document.getElementById('t-exit-veh');
+      if (gasBtn) gasBtn.innerHTML = `<i class="bi bi-caret-up-fill"></i>${isHeli ? 'FWD' : isBoat ? 'THROTTLE' : 'GAS'}`;
+      if (brakeBtn) brakeBtn.innerHTML = `<i class="bi bi-caret-down-fill"></i>${isHeli ? 'BACK' : 'BRAKE<br/>REV'}`;
+      if (driftBtn) driftBtn.innerHTML = isHeli ? '<i class="bi bi-arrow-down-circle"></i>DOWN ↓' : `<i class="bi bi-slash-circle"></i>${isBoat ? 'CARVE' : 'DRIFT'}`;
+      if (nitroBtn) nitroBtn.innerHTML = isHeli ? '<i class="bi bi-arrow-up-circle-fill"></i>CLIMB ↑' : '<i class="bi bi-fire"></i>NITRO';
+      if (exitBtn) exitBtn.innerHTML = isHeli ? '<i class="bi bi-parachute"></i>BAIL OUT' : '<i class="bi bi-box-arrow-right"></i>EXIT';
+      this.touchInput.steerLeft = false; this.touchInput.steerRight = false; this.touchInput.steerAnalog = 0;
       this.touchInput.gas = false; this.touchInput.brake = false;
       this.touchInput.drift = false; this.touchInput.nitro = false;
     },
@@ -156,10 +196,44 @@ window.KALUPUR = window.KALUPUR || {};
       this.syncMobileControlMode();
     },
 
+    toggleMobileDrawer(forceState) {
+      const menu = document.getElementById('mobile-more-menu');
+      const bd = document.getElementById('mobile-sheet-backdrop');
+      if (!menu) return;
+      const show = typeof forceState === 'boolean' ? forceState : menu.classList.contains('d-none');
+      this.mobileMenuOpen = show;
+      menu.classList.toggle('d-none', !show);
+      if (show && this.phoneOpen) this.togglePhone(false);
+      if (bd) bd.classList.toggle('d-none', !(show || (this.phoneOpen && this.touchVisible)));
+    },
+
+    showMobileOnboardingIfNeeded() {
+      if (!K.IS_MOBILE) return;
+      const hint = document.getElementById('mobile-gesture-hint');
+      if (!hint) return;
+      try {
+        if (localStorage.getItem('kalupur_mobile_hint_seen_v16')) return;
+        localStorage.setItem('kalupur_mobile_hint_seen_v16', '1');
+      } catch (_) {}
+      hint.classList.remove('d-none');
+      const dismiss = () => {
+        if (!hint.classList.contains('d-none')) hint.classList.add('d-none');
+      };
+      const btn = document.getElementById('btn-dismiss-gesture-hint');
+      if (btn) btn.addEventListener('click', dismiss, { once: true });
+      hint.addEventListener('pointerdown', (e) => {
+        if (e.target === hint) dismiss();
+      }, { once: true });
+      setTimeout(dismiss, 6200);
+    },
+
     togglePhone(forceState) {
       this.phoneOpen = typeof forceState === 'boolean' ? forceState : !this.phoneOpen;
       document.getElementById('smartphone-overlay').classList.toggle('d-none', !this.phoneOpen);
-      document.getElementById('mobile-more-menu').classList.add('d-none');
+      this.toggleMobileDrawer(false);
+      this.mobileMenuOpen = false;
+      const bd = document.getElementById('mobile-sheet-backdrop');
+      if (bd) bd.classList.toggle('d-none', !(this.phoneOpen && this.touchVisible));
       if (this.phoneOpen) {
         this.refreshPhoneMissions();
         this.refreshPhoneHeroes();
@@ -534,7 +608,15 @@ window.KALUPUR = window.KALUPUR || {};
     populateLandmarkList() {
       const box = document.getElementById('map-landmark-list');
       box.innerHTML = '';
-      K.LANDMARKS.forEach((lm) => {
+      const inDxb = !!(K.World && K.World.isDubai());
+      const mapTitle = document.querySelector('#mapModal .modal-title');
+      if (mapTitle) {
+        mapTitle.textContent = inDxb
+          ? 'DUBAI PENINSULA · SHEIKH ZAYED RD, BURJ KHALIFA & PALM JUMEIRAH MAP'
+          : 'KALUPUR, SABARMATI RIVERFRONT & ATAL BRIDGE MAP';
+      }
+      const lmList = (K.World && K.World.getActiveLandmarks) ? K.World.getActiveLandmarks() : K.LANDMARKS;
+      lmList.forEach((lm) => {
         const item = document.createElement('div');
         item.className = 'list-tile d-flex justify-content-between align-items-center gap-2';
         item.innerHTML = `
@@ -566,9 +648,57 @@ window.KALUPUR = window.KALUPUR || {};
       const canvas = document.getElementById('fullmap-canvas');
       const ctx = canvas.getContext('2d');
       const W = canvas.width, H = canvas.height;
-      const toM = (x, z) => ({ mx: ((x + 535) / 795) * W, my: ((z + 195) / 450) * H });
+      if (K.World && K.World.isDubai()) {
+        const toD = (x, z) => ({ mx: ((x + 375) / 750) * W, my: ((z + 310) / 620) * H });
+        ctx.fillStyle = '#181A22'; ctx.fillRect(0, 0, W, H);
+        const seaEdge = toD(-124, 0).mx;
+        ctx.fillStyle = '#0B556E'; ctx.fillRect(0, 0, seaEdge, H);
+        const bL = toD(-132, 18), bR = toD(-98, 255);
+        ctx.fillStyle = '#C59B63'; ctx.fillRect(bL.mx, bL.my, bR.mx - bL.mx, bR.my - bL.my);
+        const dL = toD(258, -310).mx;
+        ctx.fillStyle = '#B88952'; ctx.fillRect(dL, 0, W - dL, H);
+        const cTop = toD(-358, -102), cBot = toD(-276, 82);
+        ctx.fillStyle = '#D2A66E'; ctx.fillRect(cTop.mx, cTop.my, cBot.mx - cTop.mx, cBot.my - cTop.my);
+        [-58, 38].forEach((fz) => {
+          const f1 = toD(-265, fz - 10), f2 = toD(-145, fz + 10);
+          ctx.fillRect(f1.mx, f1.my, f2.mx - f1.mx, f2.my - f1.my);
+        });
+        const fl1 = toD(29, 16), fl2 = toD(75, 52);
+        ctx.fillStyle = '#0891B2'; ctx.fillRect(fl1.mx, fl1.my, fl2.mx - fl1.mx, fl2.my - fl1.my);
+        const m1 = toD(-12, -260), m2 = toD(-12, 250);
+        ctx.save(); ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 2.6; ctx.setLineDash([5, 3]);
+        ctx.beginPath(); ctx.moveTo(m1.mx, m1.my); ctx.lineTo(m2.mx, m2.my); ctx.stroke(); ctx.restore();
+        K.DUBAI_ROADS.forEach((rd) => {
+          ctx.strokeStyle = '#475569'; ctx.lineWidth = rd.width * 0.42 + 1.5; ctx.lineCap = 'round';
+          ctx.beginPath();
+          rd.pts.forEach(([px, pz], idx) => { const m = toD(px, pz); if (idx === 0) ctx.moveTo(m.mx, m.my); else ctx.lineTo(m.mx, m.my); });
+          ctx.stroke();
+          ctx.strokeStyle = '#1E2430'; ctx.lineWidth = rd.width * 0.36; ctx.stroke();
+        });
+        K.DUBAI_LANDMARKS.forEach((lm) => {
+          const m = toD(lm.x, lm.z);
+          ctx.fillStyle = lm.color; ctx.beginPath(); ctx.arc(m.mx, m.my, 4.6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#F3F4F6'; ctx.font = '600 9px Inter, sans-serif'; ctx.fillText(lm.name, m.mx + 7, m.my + 3);
+        });
+        const pp = toD(K.Player.position.x, K.Player.position.z);
+        ctx.fillStyle = '#38BDF8'; ctx.beginPath(); ctx.arc(pp.mx, pp.my, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.stroke();
+        return;
+      }
+      const toM = (x, z) => ({ mx: ((x + 535) / 1020) * W, my: ((z + 195) / 670) * H });
 
       ctx.fillStyle = '#141720'; ctx.fillRect(0, 0, W, H);
+      // Kankaria Circular Lake, Naginawadi Island, Go-Kart Arena & Underground Blue Line Metro!
+      const kkC = toM(274, 312);
+      const kkR = (82 / 1020) * W;
+      ctx.fillStyle = '#0E7490'; ctx.beginPath(); ctx.arc(kkC.mx, kkC.my, kkR, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#16A34A'; ctx.beginPath(); ctx.arc(kkC.mx, kkC.my, kkR * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(kkC.mx - kkR, kkC.my); ctx.lineTo(kkC.mx - kkR * 0.28, kkC.my); ctx.stroke();
+      const gkC = toM(408, 282);
+      ctx.strokeStyle = '#F97316'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(gkC.mx, gkC.my, (34 / 1020) * W, (46 / 670) * H, 0, 0, Math.PI * 2); ctx.stroke();
+      const mTop = toM(186, -162), mBot = toM(186, 266);
+      ctx.save(); ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(mTop.mx, mTop.my); ctx.lineTo(mBot.mx, mBot.my); ctx.stroke(); ctx.restore();
       // Sabarmati River Channel & West Flower Park
       const rivL = toM(-418, -195).mx, rivR = toM(-282, -195).mx;
       ctx.fillStyle = '#0C4A6E'; ctx.fillRect(rivL, 0, rivR - rivL, H);
@@ -584,11 +714,22 @@ window.KALUPUR = window.KALUPUR || {};
       ctx.strokeStyle = '#475569'; ctx.lineWidth = 1;
       for (let t = 0; t < 5; t++) { ctx.beginPath(); ctx.moveTo(rx + 6 + t * 5, 0); ctx.lineTo(rx + 6 + t * 5, H); ctx.stroke(); }
 
+      // Crisp 2-pass AAA game map roads: outer light sidewalk/curb border + inner dark asphalt + golden arterial centerlines
       K.KALUPUR_ROADS.forEach((rd) => {
-        ctx.strokeStyle = '#334155'; ctx.lineWidth = rd.width * 0.45; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = rd.width * 0.52 + 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.beginPath();
         rd.pts.forEach(([px, pz], idx) => { const m = toM(px, pz); if (idx === 0) ctx.moveTo(m.mx, m.my); else ctx.lineTo(m.mx, m.my); });
         ctx.stroke();
+      });
+      K.KALUPUR_ROADS.forEach((rd) => {
+        ctx.strokeStyle = '#1E2430'; ctx.lineWidth = rd.width * 0.46; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        rd.pts.forEach(([px, pz], idx) => { const m = toM(px, pz); if (idx === 0) ctx.moveTo(m.mx, m.my); else ctx.lineTo(m.mx, m.my); });
+        ctx.stroke();
+        if (rd.divider || rd.style === 'arterial') {
+          ctx.strokeStyle = 'rgba(234, 179, 8, 0.55)'; ctx.lineWidth = 1.0;
+          ctx.stroke();
+        }
       });
 
       ctx.save(); ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 2.4; ctx.setLineDash([5, 4]);
@@ -633,6 +774,59 @@ window.KALUPUR = window.KALUPUR || {};
       ctx.fillStyle = '#12151C'; ctx.fillRect(0, 0, W, H);
       ctx.save(); ctx.translate(W / 2, H / 2);
 
+      if (K.World && K.World.isDubai()) {
+        ctx.fillStyle = '#0B556E';
+        ctx.fillRect((-420 - focusX) * sc, (-320 - focusZ) * sc, 296 * sc, 640 * sc);
+        ctx.fillStyle = '#C59B63';
+        ctx.fillRect((-132 - focusX) * sc, (18 - focusZ) * sc, 34 * sc, 237 * sc);
+        ctx.fillStyle = '#B88952';
+        ctx.fillRect((258 - focusX) * sc, (-320 - focusZ) * sc, 130 * sc, 640 * sc);
+        ctx.fillStyle = '#D2A66E';
+        ctx.fillRect((-358 - focusX) * sc, (-102 - focusZ) * sc, 82 * sc, 184 * sc);
+        ctx.fillRect((-265 - focusX) * sc, (-68 - focusZ) * sc, 120 * sc, 20 * sc);
+        ctx.fillRect((-265 - focusX) * sc, (28 - focusZ) * sc, 120 * sc, 20 * sc);
+        ctx.fillStyle = '#0891B2';
+        ctx.fillRect((29 - focusX) * sc, (16 - focusZ) * sc, 46 * sc, 36 * sc);
+        ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 3.2 * sc;
+        ctx.beginPath(); ctx.moveTo((-12 - focusX) * sc, (-260 - focusZ) * sc); ctx.lineTo((-12 - focusX) * sc, (250 - focusZ) * sc); ctx.stroke();
+        K.DUBAI_ROADS.forEach((rd) => {
+          ctx.strokeStyle = '#475569'; ctx.lineWidth = rd.width * sc + 2.0; ctx.lineCap = 'round';
+          ctx.beginPath();
+          rd.pts.forEach(([px, pz], idx) => { const x = (px - focusX) * sc, y = (pz - focusZ) * sc; if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+          ctx.stroke();
+          ctx.strokeStyle = '#212632'; ctx.lineWidth = rd.width * sc; ctx.stroke();
+        });
+        K.DUBAI_LANDMARKS.forEach((lm) => {
+          ctx.fillStyle = lm.color; ctx.beginPath();
+          ctx.arc((lm.x - focusX) * sc, (lm.z - focusZ) * sc, 3.0, 0, Math.PI * 2); ctx.fill();
+        });
+        K.PoliceSystem.cruisers.forEach((pc) => {
+          ctx.fillStyle = K.PoliceSystem.sirenPhase ? '#10B981' : '#3B82F6'; ctx.beginPath();
+          ctx.arc((pc.position.x - focusX) * sc, (pc.position.z - focusZ) * sc, 4.0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1; ctx.stroke();
+        });
+        ctx.fillStyle = '#F59E0B'; ctx.beginPath();
+        ctx.arc((K.Cat.position.x - focusX) * sc, (K.Cat.position.z - focusZ) * sc, 2.6, 0, Math.PI * 2); ctx.fill();
+        if (K.Map.activeWaypoint) {
+          ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 2; ctx.beginPath();
+          ctx.arc((K.Map.activeWaypoint.x - focusX) * sc, (K.Map.activeWaypoint.z - focusZ) * sc, 5.5, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.rotate(-(K.Combat && K.Combat.droneActive ? K.Combat.droneYaw : K.Player.rotationY) + Math.PI);
+        ctx.fillStyle = (K.Combat && K.Combat.droneActive) ? '#38BDF8' : '#F3F4F6';
+        ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4.5, 5); ctx.lineTo(-4.5, 5); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        return;
+      }
+      // Live Kankaria Lake, Naginawadi Island & Blue Line Metro on Radar Minimap
+      ctx.fillStyle = '#0E7490'; ctx.beginPath();
+      ctx.arc((274 - focusX) * sc, (312 - focusZ) * sc, 82 * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#16A34A'; ctx.beginPath();
+      ctx.arc((274 - focusX) * sc, (312 - focusZ) * sc, 23 * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 6 * sc;
+      ctx.beginPath(); ctx.moveTo((192 - focusX) * sc, (312 - focusZ) * sc); ctx.lineTo((251 - focusX) * sc, (312 - focusZ) * sc); ctx.stroke();
+      ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 3.5 * sc;
+      ctx.beginPath(); ctx.moveTo((186 - focusX) * sc, (-162 - focusZ) * sc); ctx.lineTo((186 - focusX) * sc, (266 - focusZ) * sc); ctx.stroke();
+
       // Live Sabarmati River Channel, Flower Park & Bridges on Radar Minimap
       ctx.fillStyle = '#0B4F6C';
       ctx.fillRect((-418 - focusX) * sc, (-220 - focusZ) * sc, 136 * sc, 480 * sc);
@@ -643,14 +837,28 @@ window.KALUPUR = window.KALUPUR || {};
       ctx.strokeStyle = '#64748B'; ctx.lineWidth = 11 * sc;
       ctx.beginPath(); ctx.moveTo((-446 - focusX) * sc, (146 - focusZ) * sc); ctx.lineTo((-254 - focusX) * sc, (146 - focusZ) * sc); ctx.stroke();
 
+      // Crisp 2-pass KTR game minimap roads: subtle curb edge + dark asphalt + lane centerlines
       K.KALUPUR_ROADS.forEach((rd) => {
-        ctx.strokeStyle = '#2B313E'; ctx.lineWidth = rd.width * sc; ctx.lineCap = 'round';
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = rd.width * sc + 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.beginPath();
         rd.pts.forEach(([px, pz], idx) => {
           const x = (px - focusX) * sc, y = (pz - focusZ) * sc;
           if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         });
         ctx.stroke();
+      });
+      K.KALUPUR_ROADS.forEach((rd) => {
+        ctx.strokeStyle = '#212632'; ctx.lineWidth = rd.width * sc; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        rd.pts.forEach(([px, pz], idx) => {
+          const x = (px - focusX) * sc, y = (pz - focusZ) * sc;
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        if (rd.style === 'arterial' || rd.divider) {
+          ctx.save(); ctx.strokeStyle = 'rgba(234, 179, 8, 0.45)'; ctx.lineWidth = 1.0; ctx.setLineDash([4, 4]);
+          ctx.stroke(); ctx.restore();
+        }
       });
 
       ctx.save(); ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 3]);
@@ -701,6 +909,14 @@ window.KALUPUR = window.KALUPUR || {};
         });
       }
 
+      if (K.Map.trafficSignals) {
+        K.Map.trafficSignals.forEach((sig) => {
+          ctx.fillStyle = sig.nsState === 'green' ? '#22C55E' : sig.nsState === 'yellow' ? '#FACC15' : '#EF4444';
+          ctx.beginPath();
+          ctx.arc((sig.x - focusX) * sc, (sig.z - focusZ) * sc, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
       K.NPCs.list.forEach((n) => {
         ctx.fillStyle = n.isFriend ? '#4ADE80' : '#9CA3AF'; ctx.beginPath();
         ctx.arc((n.pos.x - focusX) * sc, (n.pos.z - focusZ) * sc, 2.3, 0, Math.PI * 2); ctx.fill();
@@ -747,9 +963,11 @@ window.KALUPUR = window.KALUPUR || {};
       document.getElementById('phone-cat-level').textContent = K.Cat.level;
       document.getElementById('phone-cat-bar').style.width = `${K.Cat.bondXP}%`;
       document.getElementById('hud-friend-count').textContent = K.NPCs.getFriendCount();
-      document.getElementById('hud-cash').textContent = `₹${K.Player.cash}`;
+      const inDxb = !!(K.World && K.World.isDubai());
+      const aedVal = Math.floor(K.Player.cash / (K.AED_RATE || 25));
+      document.getElementById('hud-cash').textContent = inDxb ? `AED ${aedVal} · ₹${K.Player.cash}` : `₹${K.Player.cash}`;
       const mCash = document.getElementById('hud-cash-mobile');
-      if (mCash) mCash.textContent = `₹${K.Player.cash}`;
+      if (mCash) mCash.textContent = inDxb ? `AED ${aedVal}` : `₹${K.Player.cash}`;
       document.getElementById('hud-coords').textContent = `${Math.round(K.Player.position.x)}, ${Math.round(K.Player.position.z)}`;
 
       // Uncollected Empire Safe Pill
@@ -778,7 +996,7 @@ window.KALUPUR = window.KALUPUR || {};
         const mins = Math.floor(K.PoliceSystem.escapeTimer / 60);
         const secs = Math.floor(K.PoliceSystem.escapeTimer % 60);
         document.getElementById('wanted-timer-text').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-        document.getElementById('wanted-units-text').textContent = `${K.PoliceSystem.cruisers.length}PCR${K.PoliceSystem.chopper ? '+AIR' : ''}`;
+        document.getElementById('wanted-units-text').textContent = `${K.PoliceSystem.cruisers.length}KTR${K.PoliceSystem.chopper ? '+AIR' : ''}`;
       } else {
         wPill.classList.add('d-none');
       }
@@ -847,46 +1065,72 @@ window.KALUPUR = window.KALUPUR || {};
         const nearManek = Math.hypot(K.Player.position.x + 44, K.Player.position.z - 196) < 22;
         const nearHosp = Math.hypot(K.Player.position.x + 178, K.Player.position.z + 119) < 12;
         const nearAtalCenter = K.Player.position.x > -436 && K.Player.position.x < -264 && Math.abs(K.Player.position.z - 22) < 9.5 && K.Player.position.y > 0.8;
+        const nearElev = K.Zyrac && K.Zyrac.isNearElevator(K.Player.position);
+        const nearZyrac = K.Zyrac && K.Zyrac.isNearHQ(K.Player.position);
+        const nearKartRace = K.Kankaria && K.Kankaria.isNearKartStart(K.Player.position);
+        const nearAmdGate = !inDxb && Math.hypot(K.Player.position.x - 156, K.Player.position.z + 146) < 15;
+        const nearDxbGate = inDxb && Math.hypot(K.Player.position.x - 235, K.Player.position.z + 218) < 16;
+        const nearBurjLift = inDxb && ((K.Player.position.y > 100 && Math.hypot(K.Player.position.x - 82, K.Player.position.z - 4) < 15) || Math.hypot(K.Player.position.x - 56, K.Player.position.z - 4) < 15);
+        const nearDxbFountain = inDxb && Math.hypot(K.Player.position.x - 34, K.Player.position.z - 32) < 18;
+        const nearKarak = inDxb && Math.hypot(K.Player.position.x - 222, K.Player.position.z + 40) < 15;
 
         if (tRide) tRide.classList.toggle('t-highlight', !!(nearVeh || nearFriendRide));
-        if (tTalk) tTalk.classList.toggle('t-highlight', !!(nearHero || nearNpc || nearMinaret || nearManek || nearHosp || nearAtalCenter));
+        if (tTalk) tTalk.classList.toggle('t-highlight', !!(nearHero || nearNpc || nearMinaret || nearManek || nearHosp || nearAtalCenter || nearZyrac || nearElev || nearKartRace || nearAmdGate || nearDxbGate || nearBurjLift || nearDxbFountain || nearKarak));
+
+        const mob = this.touchVisible;
+        const setPrompt = (keyLbl, desktopTxt, mobileTxt) => {
+          prompt.classList.remove('d-none');
+          document.getElementById('interact-key').textContent = mob ? 'TAP' : keyLbl;
+          document.getElementById('interact-text').textContent = mob ? (mobileTxt || desktopTxt) : desktopTxt;
+        };
 
         if (nearFriendRide) {
-          prompt.classList.remove('d-none');
-          document.getElementById('interact-key').textContent = 'E';
-          document.getElementById('interact-text').textContent = `Ride Passenger with ${K.Multiplayer.remote.name}`;
+          setPrompt('E', `Ride Passenger with ${K.Multiplayer.remote.name}`, `Ride with ${K.Multiplayer.remote.name}`);
+        } else if (nearVeh && nearVeh.isHelicopter) {
+          setPrompt('E', 'Fly ZYRAC Air-1 Helicopter (Space: Climb, E mid-air: Skydive!)', 'Fly ZYRAC Air-1 Chopper');
+        } else if (nearVeh && nearVeh.isDubaiMetro) {
+          setPrompt('E', 'Board & Drive 3-Car Dubai Metro (Red Line Elevated)', 'Drive Dubai Metro');
+        } else if (nearVeh && nearVeh.isMetro) {
+          setPrompt('E', 'Board & Drive 3-Car Ahmedabad Metro (Blue Line)', 'Drive Blue Line Metro');
+        } else if (nearVeh && nearVeh.isAtalExpress) {
+          setPrompt('E', 'Board & Drive Atal Express Mini-Train (Kankaria Loop)', 'Drive Atal Express Train');
         } else if (nearVeh && nearVeh.isTrain) {
-          prompt.classList.remove('d-none');
-          document.getElementById('interact-key').textContent = 'E';
-          document.getElementById('interact-text').textContent = 'Board & Drive Express Train';
+          setPrompt('E', 'Board & Drive Express Train', 'Drive Express Train');
+        } else if (nearAmdGate) {
+          setPrompt('T', 'Board Direct Flight to DUBAI (AMD → DXB · ₹350)', 'Fly to Dubai (DXB)');
+        } else if (nearDxbGate) {
+          setPrompt('T', 'Board Return Flight to KALUPUR (DXB → AMD · FREE)', 'Fly Back to Kalupur');
+        } else if (nearBurjLift) {
+          setPrompt('T', K.Player.position.y > 50 ? 'Lift Down to Burj Khalifa Ground Plaza' : 'Ride Burj Khalifa 142m Sky-Deck Lift (Parachute Jump!)', K.Player.position.y > 50 ? 'Lift to Ground Plaza' : 'Burj 142m Sky-Deck');
+        } else if (nearKarak) {
+          setPrompt('T', 'Drink Deira Karak Chai & Shawarma (AED 5 / ₹125)', 'Karak Chai & Shawarma');
+        } else if (nearDxbFountain) {
+          setPrompt('T', 'Launch The Dubai Fountain Musical Show! [I: Burj LEDs]', 'Dubai Fountain Show');
+        } else if (nearElev) {
+          setPrompt('T', K.Player.position.y > 7 ? 'Elevator Down to ZYRAC Studio Floor' : 'Elevator Up to ZYRAC Rooftop Helipad (Air-1 Chopper!)', K.Player.position.y > 7 ? 'Lift to Studio Floor' : 'Lift to Rooftop Helipad');
+        } else if (nearKartRace) {
+          setPrompt('T', 'Start Kankaria Go-Kart 3-Lap Time Trial (+₹500)', 'Start Go-Kart Race (+₹500)');
         } else if (nearHero) {
-          prompt.classList.remove('d-none');
-          document.getElementById('interact-key').textContent = 'T';
-          document.getElementById('interact-text').textContent = `Meet / Play as ${nearHero.name} (${nearHero.universe})`;
+          setPrompt('T', `Meet / Play as ${nearHero.name} (${nearHero.universe})`, `Play as ${nearHero.name}`);
         } else if (nearNpc) {
-          prompt.classList.remove('d-none');
-          document.getElementById('interact-key').textContent = 'T';
-          document.getElementById('interact-text').textContent = `Talk to ${nearNpc.name}`;
+          setPrompt('T', `Talk to ${nearNpc.name}`, `Talk to ${nearNpc.name}`);
         } else if (nearManek) {
-          prompt.classList.remove('d-none');
-          document.getElementById('interact-key').textContent = 'T';
-          document.getElementById('interact-text').textContent = 'Eat Manek Chowk Pav Bhaji & Kulfi (₹40)';
+          setPrompt('T', 'Eat Manek Chowk Pav Bhaji & Kulfi (₹40)', 'Eat Pav Bhaji & Kulfi (₹40)');
         } else if (nearHosp) {
-          prompt.classList.remove('d-none');
-          document.getElementById('interact-key').textContent = 'T';
-          document.getElementById('interact-text').textContent = 'Civil Hospital Heal & Armor Refill (₹60)';
+          setPrompt('T', 'Civil Hospital Heal & Armor Refill (₹60)', 'Heal & Armor (₹60)');
         } else if (nearMinaret) {
-          prompt.classList.remove('d-none');
-          document.getElementById('interact-key').textContent = 'T';
-          document.getElementById('interact-text').textContent = 'Shake Jhulta Minara!';
+          setPrompt('T', 'Shake Jhulta Minara!', 'Shake Jhulta Minara');
+        } else if (nearZyrac) {
+          const wc = K.Zyrac.walkinClient;
+          const payout = K.Zyrac.getNextPayout();
+          setPrompt('T',
+            wc ? `Ship Website for ${wc.name} (+₹${payout} & Unlock GT Liveries!)` : `ZYRAC Studio: Ship Custom Project (+₹${payout})`,
+            wc ? `Ship for ${wc.name} (+₹${payout})` : `Ship ZYRAC Project (+₹${payout})`
+          );
         } else if (nearAtalCenter) {
-          prompt.classList.remove('d-none');
-          document.getElementById('interact-key').textContent = 'T';
-          document.getElementById('interact-text').textContent = 'Launch Atal Bridge Fountain & Kite Show! [I: LEDs]';
+          setPrompt('T', 'Launch Atal Bridge Fountain & Kite Show! [I: LEDs]', 'Launch Fountain & Kite Show');
         } else if (nearVeh) {
-          prompt.classList.remove('d-none');
-          document.getElementById('interact-key').textContent = 'E';
-          document.getElementById('interact-text').textContent = nearVeh.isTraffic ? `Hijack & Drive ${nearVeh.label}` : `Drive ${nearVeh.label}`;
+          setPrompt('E', nearVeh.isTraffic ? `Hijack & Drive ${nearVeh.label}` : `Drive ${nearVeh.label}`, nearVeh.isTraffic ? `Take ${nearVeh.label}` : `Drive ${nearVeh.label}`);
         } else {
           prompt.classList.add('d-none');
         }
@@ -896,6 +1140,10 @@ window.KALUPUR = window.KALUPUR || {};
         if (tTalk) tTalk.classList.remove('t-highlight');
       }
 
+      const flyDownBtn = document.getElementById('t-fly-down');
+      if (flyDownBtn) {
+        flyDownBtn.classList.toggle('d-none', !(K.Superheroes && K.Superheroes.isFlying));
+      }
       const currentArea = K.Map.getAreaName(K.Player.position.x, K.Player.position.z);
       this.showAreaBanner(currentArea);
       if (this.streetViewMode) {
@@ -906,10 +1154,30 @@ window.KALUPUR = window.KALUPUR || {};
 
     triggerContextAction() {
       if (K.Player.currentVehicle || (K.Combat && K.Combat.droneActive)) return;
+      if (K.World && K.World.isDubai() && K.Dubai) {
+        if (Math.hypot(K.Player.position.x - 235, K.Player.position.z + 218) < 16) { K.World.flyTo('ahmedabad'); return; }
+        if ((K.Player.position.y > 100 && Math.hypot(K.Player.position.x - 82, K.Player.position.z - 4) < 15) || Math.hypot(K.Player.position.x - 56, K.Player.position.z - 4) < 15) { K.Dubai.useBurjSkyLift(); return; }
+        if (Math.hypot(K.Player.position.x - 222, K.Player.position.z + 40) < 15) { K.Dubai.eatKarakChai(); return; }
+        if (Math.hypot(K.Player.position.x - 34, K.Player.position.z - 32) < 18) { K.Dubai.triggerFountainShow(); return; }
+        this.showToast('Walk near Burj Khalifa Lift, Dubai Fountain, Deira Karak Chai, or DXB Terminal 3!');
+        return;
+      }
+      if (Math.hypot(K.Player.position.x - 156, K.Player.position.z + 146) < 15 && K.World) {
+        K.World.flyTo('dubai'); return;
+      }
       const nearHero = K.Superheroes ? K.Superheroes.findNearestWorldHero(K.Player.position, 4.8) : null;
       if (nearHero) { this.openHeroDialogue(nearHero); return; }
       const nearNpc = K.NPCs.findNearest(K.Player.position, 4.6);
       if (nearNpc) { this.openDialogue(nearNpc); return; }
+      if (K.Zyrac && K.Zyrac.isNearElevator(K.Player.position)) {
+        K.Zyrac.useRooftopElevator(); return;
+      }
+      if (K.Kankaria && K.Kankaria.isNearKartStart(K.Player.position)) {
+        K.Kankaria.startKartTimeTrial(); return;
+      }
+      if (K.Zyrac && K.Zyrac.isNearHQ(K.Player.position)) {
+        K.Zyrac.runClientSprint(); return;
+      }
       if (Math.hypot(K.Player.position.x + 44, K.Player.position.z - 196) < 22) {
         K.Businesses.eatAtManekChowk(); return;
       }
@@ -977,7 +1245,7 @@ window.KALUPUR = window.KALUPUR || {};
       const handleGLB = (e) => {
         const f = e.target.files[0];
         if (f) K.Player.loadPlayerGLB(URL.createObjectURL(f), f.name);
-        document.getElementById('mobile-more-menu').classList.add('d-none');
+        this.toggleMobileDrawer(false);
       };
       document.getElementById('quick-glb-input').addEventListener('change', handleGLB);
       document.getElementById('mobile-glb-input').addEventListener('change', handleGLB);
@@ -988,15 +1256,15 @@ window.KALUPUR = window.KALUPUR || {};
       document.getElementById('pill-summon-jetski').addEventListener('click', () => K.Flood.summonWatercraft('Jet Ski'));
       document.getElementById('pill-summon-boat').addEventListener('click', () => K.Flood.summonWatercraft('Speedboat'));
       document.getElementById('m-btn-jetski').addEventListener('click', () => {
-        document.getElementById('mobile-more-menu').classList.add('d-none');
+        this.toggleMobileDrawer(false);
         K.Flood.summonWatercraft('Jet Ski');
       });
       document.getElementById('m-btn-boat').addEventListener('click', () => {
-        document.getElementById('mobile-more-menu').classList.add('d-none');
+        this.toggleMobileDrawer(false);
         K.Flood.summonWatercraft('Speedboat');
       });
       document.getElementById('m-btn-boat-race').addEventListener('click', () => {
-        document.getElementById('mobile-more-menu').classList.add('d-none');
+        this.toggleMobileDrawer(false);
         K.Flood.startBoatRace();
       });
       const flSlider = document.getElementById('flood-depth-slider');
@@ -1018,13 +1286,36 @@ window.KALUPUR = window.KALUPUR || {};
         this.togglePhone(false);
       });
       document.getElementById('phone-atal-led').addEventListener('click', () => K.Riverfront.cycleLEDMode());
+      document.getElementById('phone-tp-zyrac').addEventListener('click', () => {
+        K.Player.teleport(14, -36);
+        K.Cat.callToPlayer(K.Player.position);
+        this.showToast('Arrived at ZYRAC Software Studio & AI Lab (by Faiz)!');
+        this.togglePhone(false);
+      });
+      document.getElementById('phone-spawn-zyrac-gt').addEventListener('click', () => {
+        if (K.Zyrac) K.Zyrac.summonZyracCar();
+        this.togglePhone(false);
+      });
+      document.getElementById('phone-zyrac-slide').addEventListener('click', () => {
+        if (K.Zyrac) { K.Zyrac.cycleBillboardSlide(); this.showToast('Switched all ZYRAC Ahmedabad LED Billboards!'); }
+      });
+      document.getElementById('m-btn-zyrac-hq').addEventListener('click', () => {
+        this.toggleMobileDrawer(false);
+        K.Player.teleport(14, -36);
+        K.Cat.callToPlayer(K.Player.position);
+        this.showToast('Arrived at ZYRAC Software Studio HQ (by Faiz)!');
+      });
+      document.getElementById('m-btn-zyrac-gt').addEventListener('click', () => {
+        this.toggleMobileDrawer(false);
+        if (K.Zyrac) K.Zyrac.summonZyracCar();
+      });
       document.getElementById('phone-atal-fountain').addEventListener('click', () => { K.Riverfront.triggerFountainAndKiteShow(); this.togglePhone(false); });
       document.getElementById('m-btn-atal-led').addEventListener('click', () => {
-        document.getElementById('mobile-more-menu').classList.add('d-none');
+        this.toggleMobileDrawer(false);
         K.Riverfront.cycleLEDMode();
       });
       document.getElementById('m-btn-atal-fountain').addEventListener('click', () => {
-        document.getElementById('mobile-more-menu').classList.add('d-none');
+        this.toggleMobileDrawer(false);
         K.Riverfront.triggerFountainAndKiteShow();
       });
       document.querySelectorAll('[data-spawn-veh]').forEach((btn) => {
@@ -1034,7 +1325,7 @@ window.KALUPUR = window.KALUPUR || {};
         });
       });
       document.getElementById('btn-open-map').addEventListener('click', () => {
-        document.getElementById('mobile-more-menu').classList.add('d-none');
+        this.toggleMobileDrawer(false);
         this.renderFullMap(); if (this.mapModal) this.mapModal.show();
       });
       document.getElementById('btn-open-phone').addEventListener('click', () => this.togglePhone());
@@ -1065,11 +1356,11 @@ window.KALUPUR = window.KALUPUR || {};
       document.getElementById('gadget-hero-switch-btn').addEventListener('click', () => K.Superheroes.cycleHero());
       document.getElementById('gadget-hero-power-btn').addEventListener('click', () => K.Superheroes.useSuperpower());
       document.getElementById('m-btn-hero-switch').addEventListener('click', () => {
-        document.getElementById('mobile-more-menu').classList.add('d-none');
+        this.toggleMobileDrawer(false);
         K.Superheroes.cycleHero();
       });
       document.getElementById('m-btn-hero-power').addEventListener('click', () => {
-        document.getElementById('mobile-more-menu').classList.add('d-none');
+        this.toggleMobileDrawer(false);
         K.Superheroes.useSuperpower();
       });
       document.getElementById('btn-hero-reset-faiz').addEventListener('click', () => {
@@ -1078,7 +1369,7 @@ window.KALUPUR = window.KALUPUR || {};
       });
       document.getElementById('gadget-anime-transform-btn').addEventListener('click', () => K.Anime.triggerTransform());
       document.getElementById('m-btn-anime-transform').addEventListener('click', () => {
-        document.getElementById('mobile-more-menu').classList.add('d-none');
+        this.toggleMobileDrawer(false);
         K.Anime.triggerTransform();
       });
       const setHFilter = (f) => {
@@ -1096,23 +1387,98 @@ window.KALUPUR = window.KALUPUR || {};
 
 
       const moreMenu = document.getElementById('mobile-more-menu');
-      document.getElementById('btn-mobile-more').addEventListener('click', () => moreMenu.classList.toggle('d-none'));
-      document.getElementById('m-btn-drone').addEventListener('click', () => { moreMenu.classList.add('d-none'); K.Combat.toggleDrone(); });
-      document.getElementById('m-btn-cracker').addEventListener('click', () => { moreMenu.classList.add('d-none'); K.Combat.throwFirecracker(); });
+      document.getElementById('btn-mobile-more').addEventListener('click', () => this.toggleMobileDrawer());
+      const closeMoreBtn = document.getElementById('btn-close-mobile-menu');
+      if (closeMoreBtn) closeMoreBtn.addEventListener('click', () => this.toggleMobileDrawer(false));
+      const sheetBd = document.getElementById('mobile-sheet-backdrop');
+      if (sheetBd) {
+        sheetBd.addEventListener('click', () => {
+          this.toggleMobileDrawer(false);
+          if (this.phoneOpen) this.togglePhone(false);
+        });
+      }
+      const toggleFullscreen = () => {
+        const docEl = document.documentElement;
+        const inFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        if (!inFs) {
+          const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+          if (req) {
+            Promise.resolve(req.call(docEl)).catch(() => {
+              this.showToast('Tip: Add to Home Screen on iOS for full edge-to-edge mode!');
+            });
+          } else {
+            this.showToast('Tip: Tap Share → Add to Home Screen for full edge-to-edge mode!');
+          }
+        } else {
+          const ex = document.exitFullscreen || document.webkitExitFullscreen;
+          if (ex) Promise.resolve(ex.call(document)).catch(() => {});
+        }
+      };
+      const fsBtn = document.getElementById('btn-mobile-fullscreen');
+      const fsIcon = document.getElementById('mobile-fs-icon');
+      const mFsBtn = document.getElementById('m-btn-fullscreen');
+      if (mFsBtn) mFsBtn.addEventListener('click', () => { this.toggleMobileDrawer(false); toggleFullscreen(); });
+      if (fsBtn) {
+        fsBtn.addEventListener('click', toggleFullscreen);
+        const syncFs = () => {
+          const inFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+          if (fsIcon) fsIcon.className = inFs ? 'bi bi-fullscreen-exit text-info' : 'bi bi-fullscreen';
+          fsBtn.classList.toggle('active', inFs);
+        };
+        document.addEventListener('fullscreenchange', syncFs);
+        document.addEventListener('webkitfullscreenchange', syncFs);
+      }
+      document.getElementById('m-btn-drone').addEventListener('click', () => { this.toggleMobileDrawer(false); K.Combat.toggleDrone(); });
+      document.getElementById('m-btn-cracker').addEventListener('click', () => { this.toggleMobileDrawer(false); K.Combat.throwFirecracker(); });
       document.getElementById('m-btn-bat').addEventListener('click', () => {
-        moreMenu.classList.add('d-none');
+        this.toggleMobileDrawer(false);
         K.Combat.setGadget(K.Combat.activeGadget === 'bat' ? 'fists' : 'bat');
       });
-      document.getElementById('m-btn-sv').addEventListener('click', () => { moreMenu.classList.add('d-none'); this.toggleStreetView(); });
-      document.getElementById('m-btn-photo').addEventListener('click', () => { moreMenu.classList.add('d-none'); this.togglePhotoMode(true); });
-      document.getElementById('m-btn-profile').addEventListener('click', () => { moreMenu.classList.add('d-none'); if (this.profileModal) this.profileModal.show(); });
-      document.getElementById('m-btn-touch').addEventListener('click', () => { moreMenu.classList.add('d-none'); this.setTouchVisible(!this.touchVisible); });
+      document.getElementById('m-btn-sv').addEventListener('click', () => { this.toggleMobileDrawer(false); this.toggleStreetView(); });
+      document.getElementById('m-btn-photo').addEventListener('click', () => { this.toggleMobileDrawer(false); this.togglePhotoMode(true); });
+      document.getElementById('m-btn-profile').addEventListener('click', () => { this.toggleMobileDrawer(false); if (this.profileModal) this.profileModal.show(); });
+      document.getElementById('m-btn-touch').addEventListener('click', () => { this.toggleMobileDrawer(false); this.setTouchVisible(!this.touchVisible); });
+      const muteBtn = document.getElementById('btn-mute-toggle');
+      if (muteBtn) muteBtn.addEventListener('click', () => K.AudioFX && K.AudioFX.toggleMute());
+      const mMuteBtn = document.getElementById('m-btn-mute');
+      if (mMuteBtn) mMuteBtn.addEventListener('click', () => K.AudioFX && K.AudioFX.toggleMute());
+
+      // Safe 2-Tap Reset Save Progress (Mobile & WebView Friendly — No Blocked Native Prompts!)
+      const resetBtn = document.getElementById('phone-reset-save-btn');
+      if (resetBtn) {
+        let resetArmed = false;
+        let resetTimer = null;
+        resetBtn.addEventListener('click', () => {
+          if (!resetArmed) {
+            resetArmed = true;
+            resetBtn.className = 'btn btn-sm btn-danger w-100 py-1 fw-bold';
+            resetBtn.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Tap Again to Confirm Reset';
+            this.showToast('Tap Reset Progress again within 5 seconds to erase saved data!');
+            clearTimeout(resetTimer);
+            resetTimer = setTimeout(() => {
+              resetArmed = false;
+              resetBtn.className = 'btn btn-sm btn-outline-danger w-100 py-1';
+              resetBtn.innerHTML = '<i class="bi bi-trash3 me-1"></i>Reset Progress';
+            }, 5000);
+          } else {
+            clearTimeout(resetTimer);
+            this.profile = null;
+            try {
+              localStorage.removeItem(K.STORAGE_KEY);
+              if (K.LEGACY_STORAGE_KEY) localStorage.removeItem(K.LEGACY_STORAGE_KEY);
+              localStorage.removeItem('kalupur_mobile_hint_seen_v16');
+            } catch (_) {}
+            window.location.reload();
+          }
+        });
+      }
+
       document.getElementById('m-btn-radio').addEventListener('click', () => {
         const on = K.AudioFX.toggleRadio();
         document.getElementById('m-radio-label').textContent = on ? 'Radio On' : 'Radio';
         document.getElementById('radio-label').textContent = on ? 'Radio On' : 'Radio Off';
         this.showToast(on ? 'Amdavad Street Radio ON' : 'Radio OFF');
-        moreMenu.classList.add('d-none');
+        this.toggleMobileDrawer(false);
       });
 
       // Empire Safe Collection
@@ -1139,12 +1505,247 @@ window.KALUPUR = window.KALUPUR || {};
       document.getElementById('btn-lan-offer').addEventListener('click', () => K.Multiplayer.createOfflineOffer());
       document.getElementById('btn-lan-apply').addEventListener('click', () => K.Multiplayer.applyOfflineSDP(document.getElementById('lan-sdp-box').value));
 
-      // Busted & Wasted Respawn
+      // v21 Kalupur <-> Dubai Travel & Flight Controls
+      const toggleFlightCity = () => {
+        if (!K.World) return;
+        K.World.flyTo(K.World.isDubai() ? 'ahmedabad' : 'dubai');
+      };
+      const flyTop = document.getElementById('btn-fly-city');
+      if (flyTop) flyTop.addEventListener('click', toggleFlightCity);
+      const flyMob = document.getElementById('m-btn-fly-city');
+      if (flyMob) flyMob.addEventListener('click', () => { this.toggleMobileDrawer(false); toggleFlightCity(); });
+      const flyPhoneBtn = document.getElementById('phone-fly-action-btn');
+      if (flyPhoneBtn) flyPhoneBtn.addEventListener('click', toggleFlightCity);
+      const skipFlBtn = document.getElementById('btn-skip-flight');
+      if (skipFlBtn) skipFlBtn.addEventListener('click', () => K.World && K.World.skipFlight());
+      const chkShip = document.getElementById('chk-ship-rixa');
+      if (chkShip) {
+        chkShip.addEventListener('change', () => {
+          if (K.World) K.World.shipRixaChecked = chkShip.checked;
+        });
+      }
+      const pSky = document.getElementById('phone-dxb-skylift');
+      if (pSky) pSky.addEventListener('click', () => { if (K.Dubai) K.Dubai.useBurjSkyLift(); this.togglePhone(false); });
+      const pDxbLed = document.getElementById('phone-dxb-led');
+      if (pDxbLed) pDxbLed.addEventListener('click', () => { if (K.Dubai) K.Dubai.cycleBurjLED(); });
+      const pDxbFnt = document.getElementById('phone-dxb-fountain');
+      if (pDxbFnt) pDxbFnt.addEventListener('click', () => { if (K.Dubai) K.Dubai.triggerFountainShow(); this.togglePhone(false); });
+      document.querySelectorAll('[data-dxb-tp]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const spot = K.DUBAI_SPAWN_POINTS && K.DUBAI_SPAWN_POINTS[btn.getAttribute('data-dxb-tp')];
+          if (spot) {
+            K.Player.teleport(spot.x, spot.z);
+            K.Cat.callToPlayer(K.Player.position);
+            this.showToast(`Arrived at ${btn.getAttribute('data-dxb-tp')}, Dubai!`);
+            this.togglePhone(false);
+          }
+        });
+      });
+
+      // v13 Thermal-Safe Graphics & Performance Controls (No-Heat Mobile Mode!)
+      const pTop = document.getElementById('btn-perf-toggle');
+      if (pTop) pTop.addEventListener('click', () => K.Perf && K.Perf.cycleMode());
+      const pMob = document.getElementById('m-btn-perf');
+      if (pMob) pMob.addEventListener('click', () => K.Perf && K.Perf.cycleMode());
+      ['cool', 'balanced', 'ultra'].forEach((pm) => {
+        const pb = document.getElementById(`phone-perf-${pm}`);
+        if (pb) pb.addEventListener('click', () => K.Perf && K.Perf.setMode(pm));
+      });
+      if (K.Perf) K.Perf.syncUI();
+
+      // v12 Quick Bindings: ZYRAC Helicopter, Rooftop Helipad, GT Liveries, Underground Metro & Kankaria Lake!
+      const goHelipad = () => {
+        this.toggleMobileDrawer(false);
+        if (this.phoneOpen) this.togglePhone(false);
+        if (this.zyracModal) this.zyracModal.hide();
+        if (K.Player.currentVehicle) K.Player.toggleVehicle();
+        K.Player.position.set(28.5, 14.48, -36.5);
+        K.Player.vel.set(0, 0, 0);
+        if (K.Player.rig) K.Player.rig.root.position.copy(K.Player.position);
+        K.Cat.position.set(27.2, 14.48, -36.5);
+        this.showToast('Arrived at ZYRAC HQ Rooftop Helipad! Press E / RIDE to fly ZYRAC Air-1 Chopper!');
+      };
+      const zmHeli = document.getElementById('zm-summon-heli');
+      if (zmHeli) zmHeli.addEventListener('click', () => { if (K.Aviation) K.Aviation.summonHelicopter(); if (this.zyracModal) this.zyracModal.hide(); });
+      const zmPad = document.getElementById('zm-go-helipad');
+      if (zmPad) zmPad.addEventListener('click', goHelipad);
+      const zmLiv = document.getElementById('zm-cycle-livery');
+      if (zmLiv) zmLiv.addEventListener('click', () => { if (K.Zyrac) K.Zyrac.cycleCarLivery(); });
+
+      const mHeli = document.getElementById('m-btn-zyrac-heli');
+      if (mHeli) mHeli.addEventListener('click', () => {
+        this.toggleMobileDrawer(false);
+        if (K.Aviation) K.Aviation.summonHelicopter();
+      });
+      const mMetro = document.getElementById('m-btn-metro');
+      if (mMetro) mMetro.addEventListener('click', () => {
+        this.toggleMobileDrawer(false);
+        if (K.Metro) K.Metro.teleportToStation('kalupur');
+      });
+      const mKank = document.getElementById('m-btn-kankaria');
+      if (mKank) mKank.addEventListener('click', () => {
+        this.toggleMobileDrawer(false);
+        K.Player.teleport(170, 312);
+        K.Cat.callToPlayer(K.Player.position);
+        this.showToast('Arrived at Kankaria Lakefront, Naginawadi & Atal Express!');
+      });
+      const pHeli = document.getElementById('phone-spawn-zyrac-heli');
+      if (pHeli) pHeli.addEventListener('click', () => { if (K.Aviation) K.Aviation.summonHelicopter(); this.togglePhone(false); });
+      const pMetro = document.getElementById('phone-tp-metro');
+      if (pMetro) pMetro.addEventListener('click', () => { if (K.Metro) K.Metro.teleportToStation('kalupur'); this.togglePhone(false); });
+      const pKank = document.getElementById('phone-tp-kankaria');
+      if (pKank) pKank.addEventListener('click', () => { K.Player.teleport(170, 312); K.Cat.callToPlayer(K.Player.position); this.togglePhone(false); this.showToast('Arrived at Kankaria Lakefront!'); });
+
+      const tChute = document.getElementById('t-chute-btn');
+      if (tChute) {
+        tChute.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          if (K.Aviation) K.Aviation.deployParachute();
+        });
+      }
+
+      // v11 Enhanced Controls, ZYRAC Showcase Modal & Clickable Radar Minimap
+      const openZyracShowcase = () => {
+        this.toggleMobileDrawer(false);
+        if (this.phoneOpen) this.togglePhone(false);
+        if (K.Zyrac) K.Zyrac.syncStudioModalUI();
+        if (this.zyracModal) this.zyracModal.show();
+      };
+      const zPill = document.getElementById('zyrac-brand-pill');
+      if (zPill) zPill.addEventListener('click', openZyracShowcase);
+      const mZBrand = document.getElementById('m-btn-zyrac-brand');
+      if (mZBrand) mZBrand.addEventListener('click', openZyracShowcase);
+      const openLegalNotice = () => {
+        this.toggleMobileDrawer(false);
+        if (this.phoneOpen) this.togglePhone(false);
+        if (this.zyracModal) this.zyracModal.hide();
+        if (this.legalModal) this.legalModal.show();
+      };
+      ['btn-open-legal-pre', 'btn-open-legal-phone', 'btn-open-legal-zyrac', 'm-btn-legal'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', openLegalNotice);
+      });
+      const pZModal = document.getElementById('btn-phone-zyrac-modal');
+      if (pZModal) pZModal.addEventListener('click', openZyracShowcase);
+
+      const zmGoHq = document.getElementById('zm-go-hq');
+      if (zmGoHq) zmGoHq.addEventListener('click', () => {
+        K.Player.teleport(14, -36);
+        K.Cat.callToPlayer(K.Player.position);
+        if (this.zyracModal) this.zyracModal.hide();
+        this.showToast('Arrived at ZYRAC Software Studio HQ (by Faiz)!');
+      });
+      const zmSpawnGt = document.getElementById('zm-spawn-gt');
+      if (zmSpawnGt) zmSpawnGt.addEventListener('click', () => {
+        if (K.Zyrac) K.Zyrac.summonZyracCar();
+        if (this.zyracModal) this.zyracModal.hide();
+      });
+      const zmCycleAds = document.getElementById('zm-cycle-ads');
+      if (zmCycleAds) zmCycleAds.addEventListener('click', () => {
+        if (K.Zyrac) { K.Zyrac.cycleBillboardSlide(); this.showToast('Switched all ZYRAC Billboards, Sky-Blimp & River Yacht!'); }
+      });
+      const zmVip = document.getElementById('zm-vip-cheat');
+      if (zmVip) zmVip.addEventListener('click', () => {
+        if (K.Cheats) K.Cheats.applyCode('ZYRACFREE');
+        if (this.zyracModal) this.zyracModal.hide();
+      });
+
+      const mTime = document.getElementById('m-btn-time');
+      if (mTime) mTime.addEventListener('click', () => { K.Main.cycleTimeMode(); });
+      const mWeather = document.getElementById('m-btn-weather');
+      if (mWeather) mWeather.addEventListener('click', () => { K.Weather.cycle(); });
+      const mFlood = document.getElementById('m-btn-flood');
+      if (mFlood) mFlood.addEventListener('click', () => { K.Flood.cyclePreset(); });
+      const mCheatBar = document.getElementById('m-btn-cheat-bar');
+      if (mCheatBar) mCheatBar.addEventListener('click', () => {
+        this.toggleMobileDrawer(false);
+        if (K.Cheats) K.Cheats.toggleCheatPrompt(true);
+      });
+
+      // Tap Radar Minimap to open Full Interactive Map anytime!
+      const radarEl = document.querySelector('#hud-bottom-left .radar-frame');
+      if (radarEl) {
+        radarEl.style.cursor = 'pointer';
+        radarEl.title = 'Tap to open Full Map [M]';
+        radarEl.addEventListener('click', () => {
+          this.toggleMobileDrawer(false);
+          this.renderFullMap();
+          if (this.mapModal) this.mapModal.show();
+        });
+      }
+
+      // Auto-close Mobile Drawer & Controls Popover when tapping outside on 3D canvas
+      const gameDom = document.getElementById('game-container');
+      if (gameDom) {
+        gameDom.addEventListener('pointerdown', () => {
+          if (this.mobileMenuOpen) this.toggleMobileDrawer(false);
+          const cp = document.getElementById('controls-popover');
+          if (cp && !cp.classList.contains('d-none')) cp.classList.add('d-none');
+        });
+      }
+
+      // Cheat Code System Bindings (Toolbar, Wanted Pill, Busted Screen, Quick Bar, Phone & Mobile Drawer)
+      const npBtn = document.getElementById('btn-nopolice-toggle');
+      if (npBtn) npBtn.addEventListener('click', () => K.Cheats.setNeverWanted(!K.Cheats.neverWanted));
+      const wFreeBtn = document.getElementById('btn-wanted-escape');
+      if (wFreeBtn) wFreeBtn.addEventListener('click', () => K.Cheats.clearPoliceNow());
+      const bFreeBtn = document.getElementById('btn-busted-nopolice');
+      if (bFreeBtn) bFreeBtn.addEventListener('click', () => K.Cheats.setNeverWanted(true));
+      const mNpBtn = document.getElementById('m-btn-nopolice');
+      if (mNpBtn) mNpBtn.addEventListener('click', () => {
+        this.toggleMobileDrawer(false);
+        K.Cheats.setNeverWanted(!K.Cheats.neverWanted);
+      });
+      const mFreeBtn = document.getElementById('m-btn-clear-police');
+      if (mFreeBtn) mFreeBtn.addEventListener('click', () => {
+        this.toggleMobileDrawer(false);
+        K.Cheats.clearPoliceNow();
+      });
+
+      const quickCheatForm = document.getElementById('quick-cheat-form');
+      const quickCheatInp = document.getElementById('quick-cheat-input');
+      if (quickCheatForm && quickCheatInp) {
+        quickCheatForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          K.Cheats.applyCode(quickCheatInp.value);
+          K.Cheats.toggleCheatPrompt(false);
+        });
+        quickCheatInp.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') K.Cheats.toggleCheatPrompt(false);
+        });
+      }
+      const qClose = document.getElementById('btn-close-cheat-bar');
+      if (qClose) qClose.addEventListener('click', () => K.Cheats.toggleCheatPrompt(false));
+      const openCheatBarBtn = document.getElementById('btn-open-cheat-bar');
+      if (openCheatBarBtn) openCheatBarBtn.addEventListener('click', () => K.Cheats.toggleCheatPrompt());
+
+      // Phone Cheats Tab Form & 1-Tap Buttons
+      const phoneCheatForm = document.getElementById('phone-cheat-form');
+      const phoneCheatInp = document.getElementById('phone-cheat-input');
+      if (phoneCheatForm && phoneCheatInp) {
+        phoneCheatForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (K.Cheats.applyCode(phoneCheatInp.value)) {
+            phoneCheatInp.value = '';
+          }
+        });
+      }
+      document.getElementById('cheat-btn-aezakmi').addEventListener('click', () => K.Cheats.applyCode('AEZAKMI'));
+      document.getElementById('cheat-btn-leavemealone').addEventListener('click', () => { K.Cheats.applyCode('LEAVEMEALONE'); this.togglePhone(false); });
+      document.getElementById('cheat-btn-zyracfree').addEventListener('click', () => { K.Cheats.applyCode('ZYRACFREE'); this.togglePhone(false); });
+      document.getElementById('cheat-btn-hesoyam').addEventListener('click', () => K.Cheats.applyCode('HESOYAM'));
+      document.getElementById('cheat-btn-baguvix').addEventListener('click', () => K.Cheats.applyCode('BAGUVIX'));
+
+      // Busted & Wasted Respawn (Dynamic Different Location Every Time!)
       document.getElementById('btn-busted-continue').addEventListener('click', () => {
         document.getElementById('busted-overlay').classList.add('d-none');
-        const sp = K.SPAWN_POINTS['Kalupur Tower'];
+        const sp = (K.PoliceSystem && K.PoliceSystem.pendingRespawnSpot)
+          || (K.PoliceSystem && K.PoliceSystem.pickNextRespawnSpot())
+          || K.SPAWN_POINTS['ZYRAC Software HQ'];
+        K.PoliceSystem.pendingRespawnSpot = null;
         K.Player.teleport(sp.x, sp.z);
         K.Cat.callToPlayer(K.Player.position);
+        this.showToast(`Released by KTR Rixa Patrol at ${sp.name}!`);
         this.saveGame();
       });
       document.getElementById('btn-wasted-continue').addEventListener('click', () => K.Combat.respawnAtHospital());
@@ -1181,7 +1782,7 @@ window.KALUPUR = window.KALUPUR || {};
         }
       });
 
-      document.getElementById('quick-shove-btn').addEventListener('click', () => { if (K.Player.punchNearestLocal()) this.showToast('Impact! Police alerted!'); });
+      document.getElementById('quick-shove-btn').addEventListener('click', () => { if (K.Player.punchNearestLocal()) this.showToast('Impact! KTR Patrol alerted!'); });
       document.getElementById('quick-pet-btn').addEventListener('click', () => { K.Cat.pet(); this.showToast(`${this.profile.catName} purred!`); });
       document.getElementById('quick-feed-btn').addEventListener('click', () => { K.Cat.feed(); this.showToast(`Fed ${this.profile.catName}!`); });
       document.getElementById('quick-ball-btn').addEventListener('click', () => K.Cat.throwBall(K.Player));
@@ -1204,33 +1805,170 @@ window.KALUPUR = window.KALUPUR || {};
     setupMobileTouchControls(domElement) {
       this.setTouchVisible(K.IS_MOBILE);
 
+      const mcRoot = document.getElementById('mobile-controls');
+      const preventCtx = (e) => { if (this.touchVisible) e.preventDefault(); };
+      if (mcRoot) mcRoot.addEventListener('contextmenu', preventCtx);
+      if (domElement) domElement.addEventListener('contextmenu', preventCtx);
+
+      // =====================================================================
+      // 1. DYNAMIC FLOATING LEFT-THUMB JOYSTICK (Generous Lower-Left Zone!)
+      // =====================================================================
+      const joyZone = document.getElementById('joy-touch-zone');
       const joyBase = document.getElementById('joy-base');
       const joyKnob = document.getElementById('joy-knob');
       let joyPtr = null;
-      const maxR = 40;
+      let joyCenterX = 0, joyCenterY = 0;
 
-      const updateJoy = (clientX, clientY) => {
+      const haptic = (ms = 10) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} };
+
+      const updateJoyFromPoint = (clientX, clientY) => {
         const rect = joyBase.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
-        let dx = clientX - cx, dy = clientY - cy;
+        const effMax = Math.max(36, rect.width * 0.40);
+        let dx = clientX - joyCenterX;
+        let dy = clientY - joyCenterY;
         const dist = Math.hypot(dx, dy);
-        if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+        if (dist > effMax) { dx = (dx / dist) * effMax; dy = (dy / dist) * effMax; }
         joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-        this.touchInput.joyX = dx / maxR; this.touchInput.joyY = dy / maxR; this.touchInput.joyMag = Math.min(1, dist / maxR);
+        const norm = Math.min(1, dist / effMax);
+        this.touchInput.joyX = dx / effMax;
+        this.touchInput.joyY = dy / effMax;
+        this.touchInput.joyMag = norm < 0.08 ? 0 : norm;
+        joyBase.classList.toggle('active', norm > 0.12);
+        joyBase.classList.toggle('sprinting', norm > 0.82);
+        // Auto-sprint seamlessly past 82% outer ring!
+        if (norm > 0.82 && !this.touchInput.sprintToggle) {
+          this.touchInput.joyMag = 0.96;
+        }
       };
+
       const resetJoy = () => {
-        joyPtr = null; joyKnob.style.transform = 'translate(-50%, -50%)';
+        joyPtr = null;
+        joyBase.style.transform = '';
+        joyKnob.style.transform = 'translate(-50%, -50%)';
+        joyBase.classList.remove('active', 'sprinting');
         this.touchInput.joyX = 0; this.touchInput.joyY = 0; this.touchInput.joyMag = 0;
       };
 
-      joyBase.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); joyPtr = e.pointerId; joyBase.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY); });
-      joyBase.addEventListener('pointermove', (e) => { if (e.pointerId !== joyPtr) return; e.preventDefault(); updateJoy(e.clientX, e.clientY); });
-      joyBase.addEventListener('pointerup', (e) => { if (e.pointerId === joyPtr) resetJoy(); });
-      joyBase.addEventListener('pointercancel', (e) => { if (e.pointerId === joyPtr) resetJoy(); });
+      const startFloatingJoy = (e, captureEl) => {
+        if (joyPtr !== null) return;
+        e.preventDefault(); e.stopPropagation();
+        joyPtr = e.pointerId;
+        try { captureEl.setPointerCapture(e.pointerId); } catch (_) {}
+        const rect = joyBase.getBoundingClientRect();
+        const restX = rect.left + rect.width * 0.5;
+        const restY = rect.top + rect.height * 0.5;
+        // Glide joystick smoothly under thumb (clamped within comfortable lower-left bounds)
+        const offX = Math.max(-24, Math.min(86, e.clientX - restX));
+        const offY = Math.max(-72, Math.min(26, e.clientY - restY));
+        joyBase.style.transform = `translate(${offX}px, ${offY}px)`;
+        joyCenterX = restX + offX;
+        joyCenterY = restY + offY;
+        updateJoyFromPoint(e.clientX, e.clientY);
+      };
+
+      [joyBase, joyZone].forEach((el) => {
+        if (!el) return;
+        el.addEventListener('pointerdown', (e) => startFloatingJoy(e, el));
+        el.addEventListener('pointermove', (e) => { if (e.pointerId !== joyPtr) return; e.preventDefault(); updateJoyFromPoint(e.clientX, e.clientY); });
+        el.addEventListener('pointerup', (e) => { if (e.pointerId === joyPtr) resetJoy(); });
+        el.addEventListener('pointercancel', (e) => { if (e.pointerId === joyPtr) resetJoy(); });
+        el.addEventListener('lostpointercapture', (e) => { if (e.pointerId === joyPtr) resetJoy(); });
+      });
+
+      // =====================================================================
+      // 2. SLIDE-THROUGH DRIVING ARROWS + SMOOTH ANALOG STEERING SLIDER!
+      // =====================================================================
+      const steerPad = document.getElementById('t-steer-pad');
+      const steerLBtn = document.getElementById('t-steer-left');
+      const steerRBtn = document.getElementById('t-steer-right');
+      let steerPadPtr = null;
+
+      const updateSlideSteer = (clientX) => {
+        if (!steerPad) return;
+        const r = steerPad.getBoundingClientRect();
+        const mid = r.left + r.width * 0.5;
+        const isLeft = clientX < mid;
+        this.touchInput.steerLeft = isLeft;
+        this.touchInput.steerRight = !isLeft;
+        if (steerLBtn) steerLBtn.classList.toggle('pressed', isLeft);
+        if (steerRBtn) steerRBtn.classList.toggle('pressed', !isLeft);
+      };
+      const resetSlideSteer = () => {
+        steerPadPtr = null;
+        this.touchInput.steerLeft = false;
+        this.touchInput.steerRight = false;
+        if (steerLBtn) steerLBtn.classList.remove('pressed');
+        if (steerRBtn) steerRBtn.classList.remove('pressed');
+      };
+      if (steerPad) {
+        steerPad.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          steerPadPtr = e.pointerId;
+          try { steerPad.setPointerCapture(e.pointerId); } catch (_) {}
+          haptic(8);
+          updateSlideSteer(e.clientX);
+        });
+        steerPad.addEventListener('pointermove', (e) => {
+          if (e.pointerId !== steerPadPtr) return;
+          e.preventDefault();
+          updateSlideSteer(e.clientX);
+        });
+        steerPad.addEventListener('pointerup', (e) => { if (e.pointerId === steerPadPtr) resetSlideSteer(); });
+        steerPad.addEventListener('pointercancel', (e) => { if (e.pointerId === steerPadPtr) resetSlideSteer(); });
+        steerPad.addEventListener('lostpointercapture', (e) => { if (e.pointerId === steerPadPtr) resetSlideSteer(); });
+      }
+
+      // Smooth Analog Steering Slider (#t-steer-slider)
+      const steerSlider = document.getElementById('t-steer-slider');
+      const steerThumb = document.getElementById('t-steer-thumb');
+      let sliderPtr = null;
+      const updateAnalogSteer = (clientX) => {
+        if (!steerSlider || !steerThumb) return;
+        const r = steerSlider.getBoundingClientRect();
+        const cx = r.left + r.width * 0.5;
+        const maxDx = Math.max(36, r.width * 0.36);
+        const dx = Math.max(-maxDx, Math.min(maxDx, clientX - cx));
+        this.touchInput.steerAnalog = dx / maxDx;
+        steerThumb.style.transform = `translate(calc(-50% + ${dx}px), -50%)`;
+        steerSlider.classList.add('active');
+      };
+      const resetAnalogSteer = () => {
+        sliderPtr = null;
+        this.touchInput.steerAnalog = 0;
+        if (steerThumb) steerThumb.style.transform = 'translate(-50%, -50%)';
+        if (steerSlider) steerSlider.classList.remove('active');
+      };
+      if (steerSlider) {
+        steerSlider.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          sliderPtr = e.pointerId;
+          try { steerSlider.setPointerCapture(e.pointerId); } catch (_) {}
+          updateAnalogSteer(e.clientX);
+        });
+        steerSlider.addEventListener('pointermove', (e) => {
+          if (e.pointerId !== sliderPtr) return;
+          e.preventDefault(); updateAnalogSteer(e.clientX);
+        });
+        steerSlider.addEventListener('pointerup', (e) => { if (e.pointerId === sliderPtr) resetAnalogSteer(); });
+        steerSlider.addEventListener('pointercancel', (e) => { if (e.pointerId === sliderPtr) resetAnalogSteer(); });
+        steerSlider.addEventListener('lostpointercapture', (e) => { if (e.pointerId === sliderPtr) resetAnalogSteer(); });
+      }
+
+      const resetAllTouchInputs = () => {
+        resetJoy();
+        resetSlideSteer();
+        resetAnalogSteer();
+        ['jump', 'flyDown', 'steerLeft', 'steerRight', 'gas', 'brake', 'drift', 'nitro'].forEach((k) => { this.touchInput[k] = false; });
+        this.touchInput.steerAnalog = 0;
+        document.querySelectorAll('#mobile-controls .pressed').forEach((el) => el.classList.remove('pressed'));
+      };
+      window.addEventListener('blur', resetAllTouchInputs);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) resetAllTouchInputs(); });
 
       const sprintBtn = document.getElementById('t-sprint-toggle');
       sprintBtn.addEventListener('pointerdown', (e) => {
         e.preventDefault(); e.stopPropagation();
+        haptic(8);
         this.touchInput.sprintToggle = !this.touchInput.sprintToggle;
         sprintBtn.classList.toggle('active', this.touchInput.sprintToggle);
       });
@@ -1243,16 +1981,18 @@ window.KALUPUR = window.KALUPUR || {};
           e.preventDefault(); e.stopPropagation();
           activePtr = e.pointerId;
           try { el.setPointerCapture(e.pointerId); } catch (_) {}
+          haptic(8);
           this.touchInput[prop] = true; el.classList.add('pressed');
         });
         const end = (e) => {
           if (e.pointerId !== activePtr) return;
           activePtr = null; this.touchInput[prop] = false; el.classList.remove('pressed');
         };
-        el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', end);
+        el.addEventListener('lostpointercapture', end);
       };
 
-      bindHold('t-steer-left', 'steerLeft'); bindHold('t-steer-right', 'steerRight');
       bindHold('t-gas', 'gas'); bindHold('t-brake', 'brake');
       bindHold('t-drift', 'drift'); bindHold('t-nitro', 'nitro');
 
@@ -1261,30 +2001,83 @@ window.KALUPUR = window.KALUPUR || {};
         if (!el) return;
         el.addEventListener('pointerdown', (e) => {
           e.preventDefault(); e.stopPropagation();
+          haptic(10);
           el.classList.add('pressed'); fn();
-          setTimeout(() => el.classList.remove('pressed'), 140);
+          setTimeout(() => el.classList.remove('pressed'), 150);
         });
       };
 
+      bindTap('t-steer-mode', () => {
+        resetSlideSteer();
+        resetAnalogSteer();
+        this.touchInput.steerMode = this.touchInput.steerMode === 'arrows' ? 'stick' : 'arrows';
+        this.syncMobileControlMode();
+        this.showToast(this.touchInput.steerMode === 'stick' ? 'Steering: Smooth Analog Slider' : 'Steering: Slide-Through Arrows');
+      });
+      bindTap('t-cam-reset', () => {
+        if (K.Main && K.Main.recenterCamera) K.Main.recenterCamera();
+      });
       bindTap('t-ride', () => this.handleBoardOrExitKey());
       bindTap('t-exit-veh', () => K.Player.toggleVehicle());
       bindTap('t-talk', () => this.triggerContextAction());
       bindHold('t-jump', 'jump');
-      bindTap('t-hit', () => { if (K.Player.punchNearestLocal()) this.showToast('Impact! Police alerted!'); });
+      bindTap('t-hit', () => { if (K.Player.punchNearestLocal()) this.showToast('Impact! KTR Patrol alerted!'); });
       bindTap('t-horn', () => {
         if (K.Player.currentVehicle) {
           K.AudioFX.horn(K.Player.currentVehicle.type);
           K.Map.scatterPigeons(K.Player.position, 18);
+          if (K.Crowds) {
+            const ry = K.Player.currentVehicle.rotationY;
+            K.Crowds.reactToHorn(K.Player.position, new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)), 18);
+          }
         }
       });
       bindTap('t-lights', () => { const on = K.Player.toggleHeadlights(); this.showToast(on ? 'Headlights ON' : 'Headlights OFF'); });
-      bindTap('t-pet', () => { K.Cat.pet(); this.showToast(`${this.profile.catName} purred!`); });
-      bindTap('t-feed', () => { K.Cat.feed(); this.showToast(`Fed ${this.profile.catName}!`); });
-      bindTap('t-ball', () => K.Cat.throwBall(K.Player));
+      bindHold('t-fly-down', 'flyDown');
+      bindTap('t-cat-toggle', () => {
+        const dr = document.getElementById('t-cat-drawer');
+        const btn = document.getElementById('t-cat-toggle');
+        if (dr) {
+          const open = dr.classList.toggle('d-none');
+          if (btn) btn.classList.toggle('active', !open);
+        }
+      });
+      const closeCatDrawer = () => {
+        const dr = document.getElementById('t-cat-drawer');
+        const btn = document.getElementById('t-cat-toggle');
+        if (dr) dr.classList.add('d-none');
+        if (btn) btn.classList.remove('active');
+      };
+      bindTap('t-pet', () => { K.Cat.pet(); closeCatDrawer(); this.showToast(`${this.profile.catName} purred!`); });
+      bindTap('t-feed', () => { K.Cat.feed(); closeCatDrawer(); this.showToast(`Fed ${this.profile.catName}!`); });
+      bindTap('t-ball', () => { K.Cat.throwBall(K.Player); closeCatDrawer(); });
       bindTap('t-hero-power', () => K.Superheroes.useSuperpower());
       bindTap('t-anime-transform', () => K.Anime.triggerTransform());
 
+      // Swipe-Down-to-Close on AmdavadOS Phone & Mobile Quick Menu Bottom Sheets
+      const bindSwipeClose = (el, onClose) => {
+        if (!el) return;
+        let startY = 0, dragging = false;
+        el.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1) return;
+          const scrollEl = el.querySelector('.phone-scroll') || el;
+          if (scrollEl.scrollTop <= 2) {
+            startY = e.touches[0].clientY;
+            dragging = true;
+          }
+        }, { passive: true });
+        el.addEventListener('touchend', (e) => {
+          if (!dragging) return;
+          dragging = false;
+          const dy = (e.changedTouches[0] ? e.changedTouches[0].clientY : startY) - startY;
+          if (dy > 76) onClose();
+        }, { passive: true });
+      };
+      bindSwipeClose(document.getElementById('mobile-more-menu'), () => this.toggleMobileDrawer(false));
+      bindSwipeClose(document.getElementById('smartphone-overlay'), () => { if (this.phoneOpen) this.togglePhone(false); });
+
       document.getElementById('interact-prompt').addEventListener('click', () => {
+        haptic(10);
         if (K.Player.currentVehicle) return;
         if (K.Multiplayer && K.Multiplayer.canBoardFriendRide()) { K.Multiplayer.togglePassenger(); return; }
         const nearVeh = K.Player.findNearestVehicle(4.5);
@@ -1293,7 +2086,9 @@ window.KALUPUR = window.KALUPUR || {};
         if (nearHero) { this.openHeroDialogue(nearHero); return; }
         const nearNpc = K.NPCs.findNearest(K.Player.position, 4.5);
         if (nearNpc) { this.openDialogue(nearNpc); return; }
-        if ((K.Player.position.x > -436 && K.Player.position.x < -264 && Math.abs(K.Player.position.z - 22) < 10.5 && K.Player.position.y > 0.6) ||
+        const inDxbTap = !!(K.World && K.World.isDubai());
+        if ((!inDxbTap && Math.hypot(K.Player.position.x - 156, K.Player.position.z + 146) < 15) || (inDxbTap && (Math.hypot(K.Player.position.x - 235, K.Player.position.z + 218) < 16 || Math.hypot(K.Player.position.x - 56, K.Player.position.z - 4) < 15 || (K.Player.position.y > 100 && Math.hypot(K.Player.position.x - 82, K.Player.position.z - 4) < 15) || Math.hypot(K.Player.position.x - 222, K.Player.position.z + 40) < 15 || Math.hypot(K.Player.position.x - 34, K.Player.position.z - 32) < 18)) || (K.Zyrac && (K.Zyrac.isNearElevator(K.Player.position) || K.Zyrac.isNearHQ(K.Player.position))) || (K.Kankaria && K.Kankaria.isNearKartStart(K.Player.position)) ||
+            (K.Player.position.x > -436 && K.Player.position.x < -264 && Math.abs(K.Player.position.z - 22) < 10.5 && K.Player.position.y > 0.6) ||
             Math.hypot(K.Player.position.x + 44, K.Player.position.z - 196) < 22 ||
             Math.hypot(K.Player.position.x + 178, K.Player.position.z + 119) < 12 ||
             Math.hypot(K.Player.position.x - 186, K.Player.position.z - 168) < 16) {
@@ -1302,12 +2097,18 @@ window.KALUPUR = window.KALUPUR || {};
         this.handleBoardOrExitKey();
       });
 
+      // Smooth 360° Touch Camera Orbit + Pinch Zoom + Double-Tap Recenter!
       const activeTouches = new Map();
       let prevPinch = 0;
+      let lastTapTime = 0, tapStartPos = null;
+
       domElement.addEventListener('pointerdown', (e) => {
         if (e.pointerType !== 'touch') return;
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (activeTouches.size === 2) {
+        if (activeTouches.size === 1) {
+          tapStartPos = { x: e.clientX, y: e.clientY, t: performance.now() };
+        } else if (activeTouches.size === 2) {
+          tapStartPos = null;
           const pts = Array.from(activeTouches.values());
           prevPinch = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         }
@@ -1317,7 +2118,7 @@ window.KALUPUR = window.KALUPUR || {};
         const prev = activeTouches.get(e.pointerId);
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (activeTouches.size === 1) {
-          K.Main.orbitCamera(e.clientX - prev.x, e.clientY - prev.y, 0.0065, 0.005);
+          K.Main.orbitCamera(e.clientX - prev.x, e.clientY - prev.y, 0.0068, 0.0052);
         } else if (activeTouches.size === 2) {
           const pts = Array.from(activeTouches.values());
           const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -1327,6 +2128,18 @@ window.KALUPUR = window.KALUPUR || {};
       });
       const dropTouch = (e) => {
         if (e.pointerType !== 'touch') return;
+        if (activeTouches.size === 1 && tapStartPos && !this.streetViewMode) {
+          const moved = Math.hypot(e.clientX - tapStartPos.x, e.clientY - tapStartPos.y);
+          const now = performance.now();
+          if (moved < 12 && now - tapStartPos.t < 240) {
+            if (now - lastTapTime < 310) {
+              if (K.Main && K.Main.recenterCamera) K.Main.recenterCamera();
+              lastTapTime = 0;
+            } else {
+              lastTapTime = now;
+            }
+          }
+        }
         activeTouches.delete(e.pointerId);
         if (activeTouches.size < 2) prevPinch = 0;
       };

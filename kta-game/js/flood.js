@@ -14,6 +14,7 @@ window.KALUPUR = window.KALUPUR || {};
   const BUOYANCY_DRAFT = {
     'Scooter': 0.48,
     'Superbike': 0.54,
+    'KTR Turbo Rixa': 0.66,
     'Auto-Rickshaw': 0.64,
     'Sports Car': 0.76,
     'Hypercar': 0.72,
@@ -162,10 +163,16 @@ window.KALUPUR = window.KALUPUR || {};
 
     // Exact wave elevation at world (x, z) at time t (handles both Flood Mode AND Live Sabarmati River!)
     getWaveHeight(x, z, t = this.time) {
+      if (K.World && K.World.isDubai() && K.Dubai) return K.Dubai.getWaveHeight(x, z, t);
       const inRiver = K.Riverfront && K.Riverfront.isInRiverChannel(x, z);
-      const baseLvl = inRiver ? Math.max(-1.90, this.waterLevel) : (this.waterLevel > 0.02 ? this.waterLevel : -99);
+      const inKankaria = K.Kankaria && K.Kankaria.isInLakeWater(x, z);
+      const baseLvl = inRiver
+        ? Math.max(-1.90, this.waterLevel)
+        : inKankaria
+          ? Math.max(-1.25, this.waterLevel)
+          : (this.waterLevel > 0.02 ? this.waterLevel : -99);
       if (baseLvl < -50) return -99;
-      const amp = inRiver && this.waterLevel <= 0.05 ? 0.15 : this.getWaveAmp();
+      const amp = (inRiver || inKankaria) && this.waterLevel <= 0.05 ? 0.14 : this.getWaveAmp();
       const w1 = Math.sin(x * 0.075 + z * 0.055 + t * 2.15) * 0.48;
       const w2 = Math.cos(x * 0.048 - z * 0.095 + t * 1.68) * 0.30;
       const w3 = Math.sin((x - z) * 0.135 - t * 2.85) * 0.14;
@@ -210,6 +217,10 @@ window.KALUPUR = window.KALUPUR || {};
     // FLOOD LEVEL CONTROLS & PRESETS
     // =====================================================================
     setTargetDepth(meters, silent = false) {
+      if (K.World && K.World.isDubai() && meters > 0.05) {
+        if (!silent) K.UI.showToast('Dubai is a desert peninsula — use Weather [U] for Haboob Sandstorms or head to JBR Beach / Dubai Marina for boats!');
+        return;
+      }
       const clamped = Math.max(0, Math.min(3.0, Number(meters) || 0));
       const wasDry = this.targetLevel <= 0.05;
       this.targetLevel = clamped;
@@ -269,15 +280,17 @@ window.KALUPUR = window.KALUPUR || {};
       if (!this.speedboat) this.createWatercraft('Speedboat', 64, 122, 0xEF4444);
     },
 
-    createWatercraft(type, x, z, color) {
+    createWatercraft(type, x, z, color, opts = {}) {
       const isJet = type === 'Jet Ski';
       const mesh = isJet ? K.Vehicles.buildJetSkiMesh(color) : K.Vehicles.buildSpeedboatMesh(color);
       const wy = Math.max(0, this.getWaveHeight(x, z));
       mesh.position.set(x, wy, z);
-      this.scene.add(mesh);
+      const targetRoot = opts.root || ((K.World && K.World.getActiveRoot) ? K.World.getActiveRoot() : this.scene);
+      targetRoot.add(mesh);
 
       const vObj = {
         type,
+        city: opts.city || (K.World ? K.World.activeCity : 'ahmedabad'),
         label: isJet ? 'Kalupur AquaJet Ski' : 'Sabarmati Speedboat V8',
         isWatercraft: true,
         color,
@@ -314,12 +327,25 @@ window.KALUPUR = window.KALUPUR || {};
       };
 
       K.Player.vehicles.push(vObj);
-      if (isJet) this.jetSki = vObj;
-      else this.speedboat = vObj;
+      if (!opts.skipGlobalRef) {
+        if (isJet) this.jetSki = vObj;
+        else this.speedboat = vObj;
+      }
       return vObj;
     },
 
     summonWatercraft(type) {
+      if (K.World && K.World.isDubai()) {
+        // In Dubai, summon directly into the Arabian Gulf / Dubai Marina!
+        const gx = Math.min(-148, K.Player.position.x);
+        const gz = Math.max(45, Math.min(230, K.Player.position.z));
+        const craft = this.createWatercraft(type, gx, gz, type === 'Jet Ski' ? 0x38BDF8 : 0xFACC15, { city: 'dubai', root: K.World.dubaiRoot, skipGlobalRef: true });
+        craft.label = type === 'Jet Ski' ? 'Dubai Gulf AquaJet' : 'Dubai Marina V8 Boat';
+        craft.position.y = K.Dubai.getWaveHeight(gx, gz) + 0.3;
+        K.AudioFX.waterSplash(0.8);
+        K.UI.showToast(`Launched ${craft.label} at Dubai Marina / Arabian Gulf!`);
+        return;
+      }
       // Automatically raise floodwater to 2.2m if Kalupur is currently dry!
       const nearRiver = K.Player.position.x < -230;
       if (!nearRiver && this.targetLevel < 1.2) {
@@ -380,7 +406,7 @@ window.KALUPUR = window.KALUPUR || {};
     spawnRipple(x, z, maxScale = 3.5) {
       if (this.ripples.length > 36 || (this.waterLevel < 0.08 && !(K.Riverfront && K.Riverfront.isInRiverChannel(x, z)))) return;
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.32, 0.52, 20),
+        (K.Perf ? K.Perf.getGeo('rippleGeo', () => new THREE.RingGeometry(0.32, 0.52, 16)) : new THREE.RingGeometry(0.32, 0.52, 16)),
         new THREE.MeshBasicMaterial({ color: 0xE0F2FE, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false })
       );
       ring.rotation.x = -Math.PI / 2;
@@ -393,7 +419,8 @@ window.KALUPUR = window.KALUPUR || {};
       if (this.splashes.length > 75) return;
       const mat = new THREE.MeshBasicMaterial({ color: 0xE0F2FE, transparent: true, opacity: 0.75 });
       for (let i = 0; i < count; i++) {
-        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.10 + Math.random() * 0.12, 6, 6), mat.clone());
+        const sGeo = K.Perf ? K.Perf.getGeo('splashGeo', () => new THREE.SphereGeometry(0.14, 5, 5)) : new THREE.SphereGeometry(0.14, 5, 5);
+        const drop = new THREE.Mesh(sGeo, K.Perf ? K.Perf.getMat('splashMat', () => new THREE.MeshBasicMaterial({ color: 0xE0F2FE, transparent: true, opacity: 0.72, depthWrite: false })) : mat.clone());
         drop.position.set(x + (Math.random() - 0.5) * 0.8, y + 0.15, z + (Math.random() - 0.5) * 0.8);
         this.scene.add(drop);
         this.splashes.push({
@@ -419,7 +446,8 @@ window.KALUPUR = window.KALUPUR || {};
       const hStbd = this.getWaveHeight(v.position.x + rx * hW, v.position.z + rz * hW);
       const avgWaveY = (hBow + hStern + hPort + hStbd) * 0.25;
 
-      const inRiver = K.Riverfront && K.Riverfront.isInRiverChannel(v.position.x, v.position.z);
+      const inDubaiSea = K.World && K.World.isDubai() && K.Dubai && K.Dubai.isInGulfWater(v.position.x, v.position.z);
+      const inRiver = inDubaiSea || (!(K.World && K.World.isDubai()) && ((K.Riverfront && K.Riverfront.isInRiverChannel(v.position.x, v.position.z)) || (K.Kankaria && K.Kankaria.isInLakeWater(v.position.x, v.position.z))));
       const hasWater = inRiver || this.waterLevel > 0.28;
       const gInfo = K.Riverfront ? K.Riverfront.getGroundInfo(v.position.x, v.position.z, v.position.y) : { y: 0 };
       const inWater = hasWater && avgWaveY > gInfo.y + 0.25 && v.position.y <= avgWaveY + 0.45;
@@ -524,7 +552,8 @@ window.KALUPUR = window.KALUPUR || {};
     // BUOYANCY & CURRENT DRIFT FOR LAND VEHICLES (PARKED, TRAFFIC & POLICE)
     // =====================================================================
     applyVehicleBuoyancy(v, dt, isPlayerDriving) {
-      const inRiver = K.Riverfront && K.Riverfront.isInRiverChannel(v.position.x, v.position.z);
+      const inDubaiSea = K.World && K.World.isDubai() && K.Dubai && K.Dubai.isInGulfWater(v.position.x, v.position.z);
+      const inRiver = inDubaiSea || (!(K.World && K.World.isDubai()) && ((K.Riverfront && K.Riverfront.isInRiverChannel(v.position.x, v.position.z)) || (K.Kankaria && K.Kankaria.isInLakeWater(v.position.x, v.position.z))));
       if (v.isTrain || v.isWatercraft || (!inRiver && this.waterLevel <= 0.05)) {
         if (!v.isWatercraft) { v.floodPitch = 0; v.floodRoll = 0; v.isFloating = false; }
         return;
@@ -588,7 +617,7 @@ window.KALUPUR = window.KALUPUR || {};
     // =====================================================================
     // MAIN PER-FRAME UPDATE (WATER VERTICES, BUOYANCY, SWIMMING & BOAT RACE)
     // =====================================================================
-    update(dt, t, isNight) {
+    update(dt, t, isNight, waterTick = true) {
       this.time = t;
 
       // Smoothly rise or recede floodwater toward target depth
@@ -616,12 +645,12 @@ window.KALUPUR = window.KALUPUR || {};
           const prog = 1 - Math.max(0, rp.life / rp.maxLife);
           rp.mesh.scale.setScalar(1 + prog * rp.maxScale);
           rp.mesh.material.opacity = (1 - prog) * 0.65;
-          if (rp.life <= 0) { this.scene.remove(rp.mesh); this.ripples.splice(i, 1); }
+          if (rp.life <= 0) { this.scene.remove(rp.mesh); if (rp.mesh.material) rp.mesh.material.dispose(); this.ripples.splice(i, 1); }
         }
         for (let i = this.splashes.length - 1; i >= 0; i--) {
           const sp = this.splashes[i]; sp.life -= dt; sp.vel.y -= 18 * dt;
           sp.mesh.position.addScaledVector(sp.vel, dt);
-          sp.mesh.material.opacity = Math.max(0, sp.life);
+          sp.mesh.scale.setScalar(Math.max(0.05, sp.life * 1.4));
           if (sp.life <= 0) { this.scene.remove(sp.mesh); this.splashes.splice(i, 1); }
         }
         return;
@@ -634,6 +663,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.waterMat.map.offset.x = (t * 0.032) % 1;
       this.waterMat.map.offset.y = -(t * 0.038) % 1;
 
+      if (waterTick) {
       const posAttr = this.waterGeo.attributes.position;
       const arr = posAttr.array;
       const base = this.baseVerts;
@@ -650,6 +680,7 @@ window.KALUPUR = window.KALUPUR || {};
         arr[i + 1] = wl + amp * (w1 + w2 + w3);
       }
       posAttr.needsUpdate = true;
+      }
 
       // Apply Buoyancy & Drift to All Vehicles (Idle Watercraft, Parked Cars, Traffic, Police)
       for (let i = 0; i < K.Player.vehicles.length; i++) {
@@ -719,6 +750,7 @@ window.KALUPUR = window.KALUPUR || {};
         rp.mesh.position.y = this.getWaveHeight(rp.mesh.position.x, rp.mesh.position.z) + 0.05;
         if (rp.life <= 0) {
           this.scene.remove(rp.mesh);
+          if (rp.mesh.material) rp.mesh.material.dispose();
           this.ripples.splice(i, 1);
         }
       }
@@ -727,7 +759,7 @@ window.KALUPUR = window.KALUPUR || {};
         sp.life -= dt;
         sp.vel.y -= 18 * dt;
         sp.mesh.position.addScaledVector(sp.vel, dt);
-        sp.mesh.material.opacity = Math.max(0, sp.life);
+        sp.mesh.scale.setScalar(Math.max(0.05, sp.life * 1.4));
         if (sp.life <= 0) {
           this.scene.remove(sp.mesh);
           this.splashes.splice(i, 1);
