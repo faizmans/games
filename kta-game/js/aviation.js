@@ -167,6 +167,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.heli = {
         type: 'Helicopter',
         label: 'ZYRAC Air-1 Helicopter (by Faiz)',
+        city: 'ahmedabad',
         isHelicopter: true,
         color: 0xE85D04,
         mesh,
@@ -196,7 +197,7 @@ window.KALUPUR = window.KALUPUR || {};
         K.UI.showToast('Take the Metro escalator up to street level to summon ZYRAC Air-1 Helicopter!');
         return;
       }
-      if ((K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) || (K.SameerTrading && K.SameerTrading.isInsideShop(K.Player.position)) || (K.MFClinic && K.MFClinic.isInsideClinic(K.Player.position))) {
+      if ((K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) || (K.SameerTrading && K.SameerTrading.isInsideShop(K.Player.position)) || (K.MFClinic && K.MFClinic.isInsideClinic(K.Player.position)) || (K.Dubai && K.Dubai.isInsideMuseum && K.Dubai.isInsideMuseum(K.Player.position)) || (K.DubaiHospital && K.DubaiHospital.isInsideHospital(K.Player.position)) || (K.Luxury && K.Luxury.isInsideResidence(K.Player.position))) {
         K.UI.showToast('Step outside onto open ground to summon ZYRAC Air-1 Helicopter!');
         return;
       }
@@ -339,10 +340,12 @@ window.KALUPUR = window.KALUPUR || {};
       v.mesh.position.copy(v.position);
       v.mesh.rotation.set(v.pitch, v.rotationY, v.roll, 'YXZ');
 
-      this.rotorAudioTimer += dt;
-      if (this.rotorAudioTimer >= Math.max(0.11, 0.22 - this.rotorSpeed * 0.003)) {
-        this.rotorAudioTimer = 0;
-        K.AudioFX.chopperThump();
+      if (!v.isEvtol) {
+        this.rotorAudioTimer += dt;
+        if (this.rotorAudioTimer >= Math.max(0.11, 0.22 - this.rotorSpeed * 0.003)) {
+          this.rotorAudioTimer = 0;
+          K.AudioFX.chopperThump();
+        }
       }
     },
 
@@ -446,6 +449,37 @@ window.KALUPUR = window.KALUPUR || {};
         v.mesh.userData.mainRotor.rotation.y += this.rotorSpeed * dt;
         v.mesh.userData.tailRotor.rotation.x += this.rotorSpeed * 1.4 * dt;
         if (v.lightBeams) v.lightBeams.forEach((b) => (b.visible = isNight && v.lightsOn && piloted));
+      }
+
+      // Spin 6 electric rotors & auto-settle any unpiloted Dubai eVTOL Sky-Taxi in BOTH Ahmedabad and Dubai!
+      const curCity = K.World ? K.World.activeCity : 'ahmedabad';
+      const vehs = (K.Player && K.Player.vehicles) ? K.Player.vehicles : [];
+      for (let i = 0; i < vehs.length; i++) {
+        const ev = vehs[i];
+        if (!ev.isEvtol || (ev.city || 'ahmedabad') !== curCity) continue;
+        const piloted = K.Player.currentVehicle === ev;
+        const gInfo = K.Riverfront ? K.Riverfront.getGroundInfo(ev.position.x, ev.position.z, ev.position.y) : { y: 0 };
+        const minY = Math.max(0, gInfo.y);
+        if (!piloted) {
+          if (ev.position.y > minY + 0.05) {
+            ev.vy = Math.max(-9, (ev.vy || 0) - 8 * dt);
+            ev.position.y = Math.max(minY, ev.position.y + ev.vy * dt);
+            ev.vel.multiplyScalar(Math.pow(0.4, dt));
+            ev.position.x += ev.vel.x * dt;
+            ev.position.z += ev.vel.z * dt;
+            ev.mesh.position.copy(ev.position);
+          } else {
+            ev.position.y = minY; ev.vy = 0; ev.pitch *= 0.9; ev.roll *= 0.9;
+            ev.mesh.position.copy(ev.position);
+            ev.mesh.rotation.set(ev.pitch, ev.rotationY, ev.roll, 'YXZ');
+          }
+        }
+        if (ev.evtolRotors) {
+          const rSpd = (piloted || ev.position.y > minY + 0.5) ? 26.0 : 2.2;
+          for (let r = 0; r < ev.evtolRotors.length; r++) {
+            ev.evtolRotors[r].rotation.y += dt * rSpd * (r % 2 === 0 ? 1 : -1);
+          }
+        }
       }
     }
   };

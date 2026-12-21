@@ -220,7 +220,7 @@ window.KALUPUR = window.KALUPUR || {};
         if (lv > 0 && targetContainer) {
           const tex = K.Textures.makeCanvasTexture(384, 72, (ctx, W, H) => {
             ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-            ctx.beginPath(); ctx.roundRect(6, 6, W - 12, H - 12, 14); ctx.fill();
+            ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(6, 6, W - 12, H - 12, 14); else ctx.rect(6, 6, W - 12, H - 12); ctx.fill();
             ctx.strokeStyle = '#E29B47'; ctx.lineWidth = 4; ctx.stroke();
             ctx.fillStyle = '#FACC15';
             ctx.font = 'bold 24px "Space Grotesk", sans-serif';

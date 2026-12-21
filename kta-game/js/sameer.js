@@ -347,18 +347,40 @@ window.KALUPUR = window.KALUPUR || {};
       });
     },
 
-    sayShopper(sh, text, dur = 3.2) {
+    sayShopper(sh, text, dur = 3.6) {
       if (!sh || sh.isDead || sh._inAmbulance || sh._inClinicBed) return;
       if (sh.speechSprite) {
         if (K.Perf) K.Perf.disposeObject(sh.speechSprite); else sh.rig.root.remove(sh.speechSprite);
         sh.speechSprite = null;
       }
-      const sp = K.Textures.createSpeechSprite(text);
-      sp.scale.set(3.2, 0.56, 1);
-      sp.position.set(0, 2.32, 0);
+      const sp = K.Textures.createSpeechSprite(text, {
+        speaker: (sh.spec && sh.spec.name) ? sh.spec.name.split('(')[0].trim() : 'CUSTOMER',
+        bg: '#FFF7E4',
+        accent: '#F59E0B'
+      });
+      sp.scale.set(3.45, 0.96, 1);
+      sp.position.set(0, 2.52, 0);
       sh.rig.root.add(sp);
       sh.speechSprite = sp;
       sh.speechTimer = dur;
+    },
+
+    sayOwner(text, dur = 3.8) {
+      if (!this.ownerRig || !this.ownerRig.root || !text) return;
+      if (this.ownerSpeechSprite) {
+        if (K.Perf) K.Perf.disposeObject(this.ownerSpeechSprite); else this.ownerRig.root.remove(this.ownerSpeechSprite);
+        this.ownerSpeechSprite = null;
+      }
+      const sp = K.Textures.createSpeechSprite(text, {
+        speaker: 'SAMEER BHAI',
+        bg: '#FFF7E4',
+        accent: '#F59E0B'
+      });
+      sp.scale.set(3.5, 0.96, 1);
+      sp.position.set(0, 2.74, 0);
+      this.ownerRig.root.add(sp);
+      this.ownerSpeechSprite = sp;
+      this.ownerSpeechTimer = dur;
     },
 
     spawnSalePop(amount) {
@@ -394,6 +416,7 @@ window.KALUPUR = window.KALUPUR || {};
       }
       if (K.AudioFX) K.AudioFX.cash();
       this.spawnSalePop(item.price);
+      this.sayOwner(`Fresh ${item.cat} packed! Shukriya bhai!`, 3.6);
       if (K.UI) {
         K.UI.saveGame();
         K.UI.showToast(`Bought ${item.name} (-₹${item.price}) from Sameer Trading!`);
@@ -459,6 +482,13 @@ window.KALUPUR = window.KALUPUR || {};
       if (this.ownerRig) {
         this.ownerRig.leftArm.shoulder.rotation.x = Math.sin(t * 2.1) * 0.06;
         this.ownerRig.rightArm.shoulder.rotation.x = -Math.sin(t * 2.1) * 0.06;
+        if (this.ownerSpeechTimer > 0) {
+          this.ownerSpeechTimer -= dt;
+          if (this.ownerSpeechTimer <= 0 && this.ownerSpeechSprite) {
+            if (K.Perf) K.Perf.disposeObject(this.ownerSpeechSprite); else this.ownerRig.root.remove(this.ownerSpeechSprite);
+            this.ownerSpeechSprite = null;
+          }
+        }
       }
 
       for (let i = this.salePops.length - 1; i >= 0; i--) {

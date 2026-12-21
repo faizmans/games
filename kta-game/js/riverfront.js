@@ -102,7 +102,11 @@ window.KALUPUR = window.KALUPUR || {};
     // Universal 3D Ground Elevation & Slope Query (Supports Ahmedabad Overpasses AND Dubai Peninsula!)
     getGroundInfo(x, z, currentY = 0) {
       if (K.World && K.World.isDubai() && K.Dubai) return K.Dubai.getGroundInfo(x, z, currentY);
-      // 0A. ZYRAC HQ Rooftop Helipad (y = 14.48m)
+      // 0A. ZYRAC HQ Rooftop Helipad (y = 14.48m) & Kalupur Rooftop Loft (y = 18.0m / 23.4m)
+      if (K.Luxury && K.Luxury.getGroundInfo) {
+        const lRes = K.Luxury.getGroundInfo('ahmedabad', x, z, currentY);
+        if (lRes) return lRes;
+      }
       if (K.Zyrac && K.Zyrac.getRooftopInfo) {
         const roof = K.Zyrac.getRooftopInfo(x, z, currentY);
         if (roof) return roof;

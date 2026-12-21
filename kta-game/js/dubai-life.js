@@ -345,7 +345,7 @@ window.KALUPUR = window.KALUPUR || {};
     spawnTraditionalEmiratiCrowds(g) {
       if (!K.Dubai) return;
       const hubs = [
-        { cx: 56,   cz: 8,    r: 18, count: 9 },  // Burj Khalifa & Fountain Promenade
+        { cx: 52,   cz: -14,  r: 12, count: 9 },  // Burj Khalifa North Promenade (clear of Fountain & Tower!)
         { cx: 132,  cz: 18,   r: 16, count: 8 },  // The Dubai Mall Fashion Ave Valet
         { cx: -22,  cz: -128, r: 14, count: 6 },  // Museum of the Future Plaza
         { cx: 125,  cz: -326, r: 16, count: 6 },  // Dubai Frame · Zabeel Park
@@ -412,6 +412,7 @@ window.KALUPUR = window.KALUPUR || {};
       const geo = new THREE.SphereGeometry(0.46, 6, 6);
       const mat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF });
       const inst = new THREE.InstancedMesh(geo, mat, DRONE_COUNT);
+      inst.frustumCulled = false; // Prevent r128 origin bounding-sphere culling when looking toward Burj Lake!
       inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       inst.visible = false;
       const cTmp = new THREE.Color();
@@ -517,6 +518,7 @@ window.KALUPUR = window.KALUPUR || {};
       const sign = T.createShopBoard('XLINE DUBAI MARINA ZIPLINE', 'FLY OVER MARINA WATER AT 78 KM/H [T]', '#090D16', '#E85D04', 10.5, 1.85);
       sign.position.set(0, 4.6, 2.5); tower.add(sign);
       g.add(tower);
+      K.Physics.addStaticCircle(ZIP_START.x, ZIP_START.z, 1.55, ZIP_START.y + 1.0);
 
       // Physical Steel Zipline Cable stretching from Tower Deck down to Marina Pier!
       const dir = ZIP_END.clone().sub(ZIP_START);
@@ -535,6 +537,8 @@ window.KALUPUR = window.KALUPUR || {};
       if (K.Superheroes) K.Superheroes.isFlying = false;
       this.ziplineActive = true;
       this.ziplineT = 0;
+      if (K.UI && K.UI.touchInput) K.UI.touchInput.fire = false;
+      if (K.Weapons) { K.Weapons.reloadTimer = 0; K.Weapons.syncHeldMeshes(); K.Weapons.syncHUD(); }
       K.Player.position.copy(ZIP_START);
       K.Player.vel.set(0, 0, 0); K.Player.vy = 0;
       if (K.AudioFX) K.AudioFX.fountainChime();
@@ -588,6 +592,8 @@ window.KALUPUR = window.KALUPUR || {};
       const sign = T.createShopBoard('AL QUDRA DESERT SAFARI CAMP', 'ARABIC QAHWA & 6-RING DUNE RALLY (+₹650) [T]', '#1B1108', '#FACC15', 14.5, 2.3);
       sign.position.set(0, 4.8, 9.5); camp.add(sign);
       g.add(camp);
+      K.Physics.addStaticCircle(CAMP_X, CAMP_Z + 4.2, 1.45, gy + 3.0);
+      if (K.Physics.addVehicleOnlyBox) K.Physics.addVehicleOnlyBox(CAMP_X, CAMP_Z - 3.5, 11.6, 10.6, gy + 5.5);
 
       // Golden Checkpoint Ring Mesh for the 6-Ring Desert Dune Rally!
       const rMesh = new THREE.Mesh(
@@ -702,6 +708,31 @@ window.KALUPUR = window.KALUPUR || {};
       return !!(K.World && K.World.isDubai()) && Math.hypot(pos.x - CAMP_X, pos.z - CAMP_Z) < 18;
     },
 
+    resetActivities(clearSkyShow = false) {
+      if (this.ziplineActive) {
+        this.ziplineActive = false;
+        if (K.Player && K.Player.rig) K.Player.rig.body.rotation.x = 0;
+        if (K.Weapons) { K.Weapons.syncHeldMeshes(); K.Weapons.syncHUD(); }
+      }
+      if (this.rallyActive) {
+        this.rallyActive = false;
+        if (this.rallyRingMesh) this.rallyRingMesh.visible = false;
+        if (K.Map) K.Map.clearWaypoint();
+      }
+      if (clearSkyShow) {
+        this.droneShowActive = false;
+        if (this.droneMesh) this.droneMesh.visible = false;
+        for (let i = this.fireworkRockets.length - 1; i >= 0; i--) {
+          if (this.root && this.fireworkRockets[i].mesh) this.root.remove(this.fireworkRockets[i].mesh);
+        }
+        this.fireworkRockets = [];
+        for (let i = this.fireworkSparks.length - 1; i >= 0; i--) {
+          if (this.root && this.fireworkSparks[i].mesh) this.root.remove(this.fireworkSparks[i].mesh);
+        }
+        this.fireworkSparks = [];
+      }
+    },
+
     update(dt, t, isNight) {
       if (!this.built || !(K.World && K.World.isDubai())) return;
 
@@ -810,6 +841,7 @@ window.KALUPUR = window.KALUPUR || {};
           if (K.Player.rig) K.Player.rig.body.rotation.x = 0;
           K.Player.position.set(ZIP_END.x, 0.15, ZIP_END.z);
           K.Player.isGrounded = true;
+          if (K.Weapons) { K.Weapons.syncHeldMeshes(); K.Weapons.syncHUD(); }
           K.Player.cash += 350;
           if (K.AudioFX) K.AudioFX.missionComplete();
           if (K.UI) {
@@ -916,9 +948,13 @@ window.KALUPUR = window.KALUPUR || {};
           if (!c.isEmirati || c.isDead || c.knockdownTimer > 0) continue;
           const d = Math.hypot(c.pos.x - K.Player.position.x, c.pos.z - K.Player.position.z);
           if (d < 15 && !c.speechSprite) {
-            const sp = K.Textures.createSpeechSprite(EMIRATI_CHATTER[Math.floor(Math.random() * EMIRATI_CHATTER.length)]);
-            sp.scale.set(3.2, 0.54, 1); sp.position.set(0, 2.34, 0);
-            c.rig.root.add(sp); c.speechSprite = sp; c.speechTimer = 3.5;
+            const sp = K.Textures.createSpeechSprite(EMIRATI_CHATTER[Math.floor(Math.random() * EMIRATI_CHATTER.length)], {
+              speaker: 'DUBAI LOCAL',
+              bg: '#FFF7E4',
+              accent: '#FACC15'
+            });
+            sp.scale.set(3.45, 0.96, 1); sp.position.set(0, 2.52, 0);
+            c.rig.root.add(sp); c.speechSprite = sp; c.speechTimer = 3.8;
             break;
           }
         }

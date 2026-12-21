@@ -91,6 +91,7 @@ window.KALUPUR = window.KALUPUR || {};
     triggerWasted(reason) {
       if (this.droneActive) this.toggleDrone(false);
       if (K.UI && K.UI.touchInput) K.UI.touchInput.fire = false;
+      if (K.DubaiLife && K.DubaiLife.resetActivities) K.DubaiLife.resetActivities(false);
       if (K.Player.currentVehicle) K.Player.toggleVehicle();
       if (K.Weapons) K.Weapons.syncHUD();
       if (K.Multiplayer && K.Multiplayer.ridingAsPassenger) K.Multiplayer.exitPassenger();
@@ -102,8 +103,8 @@ window.KALUPUR = window.KALUPUR || {};
       const desc = document.getElementById('wasted-desc');
       if (desc) {
         desc.textContent = inDubai
-          ? `${reason} Discharged from Dubai Healthcare Boulevard Clinic. Medical bill: ₹${bill}`
-          : `${reason} Treated by Doctor & Compounder at MF Clinic (Kalupur Tower). Bill: ₹${bill}`;
+          ? `${reason} Treated by Dr. Nadia & Paramedic Tariq at Dubai Healthcare Blvd Hospital (ER 998). Bill: ₹${bill}`
+          : `${reason} Treated by Doctor & Compounder at FM / MF Hospital (Kalupur Tower). Bill: ₹${bill}`;
       }
       if (K.UI && K.UI.haptic) K.UI.haptic([35, 30, 50]);
       document.getElementById('wasted-overlay').classList.remove('d-none');
@@ -115,13 +116,13 @@ window.KALUPUR = window.KALUPUR || {};
       document.getElementById('wasted-overlay').classList.add('d-none');
       const inDubai = !!(K.World && K.World.isDubai());
       const sp = inDubai
-        ? (K.DUBAI_SPAWN_POINTS['Burj Khalifa'] || { x: 52, z: 4 })
-        : (K.SPAWN_POINTS['MF Clinic (Kalupur Tower)'] || K.SPAWN_POINTS['Civil Hospital']);
+        ? (K.DUBAI_SPAWN_POINTS['Dubai Hospital'] || { x: 186, z: -69 })
+        : (K.SPAWN_POINTS['FM / MF Hospital (Kalupur Tower)'] || K.SPAWN_POINTS['Civil Hospital']);
       K.Player.teleport(sp.x, sp.z);
       K.UI.saveGame();
       K.UI.showToast(inDubai
-        ? 'Discharged at Burj Khalifa Medical Plaza — Full Health restored!'
-        : 'Treated & discharged at MF Clinic (Kalupur Tower) — Full Health restored!');
+        ? 'Treated & discharged at Dubai Healthcare Blvd Hospital (ER 998) — Full Health restored!'
+        : 'Treated & discharged at FM / MF Hospital (Kalupur Tower) — Full Health restored!');
     },
 
     // Throw Sutli Bomb / Firecracker Distraction to Lure Police Away!
@@ -224,7 +225,7 @@ window.KALUPUR = window.KALUPUR || {};
         K.UI.showToast('Step outside the Underground Metro to fly the Mini-Drone!');
         return;
       }
-      if (next && ((K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) || (K.SameerTrading && K.SameerTrading.isInsideShop(K.Player.position)) || (K.MFClinic && K.MFClinic.isInsideClinic(K.Player.position)))) {
+      if (next && ((K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) || (K.SameerTrading && K.SameerTrading.isInsideShop(K.Player.position)) || (K.MFClinic && K.MFClinic.isInsideClinic(K.Player.position)) || (K.Dubai && K.Dubai.isInsideMuseum && K.Dubai.isInsideMuseum(K.Player.position)) || (K.DubaiHospital && K.DubaiHospital.isInsideHospital(K.Player.position)) || (K.Luxury && K.Luxury.isInsideResidence(K.Player.position)))) {
         K.UI.showToast('Step outside into the open air to launch the Mini-Drone!');
         return;
       }

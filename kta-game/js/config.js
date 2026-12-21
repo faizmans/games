@@ -89,7 +89,8 @@ window.KALUPUR = window.KALUPUR || {};
     { id: 'balvatika', name: 'Balvatika Glass Tower', area: 'Balvatika Glass Tower · Kankaria', x: 166, z: 376, spawnX: 184, spawnZ: 368, color: '#F472B6', desc: 'Illuminated glass observation tower on Kankaria Lake SW rim' },
     { id: 'gokart', name: 'Kankaria Go-Karting Arena', area: 'Kankaria Go-Karting Arena', x: 408, z: 282, spawnX: 374, spawnZ: 282, color: '#F97316', desc: 'Drivable ZYRAC Turbo Go-Karts & 3-Lap Time Trial (+₹500)!' },
     { id: 'amd_airport', name: 'SVPI Airport Express Gate (Fly to Dubai!)', area: 'SVPI Airport Gate · AMD → DXB', x: 166, z: -146, spawnX: 152, spawnZ: -146, color: '#4ADE80', desc: 'Board a direct flight from Kalupur (AMD) to Dubai (DXB) & Air-Cargo your KTR Turbo Rixa [T]!' },
-    { id: 'mf_clinic', name: 'MF Clinic (Doctor, Compounder & Ambulance)', area: 'MF Clinic · Near Kalupur Tower', x: 2, z: -40, spawnX: 2, spawnZ: -49, color: '#22C55E', desc: 'Walkable 24×7 emergency clinic near Kalupur Tower with female Doctor & Compounder (black outfit) + live Ambulance rescue & treatment!' },
+    { id: 'mf_clinic', name: 'FM / MF Hospital (Doctor, Compounder & 108 Ambulance)', area: 'FM / MF Hospital · Near Kalupur Tower', x: 2, z: -40, spawnX: 2, spawnZ: -49, color: '#22C55E', desc: 'Walkable 24×7 enhanced hospital near Kalupur Tower — 3 ICU beds, female Doctor & black-outfit Compounder, live comic chat & 108 Ambulance rescue!' },
+    { id: 'kalupur_loft', name: 'Kalupur Tower Rooftop Loft (Buyable)', area: 'Kalupur Tower Rooftop Loft', x: -48, z: -56, spawnX: -48, spawnZ: -45, color: '#D4AF37', desc: 'Buyable glass rooftop loft overlooking Kalupur Tower — 3-Car Rotating Turntable, Luxury Wardrobe, Weapon Rack & Safe [T]!' },
     { id: 'zyrac', name: 'ZYRAC Software HQ (by Faiz)', area: 'ZYRAC Studio & AI Lab · Kalupur', x: 24, z: -40, spawnX: 14, spawnZ: -36, color: '#38BDF8', desc: 'Software firm by Faiz (zyrac.in) — press T to ship Client Sprints (+₹300) & drive ZYRAC Edition GT!' },
     { id: 'atal', name: 'Atal Foot Overbridge', area: 'Atal Bridge · Sabarmati Riverfront', x: -350, z: 22, spawnX: -252, spawnZ: 22, color: '#38BDF8', desc: 'Iconic kite-truss glass-floor bridge — press T for Fountain & Kite Show, L for LED Modes!' },
     { id: 'riverfront_east', name: 'Sabarmati Riverfront East', area: 'Sabarmati Riverfront · East Promenade', x: -252, z: 22, spawnX: -244, spawnZ: 22, color: '#06B6D4', desc: 'Two-tier riverside promenade, palm boulevard & Marina Jetty' },
@@ -120,8 +121,9 @@ window.KALUPUR = window.KALUPUR || {};
     'Kankaria Go-Karts': { x: 374, z: 282 },
     'Ahmedabad Metro': { x: 184, z: 82 },
     'Kalupur Tower': { x: -14, z: -54 },
-    'MF Clinic (Kalupur Tower)': { x: 2, z: -49 },
+    'FM / MF Hospital (Kalupur Tower)': { x: 2, z: -49 },
     'Sameer Trading (Bakery)': { x: -46, z: -77 },
+    'Kalupur Rooftop Loft': { x: -48, z: -45 },
     'Atal Bridge': { x: -252, z: 22 },
     'Sabarmati Riverfront': { x: -244, z: 42 },
     'Flower Park (West)': { x: -460, z: 22 },
@@ -325,6 +327,7 @@ window.KALUPUR = window.KALUPUR || {};
 
   K.DUBAI_LANDMARKS = [
     { id: 'dxb_burj', name: 'Burj Khalifa · Levels 124 / 148 / 154', area: 'Downtown Dubai · Burj Khalifa', x: 88, z: 4, spawnX: 54, spawnZ: 4, color: '#38BDF8', desc: 'World’s tallest tower (828m scale) — ride high-speed lift all the way to Level 154 Summit [T] & BASE-jump, [I] for LED Show!' },
+    { id: 'dxb_penthouse', name: 'Burj-View Sky Penthouse (Buyable)', area: 'Downtown Dubai · Burj-View Penthouse', x: 46, z: 102, spawnX: 46, spawnZ: 88, color: '#D4AF37', desc: 'Buyable 58m glass-walled sky penthouse overlooking Burj Khalifa — 3-Car Turntable, Luxury Wardrobe, Weapon Rack & Safe [T]!' },
     { id: 'dxb_mall', name: 'The Dubai Mall & Supercar Valet', area: 'Downtown Dubai · The Dubai Mall', x: 162, z: 18, spawnX: 135, spawnZ: 18, color: '#F59E0B', desc: 'Fashion Avenue grand facade & luxury valet lined with Porsche, Lamborghini, Ferrari, Bugatti & Rolls-Royce!' },
     { id: 'dxb_fountain', name: 'Dubai Fountain & Burj Lake', area: 'Downtown Dubai · Fountain Lake', x: 52, z: 34, spawnX: 34, spawnZ: 34, color: '#22D3EE', desc: 'Choreographed musical water-jet show at the foot of Burj Khalifa — press T to launch!' },
     { id: 'dxb_motf', name: 'Museum of the Future (Walkable 2071)', area: 'Sheikh Zayed Rd · Museum of the Future', x: -42, z: -128, spawnX: -14, spawnZ: -128, color: '#E2E8F0', desc: 'Exact brushed-steel Arabic calligraphy torus on green mound — walk inside the 2071 holographic atrium [T]!' },
@@ -333,6 +336,7 @@ window.KALUPUR = window.KALUPUR || {};
     { id: 'dxb_palm', name: 'Palm Jumeirah & Atlantis The Palm', area: 'Palm Jumeirah · Atlantis Crescent', x: -428, z: -10, spawnX: -378, spawnZ: -10, color: '#FB7185', desc: 'Sweeping Arabian Gulf causeway, luxury villa fronds & coral-pink Atlantis Royal Arch resort!' },
     { id: 'dxb_marina', name: 'Dubai Marina, JBR Beach & Ain Wheel', area: 'Dubai Marina · JBR Beachfront', x: -165, z: 210, spawnX: -105, spawnZ: 210, color: '#F472B6', desc: 'Golden sand beach, giant Ain Dubai Wheel & Marina Pier with Superyacht, Jet Ski & Speedboat!' },
     { id: 'dxb_zyrac', name: 'ZYRAC Global · Dubai Hub', area: 'ZYRAC Global · Sheikh Zayed Rd', x: -34, z: 48, spawnX: -12, spawnZ: 48, color: '#E85D04', desc: 'ZYRAC Software Engineering Studio international showcase on SZR (zyrac.in · @zyrac__)' },
+    { id: 'dxb_hospital', name: 'Dubai Healthcare Blvd Hospital (ER 998)', area: 'Dubai Healthcare Blvd · ER 998', x: 186, z: -80, spawnX: 186, spawnZ: -69, color: '#22C55E', desc: 'Walkable 24×7 Dubai emergency hospital — Dr. Nadia, Paramedic Tariq, 2 live ICU beds, comic chat & rescuing 998 Ambulance!' },
     { id: 'dxb_souk', name: 'Deira Gold Souk & Karak Chai', area: 'Deira Gold Souk · Old Dubai', x: 256, z: -40, spawnX: 234, spawnZ: -40, color: '#FACC15', desc: '24K gold arcades & hot Karak Chai / Shawarma (AED 5 / ₹125 to restore HP & Armor)!' },
     { id: 'dxb_airport', name: 'DXB Terminal 3 (Fly to Kalupur)', area: 'DXB Airport · Terminal 3', x: 265, z: -235, spawnX: 245, spawnZ: -235, color: '#4ADE80', desc: 'International arrivals, KTR Rixa Air-Cargo Bay & Free Return Flight to Kalupur [T]!' },
     { id: 'dxb_metro', name: 'Dubai Metro (Red Line Elevated)', area: 'Burj Khalifa / SZR Metro Viaduct', x: -12, z: 0, spawnX: -4, spawnZ: 0, color: '#EF4444', desc: 'Walk up the glowing ramp onto the elevated Red Line viaduct to drive the 3-Car Dubai Metro!' },
@@ -344,6 +348,7 @@ window.KALUPUR = window.KALUPUR || {};
   K.DUBAI_SPAWN_POINTS = {
     'DXB Terminal 3': { x: 245, z: -235 },
     'Burj Khalifa': { x: 54, z: 4 },
+    'Burj-View Penthouse': { x: 46, z: 88 },
     'Dubai Mall': { x: 135, z: 18 },
     'Burj Al Arab': { x: -252, z: -185 },
     'Dubai Frame': { x: 125, z: -318 },
@@ -351,6 +356,7 @@ window.KALUPUR = window.KALUPUR || {};
     'Palm Jumeirah': { x: -378, z: -10 },
     'Dubai Marina': { x: -105, z: 210 },
     'Deira Gold Souk': { x: 234, z: -40 },
+    'Dubai Hospital': { x: 186, z: -69 },
     'Marina Zipline': { x: -92, z: 152 },
     'Al Qudra Safari Camp': { x: 415, z: 228 }
   };

@@ -34,7 +34,7 @@ window.KALUPUR = window.KALUPUR || {};
 
   // Walkable ramps from SZR sidewalk (x=-4, y=0) up to Elevated Dubai Metro Stations (x=-12, y=7.5m)
   const METRO_STATIONS = [
-    { id: 'dxb_metro_ap', name: 'DXB Airport Metro', z: -205 },
+    { id: 'dxb_metro_ap', name: 'DXB Airport Metro', z: -235 },
     { id: 'dxb_metro_burj', name: 'Burj Khalifa / Dubai Mall Metro', z: 0 },
     { id: 'dxb_metro_marina', name: 'Dubai Marina Metro', z: 165 }
   ];
@@ -113,7 +113,6 @@ window.KALUPUR = window.KALUPUR || {};
 
     build(dubaiRoot) {
       if (this.built) return;
-      this.built = true;
       this.root = dubaiRoot;
       this.burjLedMats = [];
       this.lampHalos = [];
@@ -122,25 +121,54 @@ window.KALUPUR = window.KALUPUR || {};
       this.trafficVehicles = [];
       this.citizens = [];
 
-      // Switch Physics & RoadGraph cleanly to Dubai bank while constructing colliders!
       K.Physics.loadBank('dubai');
       K.RoadGraph.init(K.DUBAI_ROADS, 'dubai', 'RHD');
 
-      this.buildTerrainSeaAndBeaches(dubaiRoot);
-      this.buildDubaiRoads(dubaiRoot);
-      this.buildBurjKhalifaAndFountain(dubaiRoot);
-      this.buildDubaiMallAndValet(dubaiRoot);
-      this.buildMuseumOfTheFutureAndSkyline(dubaiRoot);
-      this.buildBurjAlArabIsland(dubaiRoot);
-      this.buildDubaiFrameZabeel(dubaiRoot);
-      this.buildElevatedDubaiMetro(dubaiRoot);
-      this.buildPalmJumeirahAndArchHotel(dubaiRoot);
-      this.buildMarinaJBRAndAinWheel(dubaiRoot);
-      this.buildDeiraGoldSoukAndKarak(dubaiRoot);
-      this.buildDxbAirportTerminal(dubaiRoot);
-      this.spawnDubaiVehiclesAndTraffic(dubaiRoot);
-      this.spawnDubaiCrowds(dubaiRoot);
-      if (K.DubaiLife) K.DubaiLife.build(dubaiRoot);
+      const steps = [
+        ['terrain',   () => this.buildTerrainSeaAndBeaches(dubaiRoot)],
+        ['roads',     () => this.buildDubaiRoads(dubaiRoot)],
+        ['burj',      () => this.buildBurjKhalifaAndFountain(dubaiRoot)],
+        ['mall',      () => this.buildDubaiMallAndValet(dubaiRoot)],
+        ['motf',      () => this.buildMuseumOfTheFutureAndSkyline(dubaiRoot)],
+        ['burjArab',  () => this.buildBurjAlArabIsland(dubaiRoot)],
+        ['frame',     () => this.buildDubaiFrameZabeel(dubaiRoot)],
+        ['metro',     () => this.buildElevatedDubaiMetro(dubaiRoot)],
+        ['palm',      () => this.buildPalmJumeirahAndArchHotel(dubaiRoot)],
+        ['marina',    () => this.buildMarinaJBRAndAinWheel(dubaiRoot)],
+        ['deira',     () => this.buildDeiraGoldSoukAndKarak(dubaiRoot)],
+        ['airport',   () => this.buildDxbAirportTerminal(dubaiRoot)],
+        ['vehicles',  () => this.spawnDubaiVehiclesAndTraffic(dubaiRoot)],
+        ['crowds',    () => this.spawnDubaiCrowds(dubaiRoot)],
+        ['dubaiLife', () => { if (K.DubaiLife) K.DubaiLife.build(dubaiRoot); }],
+        ['penthouse', () => { if (K.Luxury) K.Luxury.buildDubai(dubaiRoot); }],
+        ['hospital',  () => { if (K.DubaiHospital) K.DubaiHospital.build(dubaiRoot); }]
+      ];
+      for (let i = 0; i < steps.length; i++) {
+        try { steps[i][1](); } catch (err) { console.error(`Dubai.build [${steps[i][0]}] error:`, err); }
+      }
+
+      if (K.Perf) {
+        if (K.Perf.optimizeSceneShadows) K.Perf.optimizeSceneShadows(dubaiRoot);
+        if (K.Perf.optimizeMaterialsForMobile) K.Perf.optimizeMaterialsForMobile(dubaiRoot);
+        if (K.Perf.freezeStaticMatrices) {
+          const dyn = [this.seaMesh, this.ainWheel, this.motfHolo, this.burjBeacon, this.burjBeaconHalo];
+          if (this.metroTrain) dyn.push(this.metroTrain.mesh);
+          if (this.yacht) dyn.push(this.yacht.mesh);
+          this.trafficVehicles.forEach((v) => dyn.push(v.mesh));
+          this.citizens.forEach((c) => dyn.push(c.rig && c.rig.root));
+          (K.Player.vehicles || []).forEach((v) => { if (v.city === 'dubai') dyn.push(v.mesh); });
+          if (K.DubaiLife) {
+            dyn.push(K.DubaiLife.droneMesh, K.DubaiLife.campFlame, K.DubaiLife.rallyRingMesh);
+            if (K.DubaiLife.falcon) dyn.push(K.DubaiLife.falcon.group);
+          }
+          if (K.Luxury && K.Luxury.dubaiTurntables) K.Luxury.dubaiTurntables.forEach((tt) => dyn.push(tt.pivot));
+          if (K.DubaiHospital) {
+            dyn.push(K.DubaiHospital.consultRing, K.DubaiHospital.roofBeacon, K.DubaiHospital.doctor && K.DubaiHospital.doctor.rig.root, K.DubaiHospital.medic && K.DubaiHospital.medic.rig.root, K.DubaiHospital.ambulance && K.DubaiHospital.ambulance.mesh);
+          }
+          K.Perf.freezeStaticMatrices(dubaiRoot, dyn);
+        }
+      }
+      this.built = true;
     },
 
     // 1. Coastal Peninsula Ground, Golden JBR Sand Beach, Rolling Desert Rim Dunes & Arabian Gulf Water!
@@ -471,8 +499,10 @@ window.KALUPUR = window.KALUPUR || {};
       burjSign.position.set(-20.5, 5.8, 0); burjSign.rotation.y = -Math.PI / 2; bGrp.add(burjSign);
 
       g.add(bGrp);
-      // Height-aware Burj collider (y <= 122m) so all 3 observation decks (128m, 160m, 198m) are 100% walkable!
+      // Stepped Height-Aware Burj Colliders: Outer Tower (y<=122m) + Tapered Central Steel Core Shaft (y<=158m & y<=240m) so players cannot walk through the center spire!
       K.Physics.addStaticCircle(BURJ_X, BURJ_Z, 16.5, 122.0);
+      K.Physics.addStaticCircle(BURJ_X, BURJ_Z, 4.4, 158.0);
+      K.Physics.addStaticCircle(BURJ_X, BURJ_Z, 2.8, 240.0);
 
       // === DUBAI FOUNTAIN & BURJ LAKE (x: 52, z: 32) ===
       const lakeMat = new THREE.MeshStandardMaterial({
@@ -540,11 +570,14 @@ window.KALUPUR = window.KALUPUR || {};
         new THREE.MeshBasicMaterial({ color: 0xFACC15, transparent: true, opacity: 0.52 })
       );
       dnaPillar.position.set(-4.5, 2.4, -3.5); mGrp.add(dnaPillar);
-      const spacePod = new THREE.Mesh(
-        new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.85, 1.8, 6, 12) : new THREE.CylinderGeometry(0.85, 0.85, 2.8, 12),
-        new THREE.MeshStandardMaterial({ color: 0xE2E8F0, metalness: 0.82, roughness: 0.18 })
-      );
-      spacePod.position.set(-4.5, 1.8, 3.8); mGrp.add(spacePod);
+      // OSS Hope 2071 Space Capsule (100% Three.js r128 safe: Cylinder + Rounded Dome Caps!)
+      const podMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, metalness: 0.82, roughness: 0.18 });
+      const spacePod = new THREE.Group();
+      spacePod.position.set(-4.5, 1.8, 3.8);
+      const podBody = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.6, 12), podMat);
+      const podTop = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 8), podMat); podTop.position.y = 0.8;
+      const podBot = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 8), podMat); podBot.position.y = -0.8;
+      spacePod.add(podBody, podTop, podBot); mGrp.add(spacePod);
 
       // Exact 1,024-Panel Stainless Steel Facade Texture with Glowing Arabic Calligraphy Quotes!
       const motfTex = T.makeCanvasTexture(1024, 512, (ctx, W, H) => {
@@ -792,23 +825,23 @@ window.KALUPUR = window.KALUPUR || {};
       const domeMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, metalness: 0.72, roughness: 0.20 });
       const cyanLed = new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
 
-      // Continuous Elevated Viaduct Deck along x = -12 (z: -265 -> 255, y = 7.5m)
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.75, 520), concMat);
-      deck.position.set(METRO_X, METRO_Y - 0.38, -5); deck.castShadow = true; deck.receiveShadow = true; g.add(deck);
+      // Continuous Elevated Viaduct Deck along x = -12 (z: -285 -> 265, y = 7.5m)
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.75, 550), concMat);
+      deck.position.set(METRO_X, METRO_Y - 0.38, -10); deck.castShadow = true; deck.receiveShadow = true; g.add(deck);
 
       // Steel Rails + Side Parapets
       [METRO_X - 1.1, METRO_X + 1.1].forEach((rx) => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 520), railMat);
-        rail.position.set(rx, METRO_Y + 0.08, -5); g.add(rail);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 550), railMat);
+        rail.position.set(rx, METRO_Y + 0.08, -10); g.add(rail);
       });
       [METRO_X - 3.3, METRO_X + 3.3].forEach((px) => {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 520), concMat);
-        wall.position.set(px, METRO_Y + 0.45, -5); g.add(wall);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 550), concMat);
+        wall.position.set(px, METRO_Y + 0.45, -10); g.add(wall);
       });
 
-      // Sculpted Concrete Viaduct Support Piers (leaving SZR cross-roads 100% open!)
-      for (let z = -255; z <= 245; z += 32) {
-        if (Math.abs(z + 10) < 16 || Math.abs(z + 210) < 16 || Math.abs(z - 150) < 16) continue;
+      // Sculpted Concrete Viaduct Support Piers (leaving ALL SZR cross-roads 100% clear!)
+      for (let z = -275; z <= 255; z += 32) {
+        if (Math.abs(z + 10) < 16 || Math.abs(z + 185) < 16 || Math.abs(z + 235) < 18 || Math.abs(z - 165) < 16) continue;
         const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, METRO_Y - 0.6, 10), concMat);
         pier.position.set(METRO_X, (METRO_Y - 0.6) * 0.5, z); pier.castShadow = true; g.add(pier);
         K.Physics.addStaticCircle(METRO_X, z, 1.25, METRO_Y - 0.8);
@@ -1172,8 +1205,10 @@ window.KALUPUR = window.KALUPUR || {};
         mesh.position.set(lp.x, 0.12, lp.z);
         g.add(mesh);
 
-        const isSuv = tpl.type === 'Luxury SUV';
-        const dSeat = isSuv ? new THREE.Vector3(-0.48, 0.92, -0.08) : new THREE.Vector3(-0.46, 0.56, -0.05);
+        const isSuv = tpl.type === 'Luxury SUV' || tpl.type === 'Rolls-Royce';
+        const dSeat = tpl.type === 'Rolls-Royce'
+          ? new THREE.Vector3(-0.50, 0.96, -0.05)
+          : isSuv ? new THREE.Vector3(-0.48, 0.92, -0.08) : new THREE.Vector3(-0.46, 0.50, -0.05);
         const driver = K.Characters.createRealisticHumanRig({ skin: '#d99b66', shirt: '#F8FAFC', pants: '#111827' });
         driver.setSeated(true); driver.root.position.copy(dSeat); mesh.add(driver.root);
 
@@ -1200,10 +1235,10 @@ window.KALUPUR = window.KALUPUR || {};
     // 11. Lightweight Living Dubai Citizens & Tourists (Burj Plaza, JBR Beach, Deira Souk)
     spawnDubaiCrowds(g) {
       const hubs = [
-        { cx: 46, cz: 10, r: 14, count: 7 },
-        { cx: -112, cz: 155, r: 14, count: 6 },
-        { cx: 215, cz: -40, r: 12, count: 6 },
-        { cx: -275, cz: -10, r: 12, count: 5 }
+        { cx: 48,   cz: -14, r: 10, count: 7 },
+        { cx: -112, cz: 195, r: 14, count: 6 },
+        { cx: 234,  cz: -40, r: 11, count: 6 },
+        { cx: -386, cz: -34, r: 10, count: 5 }
       ];
       const shirts = ['#F8FAFC', '#0EA5E9', '#E29B47', '#1E293B', '#EC4899', '#10B981'];
       let idx = 0;
@@ -1253,6 +1288,11 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     getGroundInfo(x, z, currentY = 0) {
+      // 0. Burj-View Sky Penthouse Floor (y = 58.0m) & Private Rooftop Helipad (y = 63.8m)!
+      if (K.Luxury && K.Luxury.getGroundInfo) {
+        const pRes = K.Luxury.getGroundInfo('dubai', x, z, currentY);
+        if (pRes) return pRes;
+      }
       // 1A. Burj Khalifa 3 Walkable Observation Decks (Level 154 Summit -> Level 148 SKY -> Level 124/125 At The Top!)
       const dBurj = Math.hypot(x - BURJ_X, z - BURJ_Z);
       if (currentY >= BURJ_L154_Y - 5 && dBurj <= 9.6) {
@@ -1288,7 +1328,7 @@ window.KALUPUR = window.KALUPUR || {};
       }
 
       // 3. Elevated Dubai Metro Red Line Viaduct Deck (x ∈ [-15.8, -5.5], y = 7.5m)
-      if (currentY >= 5.2 && x >= METRO_X - 3.8 && x <= METRO_X + 6.5 && z >= -265 && z <= 255) {
+      if (currentY >= 5.2 && x >= METRO_X - 3.8 && x <= METRO_X + 6.5 && z >= -285 && z <= 265) {
         return { y: METRO_Y, slopeX: 0, slopeZ: 0, surface: 'dubai_metro' };
       }
 
@@ -1428,6 +1468,10 @@ window.KALUPUR = window.KALUPUR || {};
       K.AudioFX.fountainChime();
     },
 
+    isInsideMuseum(pos) {
+      return !!(K.World && K.World.isDubai()) && pos.y < 5.6 && Math.hypot(pos.x - MOTF_X, pos.z - MOTF_Z) < 16.5;
+    },
+
     triggerMuseumTour() {
       K.AudioFX.fountainChime();
       K.UI.showToast('MUSEUM OF THE FUTURE 2071: OSS Hope Space Station, DNA Library & Future Dubai Activated!');
@@ -1446,6 +1490,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     getAreaName(x, z) {
+      if (K.DubaiHospital && K.DubaiHospital.isInsideHospital(K.Player.position)) return 'Dubai Healthcare Blvd Hospital · ER 998';
       if (K.Player.position.y > 100 && Math.hypot(x - BURJ_X, z - BURJ_Z) < 20) return 'Burj Khalifa · 142m Sky-Deck';
       if (K.Player.position.y > 5.5 && Math.abs(x - METRO_X) < 12) return 'Dubai Metro · Red Line Viaduct';
       let best = null, dMin = Infinity;
@@ -1566,12 +1611,12 @@ window.KALUPUR = window.KALUPUR || {};
                 mt.position.z = st.z + this.metroDir * 0.9;
                 this.metroWait = 4.0;
                 if (st.z >= 160) this.metroDir = -1;
-                if (st.z <= -200) this.metroDir = 1;
+                if (st.z <= -230) this.metroDir = 1;
                 break;
               }
             }
-            if (mt.position.z > 230) { mt.position.z = 230; this.metroDir = -1; }
-            if (mt.position.z < -240) { mt.position.z = -240; this.metroDir = 1; }
+            if (mt.position.z > 240) { mt.position.z = 240; this.metroDir = -1; }
+            if (mt.position.z < -265) { mt.position.z = -265; this.metroDir = 1; }
           }
           mt.mesh.position.copy(mt.position);
         }
@@ -1595,25 +1640,40 @@ window.KALUPUR = window.KALUPUR || {};
       const lodSq = Math.pow(K.Perf ? K.Perf.getProfile().lodDist * 1.2 : 110, 2);
       for (let i = 0; i < this.citizens.length; i++) {
         const c = this.citizens[i];
+        if (c._inAmbulance || c._inClinicBed) continue;
         const dSq = (c.pos.x - refP.x) ** 2 + (c.pos.z - refP.z) ** 2;
         if (dSq > lodSq) { c.rig.root.visible = false; continue; }
         c.rig.root.visible = true;
+        if (c.rig.setDetailLOD) c.rig.setDetailLOD(dSq < 484);
         if (c.isDead || c.knockdownTimer > 0) { K.NPCs.stepKnockdown(c, dt); c.rig.root.position.copy(c.pos); continue; }
         const dx = c.goal.x - c.pos.x, dz = c.goal.z - c.pos.z, d = Math.hypot(dx, dz);
         if (d < 1.2) {
           const a = Math.random() * Math.PI * 2;
           c.goal.set(c.hub.cx + Math.cos(a) * c.hub.r, 0, c.hub.cz + Math.sin(a) * c.hub.r);
         } else {
-          c.pos.x += (dx / d) * c.baseSpeed * dt;
-          c.pos.z += (dz / d) * c.baseSpeed * dt;
-          c.pos.y = this.getGroundInfo(c.pos.x, c.pos.z, 2.0).y;
-          c.rig.root.rotation.y = Math.atan2(dx, dz);
-          c.walkCycle += dt * 4.4;
-          K.Characters.applyRealisticGait(c.rig, c.walkCycle, c.baseSpeed, t + i, { blend: 1 });
+          const nx = c.pos.x + (dx / d) * c.baseSpeed * dt;
+          const nz = c.pos.z + (dz / d) * c.baseSpeed * dt;
+          const inFountain = nx > 27 && nx < 77 && nz > 14 && nz < 54;
+          const inSea = this.isInGulfWater(nx, nz);
+          if (inFountain || inSea) {
+            const a = Math.random() * Math.PI * 2;
+            c.goal.set(c.hub.cx + Math.cos(a) * (c.hub.r * 0.7), 0, c.hub.cz + Math.sin(a) * (c.hub.r * 0.7));
+          } else {
+            c.pos.x = nx; c.pos.z = nz;
+            if (K.Physics && K.Physics.resolveCircleWorld(c.pos, c.r, null, c.pos.y)) {
+              const a = Math.random() * Math.PI * 2;
+              c.goal.set(c.hub.cx + Math.cos(a) * (c.hub.r * 0.75), 0, c.hub.cz + Math.sin(a) * (c.hub.r * 0.75));
+            }
+            c.pos.y = this.getGroundInfo(c.pos.x, c.pos.z, 2.0).y;
+            c.rig.root.rotation.y = Math.atan2(dx, dz);
+            c.walkCycle += dt * 4.4;
+            K.Characters.applyRealisticGait(c.rig, c.walkCycle, c.baseSpeed, t + i, { blend: 1 });
+          }
         }
         c.rig.root.position.copy(c.pos);
       }
       if (K.DubaiLife) K.DubaiLife.update(dt, t, isNight);
+      if (K.DubaiHospital) K.DubaiHospital.update(dt, t, isNight);
     }
   };
 
@@ -1712,7 +1772,10 @@ window.KALUPUR = window.KALUPUR || {};
         K.Weapons.syncHUD();
       }
       if (K.MFClinic && K.MFClinic.resetForCitySwitch) K.MFClinic.resetForCitySwitch();
-      if (K.DubaiLife) { K.DubaiLife.ziplineActive = false; K.DubaiLife.rallyActive = false; if (K.DubaiLife.rallyRingMesh) K.DubaiLife.rallyRingMesh.visible = false; }
+      if (Dubai.burjModal) { try { Dubai.burjModal.hide(); } catch (_) {} }
+      if (K.DubaiLife && K.DubaiLife.resetActivities) K.DubaiLife.resetActivities(true);
+      if (K.Luxury && K.Luxury.closeModals) K.Luxury.closeModals();
+      if (K.DubaiHospital && K.DubaiHospital.resetForCitySwitch) K.DubaiHospital.resetForCitySwitch();
       if (K.SameerTrading && K.SameerTrading.modal) { try { K.SameerTrading.modal.hide(); } catch (_) {} }
       if (K.Flood && K.Flood.raceActive) K.Flood.stopBoatRace(true);
       if (K.Kankaria && K.Kankaria.kartRace) K.Kankaria.kartRace.active = false;
@@ -1733,7 +1796,7 @@ window.KALUPUR = window.KALUPUR || {};
       const rTitle = document.getElementById('flight-route-title');
       const rSub = document.getElementById('flight-route-sub');
       const rBar = document.getElementById('flight-progress-fill');
-      if (rTitle) rTitle.textContent = toDubai ? 'AMD (KALUPUR)  ✈  DXB (DUBAI)' : 'DXB (DUBAI)  ✈  AMD (KALUPUR)';
+      if (rTitle) rTitle.innerHTML = toDubai ? 'AMD (KALUPUR) <i class="bi bi-airplane-fill mx-2" style="color:#E85D04;font-size:1.25rem;vertical-align:middle;"></i> DXB (DUBAI)' : 'DXB (DUBAI) <i class="bi bi-airplane-fill mx-2" style="color:#E85D04;font-size:1.25rem;vertical-align:middle;display:inline-block;transform:rotate(180deg);"></i> AMD (KALUPUR)';
       if (rSub) rSub.textContent = toDubai
         ? (wantShipRixa ? 'Emirates-Style Direct · KTR Turbo Rixa #01 loaded in Air-Cargo Bay · Right-Hand Drive active!' : 'Direct Flight to DXB Terminal 3 · Right-Hand Drive & Burj Khalifa Sky-Deck ready!')
         : 'Returning to Kalupur Tower, Old City Ahmedabad (PIN 380001)...';

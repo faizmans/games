@@ -100,7 +100,19 @@ window.KALUPUR = window.KALUPUR || {};
     buildKalupurRoads(scene) {
       const T = K.Textures;
       const swBaseTex = T.createSidewalkTexture();
+      swBaseTex.wrapS = swBaseTex.wrapT = THREE.RepeatWrapping;
       const kerbBaseTex = T.createKerbTexture();
+      kerbBaseTex.wrapS = kerbBaseTex.wrapT = THREE.RepeatWrapping;
+      const sharedSwMat = new THREE.MeshStandardMaterial({ map: swBaseTex, roughness: 0.88 });
+      const sharedKerbMat = new THREE.MeshStandardMaterial({ map: kerbBaseTex, roughness: 0.72 });
+      const staticRoadBatch = new THREE.Group();
+      scene.add(staticRoadBatch);
+      const scaleGeoUV = (geo, sx, sy) => {
+        const uv = geo.attributes && geo.attributes.uv;
+        if (!uv) return geo;
+        for (let u = 0; u < uv.count; u++) uv.setXY(u, uv.getX(u) * sx, uv.getY(u) * sy);
+        return geo;
+      };
       const junctionTex = T.createJunctionTexture();
       const arrowStraightTex = T.createRoadArrowTexture('straight');
       const arrowTurnTex = T.createRoadArrowTexture('turn');
@@ -132,34 +144,28 @@ window.KALUPUR = window.KALUPUR || {};
         // Micro-height bias prevents any WebGL Z-fighting at overlapping endpoints!
         const yRoad = 0.114 + (segCounter % 16) * 0.0003;
 
-        // 1. Concrete Paving Slab Sidewalk Base extending cleanly under the road & shoulders
-        const swTex = swBaseTex.clone();
-        swTex.needsUpdate = true;
-        swTex.wrapS = swTex.wrapT = THREE.RepeatWrapping;
-        swTex.repeat.set(Math.max(2, Math.round((width + 3.4) / 3.5)), Math.max(2, Math.round(len / 5.5)));
-        const sw = new THREE.Mesh(
+        // 1. Concrete Paving Slab Sidewalk Base (1 Shared Material + UV-Scaled Batched Geometry!)
+        const swGeo = scaleGeoUV(
           new THREE.BoxGeometry(width + 3.4, 0.15, len + 1.4),
-          new THREE.MeshStandardMaterial({ map: swTex, roughness: 0.88 })
+          Math.max(2, Math.round((width + 3.4) / 3.5)),
+          Math.max(2, Math.round(len / 5.5))
         );
+        const sw = new THREE.Mesh(swGeo, sharedSwMat);
         sw.position.set(mx, 0.038, mz);
         sw.rotation.y = ang;
         sw.receiveShadow = true;
-        scene.add(sw);
+        staticRoadBatch.add(sw);
 
-        // 2. Raised Ahmedabad AMC Alternating Black-and-White Painted Kerbstones along Both Edges!
+        // 2. Raised Ahmedabad AMC Alternating Black-and-White Painted Kerbstones (1 Shared Material + Batched!)
         if (style !== 'roundabout' && len > 12) {
-          const kTex = kerbBaseTex.clone();
-          kTex.needsUpdate = true;
-          kTex.wrapS = kTex.wrapT = THREE.RepeatWrapping;
-          kTex.repeat.set(1, Math.max(2, Math.round(len / 8)));
-          const kerbMat = new THREE.MeshStandardMaterial({ map: kTex, roughness: 0.72 });
           const trimLen = Math.max(4, len - Math.min(8.5, width * 0.65));
+          const kRep = Math.max(2, Math.round(len / 8));
           [-1, 1].forEach((side) => {
-            const kerbEdge = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.19, trimLen), kerbMat);
+            const kerbEdge = new THREE.Mesh(scaleGeoUV(new THREE.BoxGeometry(0.36, 0.19, trimLen), 1, kRep), sharedKerbMat);
             kerbEdge.position.set(mx + rx * side * (width * 0.5 + 0.18), 0.125, mz + rz * side * (width * 0.5 + 0.18));
             kerbEdge.rotation.y = ang;
             kerbEdge.receiveShadow = true;
-            scene.add(kerbEdge);
+            staticRoadBatch.add(kerbEdge);
           });
         }
 
@@ -263,6 +269,8 @@ window.KALUPUR = window.KALUPUR || {};
           buildSegment(x1, z1, x2, z2, road.width, road.style || 'city', !!road.divider && i !== 2 && i !== 4);
         }
       });
+
+      if (K.Perf && K.Perf.mergeStaticGroup) K.Perf.mergeStaticGroup(staticRoadBatch);
 
       // 7. SEAMLESS CIRCULAR ASPHALT JUNCTION APRONS AT EVERY INTERSECTION NODE (Eliminates Sharp Jagged Road Seams!)
       if (K.RoadGraph && K.RoadGraph.junctions) {
@@ -640,6 +648,10 @@ window.KALUPUR = window.KALUPUR || {};
       const oheGeo = new THREE.BoxGeometry(0.24, 7.6, 0.24);
       const oheArmGeo = new THREE.BoxGeometry(3.2, 0.16, 0.16);
 
+      const sharedBallastMat = new THREE.MeshStandardMaterial({ map: ballastBaseTex, roughness: 0.90 });
+      const railBatch = new THREE.Group();
+      scene.add(railBatch);
+
       let mastAccum = 0;
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i], b = pts[(i + 1) % pts.length];
@@ -656,14 +668,11 @@ window.KALUPUR = window.KALUPUR || {};
         segGrp.position.set(mx, my, mz);
         segGrp.rotation.set(pitch, yaw, 0, 'YXZ');
 
-        const bTex = ballastBaseTex.clone();
-        bTex.needsUpdate = true;
-        bTex.wrapS = bTex.wrapT = THREE.RepeatWrapping;
-        bTex.repeat.set(1, Math.max(1, Math.round(len3 / 3.2)));
-        const bed = new THREE.Mesh(
-          new THREE.BoxGeometry(4.6, 0.20, len3 + 0.35),
-          new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.90 })
-        );
+        const bedGeo = new THREE.BoxGeometry(4.6, 0.20, len3 + 0.35);
+        const repZ = Math.max(1, Math.round(len3 / 3.2));
+        const bUv = bedGeo.attributes && bedGeo.attributes.uv;
+        if (bUv) { for (let u = 0; u < bUv.count; u++) bUv.setY(u, bUv.getY(u) * repZ); }
+        const bed = new THREE.Mesh(bedGeo, sharedBallastMat);
         bed.position.y = 0.04;
         bed.receiveShadow = true;
         segGrp.add(bed);
@@ -673,7 +682,7 @@ window.KALUPUR = window.KALUPUR || {};
           rail.position.set(rx, 0.20, 0);
           segGrp.add(rail);
         });
-        scene.add(segGrp);
+        railBatch.add(segGrp);
 
         mastAccum += horiz;
         if (mastAccum >= 68) {
@@ -685,10 +694,11 @@ window.KALUPUR = window.KALUPUR || {};
             const arm = new THREE.Mesh(oheArmGeo, oheMastMat);
             arm.position.set(mx + Math.cos(yaw) * 1.3, my + 7.2, mz - Math.sin(yaw) * 1.3);
             arm.rotation.y = yaw;
-            scene.add(mast, arm);
+            railBatch.add(mast, arm);
           }
         }
       }
+      if (K.Perf && K.Perf.mergeStaticGroup) K.Perf.mergeStaticGroup(railBatch);
 
       // 3. Build 2 Iconic Sabarmati River Steel Truss Railway Bridges (North z=-176 & South z=232!)
       const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.35 });
@@ -1562,7 +1572,11 @@ window.KALUPUR = window.KALUPUR || {};
         return 'Sameer Trading Co. · Bakery Raw Materials';
       }
       if (K.MFClinic && K.MFClinic.isInsideClinic(K.Player.position)) {
-        return 'MF Clinic · Emergency Ward (Kalupur Tower)';
+        return 'FM / MF Hospital · 3-Bed Emergency Ward';
+      }
+      if (K.Luxury) {
+        const inRes = K.Luxury.isInsideResidence(K.Player.position);
+        if (inRes) return inRes.name;
       }
       if (K.Kankaria) {
         const ka = K.Kankaria.getAreaName(x, z);

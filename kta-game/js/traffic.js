@@ -326,8 +326,16 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     syncTransforms() {
+      const refP = (K.Combat && K.Combat.droneActive) ? K.Combat.dronePos : (K.Player ? K.Player.position : null);
+      const cullSq = Math.pow((K.Perf ? K.Perf.getProfile().lodDist : 92) * 1.75, 2);
       for (let i = 0; i < this.vehicles.length; i++) {
         const tv = this.vehicles[i];
+        if (refP) {
+          const dx = tv.position.x - refP.x, dz = tv.position.z - refP.z;
+          const vis = (dx * dx + dz * dz) <= cullSq;
+          tv.mesh.visible = vis;
+          if (!vis) continue;
+        }
         tv.mesh.position.set(tv.position.x, tv.position.y || 0, tv.position.z);
         tv.mesh.rotation.set(tv.floodPitch || 0, tv.rotationY, tv.floodRoll || 0, 'YXZ');
       }

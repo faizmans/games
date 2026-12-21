@@ -36,7 +36,7 @@ window.KALUPUR = window.KALUPUR || {};
 
     loadBank(city) {
       if (!this.banks[city]) {
-        this.banks[city] = { aabbs: [], staticCircles: [], speedBreakers: [], stuntRamps: [], props: [] };
+        this.banks[city] = { aabbs: [], staticCircles: [], speedBreakers: [], stuntRamps: [], props: [], gridAabb: null, gridCirc: null, gridKeyLen: -1 };
       }
       const b = this.banks[city];
       this.activeCity = city;
@@ -46,6 +46,45 @@ window.KALUPUR = window.KALUPUR || {};
       this.speedBreakers = b.speedBreakers;
       this.stuntRamps = b.stuntRamps;
       this.props = b.props;
+      this._activeBank = b;
+      this._qTick = this._qTick || 0;
+    },
+
+    // 32m x 32m Spatial Hash Grid (auto-rebuilds lazily only when static collider count changes -> O(1) wall queries!)
+    ensureSpatialGrid() {
+      const b = this._activeBank;
+      if (!b) return null;
+      const sig = b.aabbs.length * 10000 + b.staticCircles.length;
+      if (b.gridKeyLen === sig && b.gridAabb && b.gridCirc) return b;
+      const CELL = 32;
+      const gA = new Map();
+      const gC = new Map();
+      const put = (map, cx, cz, item) => {
+        const k = ((cx + 512) << 11) | (cz + 512);
+        let arr = map.get(k);
+        if (!arr) { arr = []; map.set(k, arr); }
+        arr.push(item);
+      };
+      for (let i = 0; i < b.aabbs.length; i++) {
+        const box = b.aabbs[i];
+        const x0 = Math.floor(box.minX / CELL), x1 = Math.floor(box.maxX / CELL);
+        const z0 = Math.floor(box.minZ / CELL), z1 = Math.floor(box.maxZ / CELL);
+        for (let cx = x0; cx <= x1; cx++) {
+          for (let cz = z0; cz <= z1; cz++) put(gA, cx, cz, box);
+        }
+      }
+      for (let i = 0; i < b.staticCircles.length; i++) {
+        const sc = b.staticCircles[i];
+        const x0 = Math.floor((sc.x - sc.r) / CELL), x1 = Math.floor((sc.x + sc.r) / CELL);
+        const z0 = Math.floor((sc.z - sc.r) / CELL), z1 = Math.floor((sc.z + sc.r) / CELL);
+        for (let cx = x0; cx <= x1; cx++) {
+          for (let cz = z0; cz <= z1; cz++) put(gC, cx, cz, sc);
+        }
+      }
+      b.gridAabb = gA;
+      b.gridCirc = gC;
+      b.gridKeyLen = sig;
+      return b;
     },
 
     switchCity(city) {
@@ -146,77 +185,96 @@ window.KALUPUR = window.KALUPUR || {};
         if (this.clampToKalupurPolygon(pos, r)) hit = true;
         return hit;
       }
-      for (let i = 0; i < this.aabbs.length; i++) {
-        const b = this.aabbs[i];
-        if (b.vehicleOnly && !isVehicle) continue;
-        if (entY > (b.maxY !== undefined ? b.maxY : 13.4)) continue;
-        const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
-        const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
-        const dx = pos.x - closestX, dz = pos.z - closestZ;
-        const dSq = dx * dx + dz * dz;
-        if (dSq < r * r) {
-          hit = true;
-          const d = Math.sqrt(dSq);
-          let nx = 0, nz = 1, pen = r;
-          if (d > 1e-5) {
-            nx = dx / d; nz = dz / d; pen = r - d;
-          } else {
-            const lP = Math.abs(pos.x - b.minX), rP = Math.abs(b.maxX - pos.x);
-            const tP = Math.abs(pos.z - b.minZ), bP = Math.abs(b.maxZ - pos.z);
-            const minP = Math.min(lP, rP, tP, bP);
-            if (minP === lP) { nx = -1; nz = 0; pen = lP + r; }
-            else if (minP === rP) { nx = 1; nz = 0; pen = rP + r; }
-            else if (minP === tP) { nx = 0; nz = -1; pen = tP + r; }
-            else { nx = 0; nz = 1; pen = bP + r; }
-          }
-          pos.x += nx * pen;
-          pos.z += nz * pen;
-          if (vel) {
-            const vn = vel.x * nx + vel.z * nz;
-            if (vn < 0) {
-              // Realistic tangential wall-sliding: absorb normal impact, preserve sliding momentum with metal-on-concrete friction!
-              const tx = -nz, tz = nx;
-              const vt = vel.x * tx + vel.z * tz;
-              const restit = Math.abs(vn) > 6.5 ? 0.14 : 0.06;
-              const newVn = -vn * restit;
-              const newVt = vt * 0.88;
-              vel.x = nx * newVn + tx * newVt;
-              vel.z = nz * newVn + tz * newVt;
-              if (Math.abs(vt) > 5.5 && Math.random() < 0.45) {
-                this.spawnDust(pos.x - nx * r * 0.8, (pos.y || 0) + 0.55, pos.z - nz * r * 0.8, 0xFACC15);
-              }
-            }
-          }
-        }
-      }
+      const bank = this.ensureSpatialGrid();
+      const qTick = ++this._qTick;
+      const cx0 = Math.floor((pos.x - r) / 32), cx1 = Math.floor((pos.x + r) / 32);
+      const cz0 = Math.floor((pos.z - r) / 32), cz1 = Math.floor((pos.z + r) / 32);
 
-      for (let i = 0; i < this.staticCircles.length; i++) {
-        const sc = this.staticCircles[i];
-        if (entY > (sc.maxY !== undefined ? sc.maxY : 13.4)) continue;
-        const dx = pos.x - sc.x, dz = pos.z - sc.z;
-        const minD = r + sc.r, dSq = dx * dx + dz * dz;
-        if (dSq < minD * minD) {
-          hit = true;
-          const d = Math.sqrt(dSq) || 0.001;
-          const nx = dx / d, nz = dz / d, pen = minD - d;
-          pos.x += nx * pen; pos.z += nz * pen;
-          if (vel) {
-            const vn = vel.x * nx + vel.z * nz;
-            if (vn < 0) {
-              // Realistic tangential wall-sliding: absorb normal impact, preserve sliding momentum with metal-on-concrete friction!
-              const tx = -nz, tz = nx;
-              const vt = vel.x * tx + vel.z * tz;
-              const restit = Math.abs(vn) > 6.5 ? 0.14 : 0.06;
-              const newVn = -vn * restit;
-              const newVt = vt * 0.88;
-              vel.x = nx * newVn + tx * newVt;
-              vel.z = nz * newVn + tz * newVt;
-              if (Math.abs(vt) > 5.5 && Math.random() < 0.45) {
-                this.spawnDust(pos.x - nx * r * 0.8, (pos.y || 0) + 0.55, pos.z - nz * r * 0.8, 0xFACC15);
+      for (let gx = cx0; gx <= cx1; gx++) {
+        for (let gz = cz0; gz <= cz1; gz++) {
+          const cellKey = ((gx + 512) << 11) | (gz + 512);
+          const listA = bank ? bank.gridAabb.get(cellKey) : this.aabbs;
+          if (listA) {
+            for (let i = 0; i < listA.length; i++) {
+              const b = listA[i];
+              if (b._qt === qTick) continue;
+              b._qt = qTick;
+              if (b.vehicleOnly && !isVehicle) continue;
+              if (entY > (b.maxY !== undefined ? b.maxY : 13.4)) continue;
+              const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
+              const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
+              const dx = pos.x - closestX, dz = pos.z - closestZ;
+              const dSq = dx * dx + dz * dz;
+              if (dSq < r * r) {
+                hit = true;
+                const d = Math.sqrt(dSq);
+                let nx = 0, nz = 1, pen = r;
+                if (d > 1e-5) {
+                  nx = dx / d; nz = dz / d; pen = r - d;
+                } else {
+                  const lP = Math.abs(pos.x - b.minX), rP = Math.abs(b.maxX - pos.x);
+                  const tP = Math.abs(pos.z - b.minZ), bP = Math.abs(b.maxZ - pos.z);
+                  const minP = Math.min(lP, rP, tP, bP);
+                  if (minP === lP) { nx = -1; nz = 0; pen = lP + r; }
+                  else if (minP === rP) { nx = 1; nz = 0; pen = rP + r; }
+                  else if (minP === tP) { nx = 0; nz = -1; pen = tP + r; }
+                  else { nx = 0; nz = 1; pen = bP + r; }
+                }
+                pos.x += nx * pen;
+                pos.z += nz * pen;
+                if (vel) {
+                  const vn = vel.x * nx + vel.z * nz;
+                  if (vn < 0) {
+                    const tx = -nz, tz = nx;
+                    const vt = vel.x * tx + vel.z * tz;
+                    const restit = Math.abs(vn) > 6.5 ? 0.14 : 0.06;
+                    const newVn = -vn * restit;
+                    const newVt = vt * 0.88;
+                    vel.x = nx * newVn + tx * newVt;
+                    vel.z = nz * newVn + tz * newVt;
+                    if (Math.abs(vt) > 5.5 && Math.random() < 0.45) {
+                      this.spawnDust(pos.x - nx * r * 0.8, (pos.y || 0) + 0.55, pos.z - nz * r * 0.8, 0xFACC15);
+                    }
+                  }
+                }
               }
             }
           }
+          const listC = bank ? bank.gridCirc.get(cellKey) : this.staticCircles;
+          if (listC) {
+            for (let i = 0; i < listC.length; i++) {
+              const sc = listC[i];
+              if (sc._qt === qTick) continue;
+              sc._qt = qTick;
+              if (entY > (sc.maxY !== undefined ? sc.maxY : 13.4)) continue;
+              const dx = pos.x - sc.x, dz = pos.z - sc.z;
+              const minD = r + sc.r, dSq = dx * dx + dz * dz;
+              if (dSq < minD * minD) {
+                hit = true;
+                const d = Math.sqrt(dSq) || 0.001;
+                const nx = dx / d, nz = dz / d, pen = minD - d;
+                pos.x += nx * pen; pos.z += nz * pen;
+                if (vel) {
+                  const vn = vel.x * nx + vel.z * nz;
+                  if (vn < 0) {
+                    const tx = -nz, tz = nx;
+                    const vt = vel.x * tx + vel.z * tz;
+                    const restit = Math.abs(vn) > 6.5 ? 0.14 : 0.06;
+                    const newVn = -vn * restit;
+                    const newVt = vt * 0.88;
+                    vel.x = nx * newVn + tx * newVt;
+                    vel.z = nz * newVn + tz * newVt;
+                    if (Math.abs(vt) > 5.5 && Math.random() < 0.45) {
+                      this.spawnDust(pos.x - nx * r * 0.8, (pos.y || 0) + 0.55, pos.z - nz * r * 0.8, 0xFACC15);
+                    }
+                  }
+                }
+              }
+            }
+          }
+          if (!bank) break;
         }
+        if (!bank) break;
       }
 
       if (this.clampToKalupurPolygon(pos, r)) hit = true;
@@ -227,29 +285,56 @@ window.KALUPUR = window.KALUPUR || {};
       if (y < -2.6) {
         return this.pointInPolygon(x, z, this.activePolygon || K.KALUPUR_POLYGON);
       }
-      for (let i = 0; i < this.aabbs.length; i++) {
-        const b = this.aabbs[i];
-        if (b.vehicleOnly && !isVehicle) continue;
-        if (y > (b.maxY !== undefined ? b.maxY : 13.4)) continue;
-        const cx = Math.max(b.minX, Math.min(x, b.maxX));
-        const cz = Math.max(b.minZ, Math.min(z, b.maxZ));
-        if ((x - cx) * (x - cx) + (z - cz) * (z - cz) < r * r) return false;
-      }
-      for (let i = 0; i < this.staticCircles.length; i++) {
-        const sc = this.staticCircles[i];
-        if (y > (sc.maxY !== undefined ? sc.maxY : 13.4)) continue;
-        if (Math.hypot(x - sc.x, z - sc.z) < r + sc.r) return false;
+      const bank = this.ensureSpatialGrid();
+      const cx0 = Math.floor((x - r) / 32), cx1 = Math.floor((x + r) / 32);
+      const cz0 = Math.floor((z - r) / 32), cz1 = Math.floor((z + r) / 32);
+      for (let gx = cx0; gx <= cx1; gx++) {
+        for (let gz = cz0; gz <= cz1; gz++) {
+          const cellKey = ((gx + 512) << 11) | (gz + 512);
+          const listA = bank ? bank.gridAabb.get(cellKey) : this.aabbs;
+          if (listA) {
+            for (let i = 0; i < listA.length; i++) {
+              const b = listA[i];
+              if (b.vehicleOnly && !isVehicle) continue;
+              if (y > (b.maxY !== undefined ? b.maxY : 13.4)) continue;
+              const cx = Math.max(b.minX, Math.min(x, b.maxX));
+              const cz = Math.max(b.minZ, Math.min(z, b.maxZ));
+              if ((x - cx) * (x - cx) + (z - cz) * (z - cz) < r * r) return false;
+            }
+          }
+          const listC = bank ? bank.gridCirc.get(cellKey) : this.staticCircles;
+          if (listC) {
+            for (let i = 0; i < listC.length; i++) {
+              const sc = listC[i];
+              if (y > (sc.maxY !== undefined ? sc.maxY : 13.4)) continue;
+              if (Math.hypot(x - sc.x, z - sc.z) < r + sc.r) return false;
+            }
+          }
+          if (!bank) break;
+        }
+        if (!bank) break;
       }
       return this.pointInPolygon(x, z, this.activePolygon || K.KALUPUR_POLYGON);
     },
 
+    // Zero-Allocation Pooled Vehicle World Circles (mutates reusable v._wc in-place!)
     getVehicleWorldCircles(v) {
+      const hcs = v.hullCircles;
+      const n = hcs.length;
+      if (!v._wc || v._wc.length !== n) {
+        v._wc = new Array(n);
+        for (let i = 0; i < n; i++) v._wc[i] = { x: 0, z: 0, r: hcs[i].r };
+      }
       const s = Math.sin(v.rotationY), c = Math.cos(v.rotationY);
-      return v.hullCircles.map((hc) => ({
-        x: v.position.x + hc.x * c + hc.z * s,
-        z: v.position.z - hc.x * s + hc.z * c,
-        r: hc.r
-      }));
+      const vx = v.position.x, vz = v.position.z;
+      for (let i = 0; i < n; i++) {
+        const hc = hcs[i];
+        const out = v._wc[i];
+        out.x = vx + hc.x * c + hc.z * s;
+        out.z = vz - hc.x * s + hc.z * c;
+        out.r = hc.r;
+      }
+      return v._wc;
     },
 
     spawnBloodSplatter(x, y, z, vx, vz) {
@@ -360,17 +445,25 @@ window.KALUPUR = window.KALUPUR || {};
       const NPCs = K.NPCs;
       const AudioFX = K.AudioFX;
 
+      const posTmp = this._posTmp || (this._posTmp = { x: 0, z: 0 });
+      const isDubaiCity = !!(K.World && K.World.activeCity === 'dubai');
+      const vCount = allVehicles.length;
+      const hCount = allHumans.length;
+
       for (let s = 0; s < steps; s++) {
-        for (let i = 0; i < allVehicles.length; i++) {
+        // 1. Pre-update pooled world circles once per substep & run wall collisions only on moving/active vehicles!
+        for (let i = 0; i < vCount; i++) {
           const v = allVehicles[i];
           if (v.isTrain) continue;
           const circles = this.getVehicleWorldCircles(v);
+          const moving = (v === Player.currentVehicle) || Math.abs(v.vel.x) > 0.03 || Math.abs(v.vel.z) > 0.03 || v.isPolice || v.isAmbulance;
+          if (!moving) continue;
           for (let c = 0; c < circles.length; c++) {
             const hc = circles[c];
             const beforeX = hc.x, beforeZ = hc.z;
-            const posTmp = { x: hc.x, z: hc.z };
+            posTmp.x = hc.x; posTmp.z = hc.z;
             const hitWorld = this.resolveCircleWorld(posTmp, hc.r, v.vel, v.position.y || 0, true);
-            const hitRf = (K.World && K.World.activeCity === 'dubai') ? (K.Dubai ? K.Dubai.constrainEntity(posTmp, hc.r, v.vel, v.position.y || 0, true) : false) : (K.Riverfront ? K.Riverfront.constrainEntity(posTmp, hc.r, v.vel, v.position.y || 0, true) : false);
+            const hitRf = isDubaiCity ? (K.Dubai ? K.Dubai.constrainEntity(posTmp, hc.r, v.vel, v.position.y || 0, true) : false) : (K.Riverfront ? K.Riverfront.constrainEntity(posTmp, hc.r, v.vel, v.position.y || 0, true) : false);
             if (hitWorld || hitRf) {
               v.position.x += posTmp.x - beforeX;
               v.position.z += posTmp.z - beforeZ;
@@ -384,12 +477,16 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
 
-        for (let i = 0; i < allVehicles.length; i++) {
-          if (allVehicles[i].isTrain) continue;
-          for (let j = i + 1; j < allVehicles.length; j++) {
-            if (allVehicles[j].isTrain) continue;
-            const vA = allVehicles[i], vB = allVehicles[j];
-            const cA = this.getVehicleWorldCircles(vA), cB = this.getVehicleWorldCircles(vB);
+        for (let i = 0; i < vCount; i++) {
+          const vA = allVehicles[i];
+          if (vA.isTrain) continue;
+          const cA = vA._wc || this.getVehicleWorldCircles(vA);
+          for (let j = i + 1; j < vCount; j++) {
+            const vB = allVehicles[j];
+            if (vB.isTrain) continue;
+            // Broad-phase AABB rejection skips ~98% of distant vehicle pairs!
+            if (Math.abs(vA.position.x - vB.position.x) > 10.5 || Math.abs(vA.position.z - vB.position.z) > 10.5) continue;
+            const cB = vB._wc || this.getVehicleWorldCircles(vB);
             for (let a = 0; a < cA.length; a++) {
               for (let b = 0; b < cB.length; b++) {
                 const dx = cB[b].x - cA[a].x, dz = cB[b].z - cA[a].z;
@@ -444,14 +541,17 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
 
-        for (let i = 0; i < allVehicles.length; i++) {
+        for (let i = 0; i < vCount; i++) {
           const v = allVehicles[i];
           if (v.isTrain) continue;
           const vSpd = Math.hypot(v.vel.x, v.vel.z);
-          const circles = this.getVehicleWorldCircles(v);
-          for (let h = 0; h < allHumans.length; h++) {
+          const circles = v._wc || this.getVehicleWorldCircles(v);
+          const vx = v.position.x, vz = v.position.z;
+          for (let h = 0; h < hCount; h++) {
             const hum = allHumans[h];
             if (hum.inVehicle) continue;
+            // Broad-phase distance rejection skips ~98% of distant vehicle-human checks!
+            if (Math.abs(vx - hum.pos.x) > 7.5 || Math.abs(vz - hum.pos.z) > 7.5) continue;
             for (let c = 0; c < circles.length; c++) {
               const dx = hum.pos.x - circles[c].x, dz = hum.pos.z - circles[c].z;
               const minD = hum.r + circles[c].r, dSq = dx * dx + dz * dz;

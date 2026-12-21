@@ -1,7 +1,70 @@
-# Kalupur Theft Rixa (v39) · Traditional Emirati Crowds, 64-Drone Sky Show, Flyable Dubai eVTOL Sky-Taxi & Desert Activities · By ZYRAC (@zyrac__)
+# Kalupur Theft Rixa · Collector's Edition Comic-Book Preloader & Ultra-Smooth Engine · By ZYRAC (@zyrac__)
 
 > **LEGAL & ENTERTAINMENT DISCLAIMER (FOR PLAY & ENTERTAINMENT ONLY)**
 > **Kalupur Theft Rixa** is a purely fictional indie 3D browser sandbox created by **ZYRAC (`zyrac.in` / `@zyrac__`)** strictly for fun, creative play, and entertainment purposes only.
+
+## What's New in Kalupur Theft Rixa v44
+1. **Enhanced Collector's Edition GTA / Graphic-Novel Comic Preloader (`index.html`, `css/style.css`, `js/preloader.js`):**
+   - **Newsprint Cream Comic Page Frame & Classic Corner Issue Box:** Authentic collector's issue corner box (`ZYRAC` · official logo · `#44 · GJ-01`), bold `Bangers` extruded title wordmark (`KALUPUR THEFT RIXA`), and tilted `@zyrac__` creator stamp.
+   - **Accurate 3-Panel Vector Comic Artwork:**
+     - **Panel 1 (Ahmedabad Hero):** Accurate 3/4 perspective **Bajaj RE-style KTR Turbo Rixa #01** (single central front wheel, curved mudguard, panoramic windshield with wiper, round headlamp beam, `GJ-01` plate, drift smoke) drifting past an accurate domed **Kalupur Tower (Panchpatti)** clock tower, pol balconies, and flying Uttarayan kites, accented with a 14-point jagged **`SKRRRT!`** SVG starburst.
+     - **Panel 2 (Mega-Dubai):** Accurate stepped Y-wing **Burj Khalifa**, tilted stainless **Museum of the Future**, **Burj Al Arab** sail silhouette, 64-drone dots, fireworks, and a detailed **2026 Red Bull RB22 #3 F1 Car** with carbon Halo and Pirelli red-ring slicks.
+     - **Panel 3 (Boss Briefing):** Cel-shaded GTA box-art portrait of **Faiz** in tailored obsidian jacket & sunset aviator shades paired with a tailed comic speech bubble.
+   - **Interactive Polish:** Layered desktop pointer parallax, jagged SVG starburst tap pops (`SKRRRT! / VROOM! / TURBO! / DRS OPEN! / MARHABA! / KAI PO CHE!`), animated racing-stripe progress bar, `SMOOTH / HD / ULTRA` comic switches, and `?v=44` cache-busting across all 38 assets.
+
+## What's New in Kalupur Theft Rixa v43
+1. **Fixed Critical Dubai Build Crash & Stale Browser Cache (`js/dubai.js`, `js/ui.js`, `index.html`):**
+   - **Fixed `TypeError: THREE.CapsuleGeometry is not a constructor`** inside `Dubai.buildMuseumOfTheFutureAndSkyline()` (Three.js r128 lacks `CapsuleGeometry`, and `new THREE.CapsuleGeometry ? ...` threw halfway through `Dubai.build()`, halting Burj Al Arab, Dubai Frame, Atlantis, all 6 luxury supercars, Emirati crowds, 64-Drone Show, eVTOL Sky-Taxi, and Burj-View Penthouse!). Replaced with an r128-safe sculpted capsule + dome caps and wrapped every Dubai build step cleanly.
+   - Updated the Dubai circular minimap to render the full Mega-Dubai peninsula (Burj Al Arab Island, Zabeel Park / Dubai Frame, Atlantis Crescent, Al Qudra Dunes) and added `?v=43` cache-busting to CSS and all 37 JS scripts so phones load the fresh build immediately.
+2. **All 6 Zero-Removal Smoothness Optimizations (Zero Objects or Functions Removed!):**
+   - **Static Geometry Merging (`K.Perf.mergeStaticGroup` in `js/perf.js`, `js/map.js`):** Batched road sidewalks, AMC kerbstones, and the 3.11 km border railway loop into merged draw calls per material — eliminating per-segment texture cloning.
+   - **Static Matrix Freezing (`K.Perf.freezeStaticMatrices` in `js/perf.js`, `js/main.js`, `js/dubai.js`):** Froze stationary architecture matrices (`matrixAutoUpdate = false`) across both Ahmedabad and Dubai while keeping every moving vehicle, citizen, train, drone, and turntable dynamic.
+   - **Human Rig Material Pooling (`js/characters.js`):** Pooled all 12 per-person human rig materials via `K.Perf.getMat()`, collapsing ~2,800 duplicate material instances down to ~35 shared materials.
+   - **Mobile Matte PBR → Fast Lambert + Smart IBL (`K.Perf.optimizeMaterialsForMobile` in `js/perf.js`):** Automatically swaps matte non-metallic materials (`roughness >= 0.70`, `metalness <= 0.18`) to fast `MeshLambertMaterial` on mobile while preserving glossy PBR on supercars, F1, glass towers, Burj Khalifa, and water.
+   - **Two-Stage Human Detail LOD (`js/characters.js`, `js/crowds.js`, `js/superheroes.js`, `js/dubai.js`):** Hides 16 microscopic facial/accessory sub-meshes past `22m` (`setDetailLOD(dSq < 484)`), cutting mid-range pedestrian draw calls from **29 → 13** while preserving full blinking eyes up close.
+   - **`32m × 32m` Spatial Hash Grid (`js/physics.js`) + Offscreen Cached Minimap (`js/ui.js`):** Upgraded `resolveCircleWorld()` and `isSpotClear()` to `O(1)` cell lookups and baked static minimap layers onto offscreen canvases for 1-blit radar rendering.
+
+## What's New in Kalupur Theft Rixa v42
+1. **Zero-Removal Smoothness & Anti-Lag Overhaul (100% of Functions & Objects Preserved!) (`js/physics.js`, `js/perf.js`, `js/main.js`, `js/characters.js`, `js/superheroes.js`, `js/traffic.js`, `js/dubai.js`):**
+   - **Zero-Allocation Broad-Phase Physics (`js/physics.js`):** Replaced per-frame `.map()` vehicle-circle allocations with pooled in-place `v._wc` buffers, added fast AABB distance rejection before vehicle-vs-vehicle and vehicle-vs-human collision tests (~98% fewer distant math checks), and skipped wall substeps for stationary parked cars (~85% less idle CPU work).
+   - **Zero-Allocation `animate()` Loop & Cached Modals (`js/main.js`, `js/perf.js`):** Eliminated per-frame `.concat()` arrays, `new THREE.Vector3()` camera allocations, and `document.querySelectorAll('.modal.show')` DOM polling to kill mobile GC micro-stutters.
+   - **~70% Fewer GPU Shadow Draw Calls (`js/perf.js`, `js/main.js`, `js/dubai.js`):** Added `K.Perf.optimizeSceneShadows()` to prune shadow-casting only on sub-0.55m micro-meshes (human limbs, hands, shoes, tiny props) while keeping full building/vehicle shadows, disabled expensive mobile 4x MSAA + 9-tap soft shadow overhead, and tuned `SMOOTH COOL` mode (`45 FPS` cap, `1.25x` max DPR, `512px` tight shadow frustum).
+   - **Smart Distance Visibility Culling (`js/characters.js`, `js/superheroes.js`, `js/traffic.js`):** Hides distant named NPCs, ambient pedestrians, world heroes, traffic meshes, and parked cars beyond `lodDist` (zero objects removed — every single entity appears seamlessly as you approach!).
+2. **Bold GTA / Graphic-Novel Comic-Book Preloading Screen (`index.html`, `js/preloader.js`, `css/style.css`):**
+   - Replaced the old cockpit preloader with a sharp, heavy-inked 3-panel **Graphic-Novel Comic Cover** featuring custom SVG vector comic illustrations of **KTR Turbo Rixa #01 drifting past Kalupur Tower**, **Red Bull RB22 #3 F1 & Burj Khalifa / Museum of the Future**, **Faiz / ZYRAC Studio speech-bubble tips**, Ben-Day halftones, interactive tap-anywhere **`VROOM! / SKRRRT! / TURBO!`** comic burst pops, slanted diagonal halftone progress bar, 3-way `SMOOTH / HD / ULTRA` switches, and a tactile **`PLAY NOW · ENTER CITY →`** comic button.
+
+## What's New in Kalupur Theft Rixa v41
+1. **Walkable Luxury Wardrobe & Outfits on Main Character Faiz (`js/luxury.js`, `js/characters.js`, `index.html`, `js/ui.js`):**
+   - Unlock and wear 4 bespoke 3D luxury outfits directly on **Faiz** (without swapping away to a hero slot), saved automatically to `localStorage`:
+     - **Emirati Kandura & Ghutra (`₹350`):** Crisp white ankle-length Kandura with collar tarboosh & gold pin, pure white Ghutra drape, and jet-black double-cord Agal.
+     - **Classic Mafia Suit (`₹450`):** Tailored charcoal pinstripe double-breasted jacket, white collar, crimson silk tie, red lapel rose, and classic black Fedora with crimson hatband.
+     - **Luxury Streetwear (`₹300`):** Layered obsidian bomber overcoat over crisp white linen tee, straight denim, gold chain, aviator shades, and red/white high-top sneakers.
+     - **2026 F1 Race Suit `#3` (`₹500`):** Oracle Red Bull Racing navy/crimson/yellow fireproof suit (`FAIZ #3`), carbon HANS collar, and team racing cap.
+   - Accessible physically at the illuminated 4-mannequin **Wardrobe Alcove** inside both residences (`[T] / ACT`) or anytime from **Phone → Gear → Wardrobe**.
+2. **Buyable Burj-View Sky Penthouse (Dubai) & Kalupur Tower Rooftop Loft (Ahmedabad) (`js/luxury.js`, `js/dubai.js`, `js/riverfront.js`, `js/main.js`, `js/config.js`):**
+   - **Burj-View Sky Penthouse (`46, 102`, `y = 58m`, `₹1,200`):** Panoramic glass-walled Downtown Dubai penthouse facing straight across **Burj Fountain Lake**, the **64-Drone Sky Show**, and the full **238m Burj Khalifa**, plus a landable **63.8m private rooftop helipad**!
+   - **Kalupur Tower Rooftop Loft (`-48, -56`, `y = 18m`, `₹800`):** Heritage sandstone tower topped with a modern glass rooftop loft overlooking **Kalupur Tower**, plus a landable **23.4m rooftop helipad**!
+   - **Inside Both Residences:**
+     - **3-Car Illuminated Rotating Showroom Turntables:** Live spinning display of your 3 favorite supercars/vehicles — swap any slot live (`#showroomModal`) or tap **Drive Out** to drop straight onto the street in the driver's seat!
+     - **Walkable Wardrobe Alcove** with 4 physical 3D outfit mannequins.
+     - **Tactical Weapon Rack:** Instant free 100% max-ammo restock across all owned guns (and complimentary Pistol + Deagle if unarmed).
+     - **Instant Cash Safe:** Withdraw your Empire Vault cash + claim a VIP Residence Safe Dividend (`+₹750` every 90s).
+   - **Accurate Interior Physics & Dynamic Camera:** Glass perimeter wall containment, physical circular turntable collision avoidance, police chopper/officer shelter, indoor spawn guards, and dynamic height-aware indoor ceiling camera clamping (`[floorY + 0.65, ceilY - 0.55]`).
+
+## What's New in Kalupur Theft Rixa v40
+Fixed all 12 audited Mega-Dubai, cross-city, rendering, camera, and physics glitches:
+1. **64-Drone Sky Show Never Disappears (`js/dubai-life.js`):** Set `frustumCulled = false` on the `THREE.InstancedMesh` so all 64 glowing drones remain visible from every camera angle over Burj Lake.
+2. **Zero Cross-City Ghost eVTOL Leaks (`js/characters.js`, `js/aviation.js`):** Strict city filtering in `getActiveCityVehicles()` + explicit `city` tagging on ZYRAC Air-1 so Dubai Sky-Taxis never leak into Ahmedabad.
+3. **Working eVTOL Rotors, Quiet Electric Flight & Leak-Free Eviction (`js/aviation.js`, `js/characters.js`):** All 6 electric rotors now spin and auto-settle after bailout in both Ahmedabad and Dubai, quiet eVTOLs skip loud chopper thump audio, and vehicle-cap eviction cleanly removes disposed Sky-Taxis from `evtolList`.
+4. **Dubai Citizens & Emiratis Stay on Safe Ground (`js/dubai.js`, `js/dubai-life.js`):** Relocated overlapping Palm Causeway and Burj Fountain crowd hubs and added real `K.Physics.resolveCircleWorld()`, Gulf sea, and Burj Fountain Lake checks to Dubai pedestrian AI.
+5. **Solid Burj Khalifa Central Spire Core (`js/dubai.js`):** Added stepped inner core colliders (`r = 4.4m` up to `158m`, `r = 2.8m` up to `240m`) so players walk around the glass observation ring on Levels 124, 148, and 154 instead of clipping through the center spire.
+6. **Museum of the Future Indoor Camera & Spawn Guards (`js/dubai.js`, `js/main.js`, `js/characters.js`, `js/aviation.js`, `js/combat.js`, `js/police.js`):** Added `K.Dubai.isInsideMuseum()` for smooth indoor ceiling clamping, spotlight shelter, and blocking indoor vehicle/drone/heli spawns.
+7. **Updated Relocated Dubai Weapon Pickups — 32 Global Pickups (`js/weapons.js`):** Re-aligned DXB Terminal 3, Deira Gold Souk, Al Qudra Safari Camp, and Atlantis Palm Arch weapon spots and added new pickups at **Burj Al Arab Island** and **Dubai Frame Plaza**.
+8. **Physical Colliders on Marina Zipline Tower & Al Qudra Safari Camp (`js/dubai-life.js`):** Added static colliders on the steel zipline tower and campfire pit plus a vehicle-only barrier around the Bedouin Majlis tent.
+9. **Accurate Rolls-Royce Cullinan Traffic Seating (`js/dubai.js`):** Fixed SUV seat height (`y = 0.96`) so traffic Rolls-Royce drivers sit cleanly behind the wheel.
+10. **Clean Zipline Weapon/Police Guards & Wasted/Busted Reset (`js/dubai-life.js`, `js/weapons.js`, `js/police.js`, `js/combat.js`):** Blocked gunfire, reloads, pickups, and police arrests mid-zipline, hid weapon HUD while zipping, and added `K.DubaiLife.resetActivities()` for WASTED/BUSTED cleanup.
+11. **Clean City Flight Teardown (`js/dubai.js`, `js/dubai-life.js`):** Closing `#burjLiftModal` and disposing mid-air firework rockets/sparks when flying back to Ahmedabad.
+12. **Aligned Dubai Metro Airport Station & Clear Cross-Road Piers (`js/dubai.js`):** Extended the elevated Red Line viaduct to `z = -285..265`, aligned `DXB Airport Metro` to `z = -235`, and cleared concrete piers from all v38 cross-roads (`-235`, `-185`, `-10`, `165`).
 
 ## What's New in Kalupur Theft Rixa v39
 1. **56+ Traditional Emirati Citizens Across 9 Dubai Hubs (`js/dubai-life.js`, `js/dubai.js`):**

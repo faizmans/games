@@ -18,19 +18,25 @@ window.KALUPUR = window.KALUPUR || {};
   const DOOR_OUT = new THREE.Vector3(CLINIC_X, 0.125, CLINIC_Z - CLINIC_D / 2 - 2.2); // (2.0, 0.125, -47.7)
   const DOOR_IN  = new THREE.Vector3(CLINIC_X, 0.18,  CLINIC_Z - CLINIC_D / 2 + 1.8); // (2.0, 0.18,  -43.7)
 
-  // Two Live Treatment Beds inside MF Clinic (West & South-West Ward)
+  // Three Live ICU / Emergency Treatment Beds inside Enhanced FM / MF Hospital!
   const BED_SPECS = [
     {
       id: 1,
-      x: CLINIC_X - 4.1, z: CLINIC_Z + 0.4,  // (-2.1, -39.6)
-      docStand:  new THREE.Vector3(CLINIC_X - 2.35, 0.18, CLINIC_Z + 0.4),
-      compStand: new THREE.Vector3(CLINIC_X - 4.1,  0.18, CLINIC_Z - 1.35)
+      x: CLINIC_X - 4.3, z: CLINIC_Z - 2.4,
+      docStand:  new THREE.Vector3(CLINIC_X - 2.35, 0.18, CLINIC_Z - 2.4),
+      compStand: new THREE.Vector3(CLINIC_X - 4.3,  0.18, CLINIC_Z - 3.9)
     },
     {
       id: 2,
-      x: CLINIC_X - 4.1, z: CLINIC_Z + 3.4,  // (-2.1, -36.6)
-      docStand:  new THREE.Vector3(CLINIC_X - 2.35, 0.18, CLINIC_Z + 3.4),
-      compStand: new THREE.Vector3(CLINIC_X - 4.1,  0.18, CLINIC_Z + 1.65)
+      x: CLINIC_X - 4.3, z: CLINIC_Z + 0.7,
+      docStand:  new THREE.Vector3(CLINIC_X - 2.35, 0.18, CLINIC_Z + 0.7),
+      compStand: new THREE.Vector3(CLINIC_X - 4.3,  0.18, CLINIC_Z - 0.9)
+    },
+    {
+      id: 3,
+      x: CLINIC_X - 4.3, z: CLINIC_Z + 3.6,
+      docStand:  new THREE.Vector3(CLINIC_X - 2.35, 0.18, CLINIC_Z + 3.6),
+      compStand: new THREE.Vector3(CLINIC_X - 4.3,  0.18, CLINIC_Z + 2.0)
     }
   ];
 
@@ -39,10 +45,10 @@ window.KALUPUR = window.KALUPUR || {};
   const MED_CABINET_POS = new THREE.Vector3(CLINIC_X + 1.8, 0.18, CLINIC_Z - 2.2);
 
   const DOCTOR_LINES = [
-    'Namaste! MF Clinic mein aapka swagat che. Pulse aur BP check kari laiye!',
-    'Chinta mat karo, humari ambulance har ghayal ko seedha MF Clinic laati hai!',
+    'Namaste! FM / MF Hospital mein aapka swagat che. Pulse aur BP check kari laiye!',
+    'Chinta mat karo, humari ambulance har ghayal ko seedha FM / MF Hospital laati hai!',
     'Compounder, patient ka saline drip aur glucose injection ready rakhna!',
-    'Kalupur Tower ke paas 24×7 emergency treatment sirf MF Clinic mein milega!'
+    'Kalupur Tower ke paas 24×7 emergency treatment sirf FM / MF Hospital mein milega!'
   ];
 
   const COMPOUNDER_LINES = [
@@ -137,7 +143,7 @@ window.KALUPUR = window.KALUPUR || {};
     rig.headGrp.add(bun, sideHairL, sideHairR);
 
     // Floating crisp name badge
-    const badge = K.Textures.createSpeechSprite('Doctor · MF Clinic');
+    const badge = K.Textures.createSpeechSprite('Doctor · FM / MF Hospital');
     badge.scale.set(2.05, 0.38, 1);
     badge.position.set(0, 2.26, 0);
     rig.root.add(badge);
@@ -214,14 +220,14 @@ window.KALUPUR = window.KALUPUR || {};
     trayGrp.position.set(0, -0.26, 0.11);
     rig.rightArm.elbow.add(trayGrp);
 
-    const badge = K.Textures.createSpeechSprite('Compounder · MF Clinic');
+    const badge = K.Textures.createSpeechSprite('Compounder · FM / MF Hospital');
     badge.scale.set(2.2, 0.38, 1);
     badge.position.set(0, 2.22, 0);
     rig.root.add(badge);
     return rig;
   }
 
-  // Build Detailed 3D Indian 108-Style MF Clinic Emergency Ambulance with Hinged Rear Doors!
+  // Build Detailed 3D Indian 108-Style FM / MF Hospital Emergency Ambulance with Hinged Rear Doors!
   function buildAmbulanceMesh() {
     const g = new THREE.Group();
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.22, metalness: 0.28, envMapIntensity: 1.25 });
@@ -260,8 +266,8 @@ window.KALUPUR = window.KALUPUR || {};
     const stripeAmb = new THREE.Mesh(new THREE.BoxGeometry(2.17, 0.10, 3.38), amberMat);
     stripeAmb.position.set(0, 0.76, -0.62); g.add(stripeAmb);
 
-    // Crisp Side Livery Boards ("MF CLINIC · AMBULANCE 108")
-    const sideBoardL = K.Textures.createShopBoard('MF CLINIC · AMBULANCE', '24×7 EMERGENCY · KALUPUR TOWER', '#FFFFFF', '#DC2626', 2.9, 0.64);
+    // Crisp Side Livery Boards ("FM / MF HOSPITAL · AMBULANCE 108")
+    const sideBoardL = K.Textures.createShopBoard('FM / MF HOSPITAL · AMBULANCE', '24×7 EMERGENCY · KALUPUR TOWER', '#FFFFFF', '#DC2626', 2.9, 0.64);
     sideBoardL.position.set(-1.10, 1.62, -0.62); sideBoardL.rotation.y = -Math.PI / 2; g.add(sideBoardL);
     const sideBoardR = sideBoardL.clone();
     sideBoardR.position.x = 1.10; sideBoardR.rotation.y = Math.PI / 2; g.add(sideBoardR);
@@ -470,25 +476,45 @@ window.KALUPUR = window.KALUPUR || {};
         strip.position.set(0, 4.72, cz); g.add(strip);
       });
 
-      // Upper Clinic Facade + Rooftop Parapet + Glowing 3D Medical Red Cross!
-      const upperBlock = new THREE.Mesh(new THREE.BoxGeometry(CLINIC_W, 4.8, CLINIC_D), wallOutMat);
-      upperBlock.position.y = 7.2; upperBlock.castShadow = true; upperBlock.receiveShadow = true; g.add(upperBlock);
-      const upperBand = new THREE.Mesh(new THREE.BoxGeometry(CLINIC_W + 0.12, 0.72, CLINIC_D + 0.12), tealMat);
-      upperBand.position.y = 9.25; g.add(upperBand);
+      // Enhanced 2-Story FM / MF Hospital Upper Facade with Illuminated ICU Glass Windows & Rooftop Beacon!
+      const hospWinMat = new THREE.MeshStandardMaterial({ color: 0x38BDF8, roughness: 0.10, metalness: 0.85, emissive: 0x0C4A6E, emissiveIntensity: 0.45 });
+      const upperBlock = new THREE.Mesh(new THREE.BoxGeometry(CLINIC_W, 5.6, CLINIC_D), wallOutMat);
+      upperBlock.position.y = 7.6; upperBlock.castShadow = true; upperBlock.receiveShadow = true; g.add(upperBlock);
+      const upperBand = new THREE.Mesh(new THREE.BoxGeometry(CLINIC_W + 0.24, 0.82, CLINIC_D + 0.24), tealMat);
+      upperBand.position.y = 10.1; g.add(upperBand);
 
-      // Illuminated 3D Red Cross Beacon on North Facade (Visible from Kalupur Tower!)
-      const cH = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.65, 0.25), redCrossMat);
-      cH.position.set(0, 7.65, -CLINIC_D / 2 - 0.14);
-      const cV = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.4, 0.25), redCrossMat);
-      cV.position.set(0, 7.65, -CLINIC_D / 2 - 0.14);
-      g.add(cH, cV);
+      // Panoramic Upper-Floor Hospital ICU Windows facing North toward Kalupur Tower
+      [-4.6, -2.5, 2.5, 4.6].forEach((wx) => {
+        const uw = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.1, 0.14), hospWinMat);
+        uw.position.set(wx, 7.6, -CLINIC_D / 2 - 0.04); g.add(uw);
+      });
 
-      // North Entrance Canopy & Main MF CLINIC Signboard (facing North toward Kalupur Tower!)
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(CLINIC_W + 0.4, 0.22, 2.1), tealMat);
-      canopy.position.set(0, 4.10, -CLINIC_D / 2 - 0.95); canopy.castShadow = true; g.add(canopy);
-      const mainSign = T.createShopBoard('MF CLINIC · 24×7 EMERGENCY', 'એમ.એફ. ક્લિનિક · DOCTOR & AMBULANCE · KALUPUR TOWER', '#062C2B', '#4ADE80', 13.0, 2.15);
-      mainSign.position.set(0, 5.42, -CLINIC_D / 2 - 0.24);
-      mainSign.rotation.y = Math.PI; // Faces North (-Z)!
+      // Illuminated 3D Red Cross Emblem on Facade + Rooftop Emergency Beacon Strobe!
+      const cH = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.70, 0.28), redCrossMat);
+      cH.position.set(0, 7.8, -CLINIC_D / 2 - 0.15);
+      const cV = new THREE.Mesh(new THREE.BoxGeometry(0.70, 2.6, 0.28), redCrossMat);
+      cV.position.set(0, 7.8, -CLINIC_D / 2 - 0.15);
+      const roofCrossH = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.12, 1.15), redCrossMat);
+      roofCrossH.position.set(0, 10.56, 0);
+      const roofCrossV = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 4.2), redCrossMat);
+      roofCrossV.position.set(0, 10.56, 0);
+      const roofBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshBasicMaterial({ color: 0xFF2A2A }));
+      roofBeacon.position.set(0, 11.2, -CLINIC_D / 2 + 0.8);
+      this.roofBeacon = roofBeacon;
+      g.add(cH, cV, roofCrossH, roofCrossV, roofBeacon);
+
+      // Extended Ambulance ER Portico Canopy with Support Columns & Main FM / MF HOSPITAL Signboard!
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(CLINIC_W + 0.8, 0.30, 3.2), tealMat);
+      canopy.position.set(0, 4.18, -CLINIC_D / 2 - 1.45); canopy.castShadow = true; g.add(canopy);
+      const canopyGlow = new THREE.Mesh(new THREE.BoxGeometry(CLINIC_W + 0.85, 0.10, 0.14), new THREE.MeshBasicMaterial({ color: 0x4ADE80 }));
+      canopyGlow.position.set(0, 4.02, -CLINIC_D / 2 - 3.04); g.add(canopyGlow);
+      [-CLINIC_W / 2 + 0.2, CLINIC_W / 2 - 0.2].forEach((px) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 4.15, 8), steelMat);
+        col.position.set(px, 2.08, -CLINIC_D / 2 - 2.85); g.add(col);
+      });
+      const mainSign = T.createShopBoard('FM / MF HOSPITAL · 24×7 ER', 'એમ.એફ. હોસ્પિટલ · DOCTOR, ICU & 108 AMBULANCE', '#062C2B', '#4ADE80', 13.6, 2.25);
+      mainSign.position.set(0, 5.45, -CLINIC_D / 2 - 0.24);
+      mainSign.rotation.y = Math.PI;
       g.add(mainSign);
 
       // 3. INTERIOR: 2 REAL TREATMENT BEDS + IV DRIP STANDS + LIVE ECG MONITORS!
@@ -555,7 +581,7 @@ window.KALUPUR = window.KALUPUR || {};
       // 4. INTERIOR: DOCTOR DESK (SE), COMPOUNDER MEDICINE COUNTER (NE) & WAITING BENCH
       const docDesk = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.86, 2.4), darkTrim);
       docDesk.position.set(4.9, 0.61, 2.4); docDesk.castShadow = true; g.add(docDesk);
-      const docSign = T.createShopBoard('DR. CABIN · MF CLINIC', 'WALK IN & PRESS T / ACT TO CONSULT', '#062C2B', '#4ADE80', 3.6, 0.72);
+      const docSign = T.createShopBoard('DR. CABIN · FM / MF HOSPITAL', 'WALK IN & PRESS T / ACT TO CONSULT', '#062C2B', '#4ADE80', 3.6, 0.72);
       docSign.position.set(CLINIC_W / 2 - 0.46, 2.85, 2.4); docSign.rotation.y = -Math.PI / 2; g.add(docSign);
 
       // Pharmacy & Compounder Medicine Shelf (NE)
@@ -569,8 +595,30 @@ window.KALUPUR = window.KALUPUR || {};
       const pharmSign = T.createShopBoard('COMPOUNDER · PHARMACY & DRIPS', 'INJECTIONS · FIRST AID · 108 DISPATCH', '#111113', '#F59E0B', 3.6, 0.72);
       pharmSign.position.set(CLINIC_W / 2 - 0.46, 2.85, -2.2); pharmSign.rotation.y = -Math.PI / 2; g.add(pharmSign);
 
+      // Enhanced Hospital Interior Props: X-Ray Lightbox, Crash Cart, Waiting Bench & Stretcher Trolley!
+      const xrayTex = T.makeCanvasTexture(128, 128, (ctx, W, H) => {
+        ctx.fillStyle = '#0B1726'; ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#BAE6FD'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(W / 2, 18); ctx.lineTo(W / 2, H - 18); ctx.stroke();
+        for (let ry = 28; ry <= 94; ry += 14) {
+          ctx.beginPath(); ctx.ellipse(W / 2, ry, 32 - Math.abs(ry - 60) * 0.25, 6, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+      }, 'mfhosp_xray_tex');
+      const xrayBox = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.15, 1.35), new THREE.MeshBasicMaterial({ map: xrayTex }));
+      xrayBox.position.set(CLINIC_W / 2 - 0.44, 1.95, 2.4); g.add(xrayBox);
+
+      // Red Emergency Defibrillator Crash Cart between Ward & Doctor Cabin
+      const crashCart = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.92, 0.52), new THREE.MeshStandardMaterial({ color: 0xDC2626, roughness: 0.35 }));
+      crashCart.position.set(1.6, 0.64, 4.5); g.add(crashCart);
+      const defib = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.32), darkTrim);
+      defib.position.set(1.6, 1.24, 4.5); g.add(defib);
+
+      // Patient Waiting Bench near North-East Entrance
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.48, 0.62), tealMat);
+      bench.position.set(2.4, 0.42, -4.4); g.add(bench);
+
       // Ward Signboard on Back South Wall
-      const wardSign = T.createShopBoard('MF CLINIC EMERGENCY WARD', 'INJURED CITIZENS BROUGHT BY AMBULANCE & TREATED LIVE', '#062C2B', '#4ADE80', 8.2, 1.05);
+      const wardSign = T.createShopBoard('FM / MF HOSPITAL · 3-BED ICU WARD', 'LIVE AMBULANCE RESCUE · DOCTOR & COMPOUNDER ON DUTY', '#062C2B', '#4ADE80', 8.8, 1.05);
       wardSign.position.set(-0.5, 3.35, CLINIC_D / 2 - 0.46); wardSign.rotation.y = Math.PI; g.add(wardSign);
 
       // Interactive Consultation Floor Ring
@@ -600,7 +648,7 @@ window.KALUPUR = window.KALUPUR || {};
       ahmedabadRoot.add(docRig.root);
       this.doctor = {
         name: 'Doctor',
-        role: 'Chief Medical Officer · MF Clinic',
+        role: 'Chief Medical Officer · FM / MF Hospital',
         rig: docRig,
         pos: DOCTOR_HOME.clone(),
         walkCycle: 0,
@@ -614,7 +662,7 @@ window.KALUPUR = window.KALUPUR || {};
       ahmedabadRoot.add(compRig.root);
       this.compounder = {
         name: 'Compounder',
-        role: 'Emergency Compounder · MF Clinic',
+        role: 'Emergency Compounder · FM / MF Hospital',
         rig: compRig,
         pos: COMPOUNDER_HOME.clone(),
         walkCycle: 0,
@@ -623,7 +671,7 @@ window.KALUPUR = window.KALUPUR || {};
         fetchPhase: 0
       };
 
-      // 7. SPAWN MF CLINIC 3D EMERGENCY AMBULANCE IN ITS BAY!
+      // 7. SPAWN FM / MF HOSPITAL 3D EMERGENCY AMBULANCE IN ITS BAY!
       const ambMesh = buildAmbulanceMesh();
       ambMesh.position.set(BAY_X, 0.125, BAY_Z);
       ambMesh.rotation.y = BAY_YAW;
@@ -668,15 +716,20 @@ window.KALUPUR = window.KALUPUR || {};
       return this.isInsideClinic(pos) || Math.hypot(pos.x - CLINIC_X, pos.z - (CLINIC_Z - CLINIC_D / 2 - 1.5)) < 4.8;
     },
 
-    sayStaff(staff, text, dur = 3.6) {
+    sayStaff(staff, text, dur = 4.0) {
       if (!staff || !staff.rig) return;
       if (staff.speechSprite) {
         if (K.Perf) K.Perf.disposeObject(staff.speechSprite); else staff.rig.root.remove(staff.speechSprite);
         staff.speechSprite = null;
       }
-      const sp = K.Textures.createSpeechSprite(text);
-      sp.scale.set(3.4, 0.58, 1);
-      sp.position.set(0, 2.66, 0);
+      const isDoc = staff === this.doctor;
+      const sp = K.Textures.createSpeechSprite(text, {
+        speaker: isDoc ? 'DOCTOR' : 'COMPOUNDER',
+        bg: '#FFF7E4',
+        accent: isDoc ? '#0F766E' : '#FACC15'
+      });
+      sp.scale.set(3.5, 0.96, 1);
+      sp.position.set(0, 2.74, 0);
       staff.rig.root.add(sp);
       staff.speechSprite = sp;
       staff.speechTimer = dur;
@@ -715,11 +768,11 @@ window.KALUPUR = window.KALUPUR || {};
       const amb = this.ambulance;
       if (!amb) return false;
       if (amb.state !== 'idle') {
-        if (manual && K.UI) K.UI.showToast('MF Clinic Ambulance is already on an active emergency call!');
+        if (manual && K.UI) K.UI.showToast('FM / MF Hospital Ambulance is already on an active emergency call!');
         return false;
       }
       if (!this.getFreeBed()) {
-        if (manual && K.UI) K.UI.showToast('All MF Clinic treatment beds are currently full — wait a few seconds!');
+        if (manual && K.UI) K.UI.showToast('All FM / MF Hospital treatment beds are currently full — wait a few seconds!');
         return false;
       }
       const target = this.findNearestInjuredPerson();
@@ -737,7 +790,7 @@ window.KALUPUR = window.KALUPUR || {};
       amb.roadPath = [];
       amb.stuckAccum = 0;
       if (K.AudioFX && K.AudioFX.ambulanceSiren) K.AudioFX.ambulanceSiren();
-      if (K.UI) K.UI.showToast('MF Clinic Ambulance dispatched! Rescuing injured citizen...');
+      if (K.UI) K.UI.showToast('FM / MF Hospital Ambulance dispatched! Rescuing injured citizen...');
       return true;
     },
 
@@ -772,12 +825,75 @@ window.KALUPUR = window.KALUPUR || {};
       }
     },
 
+    appendComicFeed(sender, text, roleClass) {
+      const feed = document.getElementById('mfc-chat-box');
+      if (!feed) return;
+      const item = document.createElement('div');
+      item.className = `mfc-bubble mfc-bubble-${roleClass}`;
+      item.innerHTML = `<span class="mfc-bubble-tag font-mono">${sender}</span><span>${String(text).replace(/</g, '&lt;')}</span>`;
+      feed.appendChild(item);
+      while (feed.children.length > 8) feed.removeChild(feed.firstChild);
+      feed.scrollTop = feed.scrollHeight;
+    },
+
+    sendHospitalChat(rawText, forceRole = null) {
+      const msg = String(rawText || '').trim();
+      if (!msg) return;
+      if (K.Player && K.Player.say) K.Player.say(msg, 3.8);
+      this.appendComicFeed('FAIZ', msg, 'player');
+
+      const low = msg.toLowerCase();
+      const occBeds = this.beds.filter((b) => !!b.patient).length;
+      const ambBusy = this.ambulance && this.ambulance.state !== 'idle';
+      let replyRole = forceRole;
+      if (!replyRole) {
+        if (low.includes('compound') || low.includes('black') || low.includes('drip') || low.includes('inject') || low.includes('bandage') || low.includes('dawai')) {
+          replyRole = 'compounder';
+        } else if (low.includes('doc') || low.includes('check') || low.includes('doctor') || low.includes('bp') || low.includes('health')) {
+          replyRole = 'doctor';
+        } else {
+          replyRole = (Math.random() < 0.55) ? 'doctor' : 'compounder';
+        }
+      }
+
+      let reply = '';
+      if (low.includes('ambulance') || low.includes('108') || low.includes('rescue') || low.includes('bhej')) {
+        const started = !ambBusy && this.dispatchAmbulance(false);
+        reply = started
+          ? '108 Ambulance turant bhej di hai! Injured ko seedha FM Hospital layegi!'
+          : ambBusy
+            ? 'Humari ambulance abhi live rescue call par hai — GPS map par track karo!'
+            : 'Abhi sab safe hain, koi injured nahi mila! Ambulance bay mein ready hai!';
+      } else if (low.includes('patient') || low.includes('bed') || low.includes('ward') || low.includes('status')) {
+        reply = occBeds > 0
+          ? `Abhi ${occBeds} patient ICU bed par hain — live ECG monitor aur saline chal raha hai!`
+          : `Sabhi 3 ICU beds ready hain! Aaj total ${this.patientsTreated} patients theek kar chuke hain!`;
+      } else if (low.includes('pain') || low.includes('chot') || low.includes('heal') || low.includes('checkup') || low.includes('dard')) {
+        reply = replyRole === 'doctor'
+          ? 'Aao baitho Faiz! ₹50 Full Checkup dabao, turant 100% HP aur Armor fit kar doongi!'
+          : 'Main black uniform mein first-aid tray lekar ready hoon — ₹25 First-Aid button dabao!';
+      } else if (low.includes('hi') || low.includes('hello') || low.includes('namaste') || low.includes('kem cho') || low.includes('salam')) {
+        reply = replyRole === 'doctor'
+          ? 'Namaste Faiz! FM Hospital Kalupur Tower mein swagat che — kaise ho?'
+          : 'Hello Faiz bhai! Majama! Compounder duty 24×7 full active hai!';
+      } else if (low.includes('black') || low.includes('uniform') || low.includes('dress')) {
+        reply = 'Black uniform FM Hospital ki signature emergency style hai — sleek aur professional!';
+      } else {
+        const pool = replyRole === 'doctor' ? DOCTOR_LINES : COMPOUNDER_LINES;
+        reply = pool[(replyRole === 'doctor' ? this.docLineIdx++ : this.compLineIdx++) % pool.length];
+      }
+
+      const staffObj = replyRole === 'doctor' ? this.doctor : this.compounder;
+      this.sayStaff(staffObj, reply, 4.2);
+      this.appendComicFeed(replyRole === 'doctor' ? 'DOCTOR' : 'COMPOUNDER', reply, replyRole);
+      if (K.AudioFX) K.AudioFX.cash();
+    },
+
     talkToDoctor() {
       const line = DOCTOR_LINES[this.docLineIdx % DOCTOR_LINES.length];
       this.docLineIdx++;
       this.sayStaff(this.doctor, line, 4.0);
-      const replyEl = document.getElementById('mfc-chat-box');
-      if (replyEl) replyEl.innerHTML = `<strong class="text-info">Doctor:</strong> "${line}"`;
+      this.appendComicFeed('DOCTOR', line, 'doctor');
       if (K.AudioFX) K.AudioFX.cash();
     },
 
@@ -785,8 +901,7 @@ window.KALUPUR = window.KALUPUR || {};
       const line = COMPOUNDER_LINES[this.compLineIdx % COMPOUNDER_LINES.length];
       this.compLineIdx++;
       this.sayStaff(this.compounder, line, 4.0);
-      const replyEl = document.getElementById('mfc-chat-box');
-      if (replyEl) replyEl.innerHTML = `<strong class="text-warning">Compounder:</strong> "${line}"`;
+      this.appendComicFeed('COMPOUNDER', line, 'compounder');
       if (K.AudioFX) K.AudioFX.cash();
     },
 
@@ -800,7 +915,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.sayStaff(this.doctor, 'Full injection aur medicine de di hai — ab bilkul fit ho!', 3.8);
       if (K.UI) {
         K.UI.saveGame();
-        K.UI.showToast('Doctor treated you at MF Clinic! +100 HP & +60 Armor (-₹50)');
+        K.UI.showToast('Doctor treated you at FM / MF Hospital! +100 HP & +60 Armor (-₹50)');
       }
       this.renderClinicModal();
     },
@@ -835,7 +950,7 @@ window.KALUPUR = window.KALUPUR || {};
         } else if (amb.state === 'loading') ambTxt = 'LOADING STRETCHER';
         else if (amb.state === 'returning') {
           const d = Math.round(Math.hypot(BAY_X - amb.position.x, BAY_Z - amb.position.z));
-          ambTxt = `RETURNING TO MF CLINIC (${d}m)`;
+          ambTxt = `RETURNING TO FM / MF HOSPITAL (${d}m)`;
         } else if (amb.state === 'unloading') ambTxt = 'MOVING PATIENT TO BED';
       }
       stEl.textContent = ambTxt;
@@ -860,18 +975,27 @@ window.KALUPUR = window.KALUPUR || {};
       });
     },
 
-    // Smooth A* Road + Curbside Navigation Helper for MF Clinic Ambulance
+    // Precision A* Road + Curbside Navigation for FM / MF Hospital Ambulance (ZERO CIRCLING!)
     driveAmbulanceToward(dt, goalX, goalZ, stopDist) {
       const amb = this.ambulance;
       const rg = K.RoadGraph;
       const distGoal = Math.hypot(goalX - amb.position.x, goalZ - amb.position.z);
       if (distGoal <= stopDist) {
-        amb.vel.multiplyScalar(Math.pow(0.02, dt));
+        amb.vel.multiplyScalar(Math.pow(0.015, dt));
+        amb.tripTimer = 0;
+        return true;
+      }
+
+      amb.tripTimer = (amb.tripTimer || 0) + dt;
+      // 34s emergency failsafe: if blocked by extreme traffic pileup, complete curbside arrival cleanly!
+      if (amb.tripTimer > 34.0 && distGoal < 18.0) {
+        amb.vel.set(0, 0, 0);
+        amb.tripTimer = 0;
         return true;
       }
 
       let navX = goalX, navZ = goalZ;
-      let offRoadApproach = distGoal < 24;
+      const offRoadApproach = distGoal < 22.0;
 
       if (!offRoadApproach && rg && rg.ready) {
         const aSnap = rg.projectToRoad(amb.position.x, amb.position.z, amb.currentEdgeId ?? -1);
@@ -880,8 +1004,16 @@ window.KALUPUR = window.KALUPUR || {};
 
         amb.pathTimer -= dt;
         if (amb.pathTimer <= 0 && gSnap) {
-          amb.pathTimer = 0.65;
-          amb.roadPath = rg.findPath(amb.position.x, amb.position.z, gSnap.x, gSnap.z, 8.0);
+          amb.pathTimer = 0.85;
+          const freshPath = rg.findPath(amb.position.x, amb.position.z, gSnap.x, gSnap.z, 8.0);
+          // Forward-progress trim: skip node[0] if already past it toward node[1] (kills intersection U-turn circles!)
+          if (freshPath && freshPath.length >= 2) {
+            const n0 = rg.nodes[freshPath[0]], n1 = rg.nodes[freshPath[1]];
+            const sx = n1.x - n0.x, sz = n1.z - n0.z;
+            const proj = ((amb.position.x - n0.x) * sx + (amb.position.z - n0.z) * sz) / (sx * sx + sz * sz || 1);
+            if (proj > 0.08 && proj < 1.15) freshPath.shift();
+          }
+          amb.roadPath = freshPath;
         }
 
         if (aSnap && gSnap && aSnap.edgeId === gSnap.edgeId) {
@@ -889,44 +1021,84 @@ window.KALUPUR = window.KALUPUR || {};
         } else if (amb.roadPath && amb.roadPath.length > 0) {
           while (amb.roadPath.length > 1) {
             const nd = rg.nodes[amb.roadPath[0]];
-            if (Math.hypot(nd.x - amb.position.x, nd.z - amb.position.z) < 9.0) amb.roadPath.shift();
+            if (Math.hypot(nd.x - amb.position.x, nd.z - amb.position.z) < 10.5) amb.roadPath.shift();
             else break;
           }
           const nextNode = rg.nodes[amb.roadPath[0]];
-          navX = nextNode.x; navZ = nextNode.z;
+          if (amb.roadPath.length >= 2) {
+            const e = rg.getEdgeBetween(amb.roadPath[0], amb.roadPath[1]);
+            const dN0 = Math.hypot(nextNode.x - amb.position.x, nextNode.z - amb.position.z);
+            if (e && dN0 < 14.0) {
+              const lp = rg.getLanePoint(amb.roadPath[0], amb.roadPath[1], e.id, 0.28, 0.16);
+              navX = lp.x; navZ = lp.z;
+            } else {
+              navX = nextNode.x; navZ = nextNode.z;
+            }
+          } else {
+            navX = nextNode.x; navZ = nextNode.z;
+          }
         } else if (gSnap) {
           navX = gSnap.x; navZ = gSnap.z;
         }
       }
 
       let targetYaw = Math.atan2(navX - amb.position.x, navZ - amb.position.z);
-      // Whisker obstacle & water avoidance + stuck recovery
+      let rawDiff = targetYaw - amb.rotationY;
+      while (rawDiff > Math.PI) rawDiff -= Math.PI * 2;
+      while (rawDiff < -Math.PI) rawDiff += Math.PI * 2;
+
+      // Smart 3-Point Reverse Turn & Stuck Recovery (NEVER drives in infinite circles!)
       amb.unstuckTimer = Math.max(0, (amb.unstuckTimer || 0) - dt);
+      amb.avoidHold = Math.max(0, (amb.avoidHold || 0) - dt);
       const curSpd = Math.hypot(amb.vel.x, amb.vel.z);
-      if (curSpd < 1.2 && distGoal > stopDist + 1.5 && amb.unstuckTimer <= 0) {
-        amb.stuckAccum = (amb.stuckAccum || 0) + dt;
-        if (amb.stuckAccum > 1.1) {
-          amb.stuckAccum = 0;
-          amb.unstuckTimer = 0.65;
+
+      if (amb.unstuckTimer <= 0) {
+        if (curSpd < 1.15 && distGoal > stopDist + 1.0) {
+          amb.stuckAccum = (amb.stuckAccum || 0) + dt;
+          if (amb.stuckAccum > 0.85) {
+            amb.stuckAccum = 0;
+            amb.unstuckTimer = 0.80;
+            amb.unstuckDir = rawDiff >= 0 ? -1 : 1;
+          }
+        } else if (Math.abs(rawDiff) > 1.95 && distGoal < 16.0 && curSpd < 7.5) {
+          // Execute a crisp 3-point turn instead of circling around the bay or patient!
+          amb.unstuckTimer = 0.72;
+          amb.unstuckDir = rawDiff >= 0 ? -1 : 1;
+        } else {
+          amb.stuckAccum = Math.max(0, (amb.stuckAccum || 0) - dt * 0.5);
         }
-      } else if (curSpd >= 1.2) {
-        amb.stuckAccum = 0;
       }
 
-      const reversing = amb.unstuckTimer > 0;
-      if (!reversing && K.Physics) {
+      let reversing = amb.unstuckTimer > 0;
+      if (!reversing && K.Physics && distGoal > stopDist + 1.2) {
+        // Dynamic short probe near bay/patient so walls BEHIND the target never push the ambulance away in circles!
+        const probeLen = Math.min(4.8, Math.max(2.3, distGoal * 0.52));
         const probeSafe = (ang) => {
-          const px = amb.position.x + Math.sin(ang) * 5.2;
-          const pz = amb.position.z + Math.cos(ang) * 5.2;
-          if (!K.Physics.isSpotClear(px, pz, 1.35, amb.position.y)) return false;
+          const px = amb.position.x + Math.sin(ang) * probeLen;
+          const pz = amb.position.z + Math.cos(ang) * probeLen;
+          if (!K.Physics.isSpotClear(px, pz, 1.22, amb.position.y, true)) return false;
           const pg = K.Riverfront ? K.Riverfront.getGroundInfo(px, pz, amb.position.y + 0.5) : { y: 0 };
           const pw = K.Flood ? K.Flood.getWaveHeight(px, pz) : -99;
           return pw < pg.y + 0.55;
         };
         if (!probeSafe(targetYaw)) {
-          if (probeSafe(targetYaw + 0.55)) targetYaw += 0.68;
-          else if (probeSafe(targetYaw - 0.55)) targetYaw -= 0.68;
-          else targetYaw += 1.05;
+          const pref = amb.avoidHold > 0 ? (amb.avoidSign || 1) : (rawDiff >= 0 ? 1 : -1);
+          const rays = [0.46 * pref, -0.46 * pref, 0.90 * pref, -0.90 * pref];
+          let clearFound = false;
+          for (let ri = 0; ri < rays.length; ri++) {
+            if (probeSafe(targetYaw + rays[ri])) {
+              targetYaw += rays[ri];
+              amb.avoidSign = rays[ri] >= 0 ? 1 : -1;
+              amb.avoidHold = 0.55;
+              clearFound = true;
+              break;
+            }
+          }
+          if (!clearFound) {
+            amb.unstuckTimer = 0.78;
+            amb.unstuckDir = -pref;
+            reversing = true;
+          }
         }
       }
 
@@ -935,24 +1107,26 @@ window.KALUPUR = window.KALUPUR || {};
       while (diff < -Math.PI) diff += Math.PI * 2;
 
       if (reversing) {
-        amb.steerAngle = 0.45;
-        amb.rotationY += 1.8 * dt;
+        amb.steerAngle = (amb.unstuckDir || 1) * 0.50;
+        amb.rotationY += (amb.unstuckDir || 1) * 1.85 * dt;
       } else {
+        const turnRate = Math.abs(diff) > 0.9 ? 3.4 : 2.9;
         amb.steerAngle = Math.max(-0.55, Math.min(0.55, diff));
-        amb.rotationY += Math.max(-3.0 * dt, Math.min(3.0 * dt, diff));
+        amb.rotationY += Math.max(-turnRate * dt, Math.min(turnRate * dt, diff));
       }
 
-      const maxSpd = offRoadApproach ? 11.5 : 19.5;
-      const turnSlow = Math.max(0.45, 1.0 - Math.abs(diff) * 0.48);
-      const slowApproach = distGoal < 11 ? Math.max(3.8, distGoal * 0.65) : maxSpd;
-      const desiredSpd = reversing ? -5.0 : Math.min(slowApproach, maxSpd * turnSlow);
+      const maxSpd = offRoadApproach ? 11.0 : 19.5;
+      const absD = Math.abs(diff);
+      const turnSlow = absD < 0.25 ? 1.0 : absD < 0.95 ? Math.max(0.28, 1.0 - (absD - 0.25) * 0.96) : 0.20;
+      const slowApproach = distGoal < 12 ? Math.max(2.0, (distGoal - stopDist) * 0.85 + 2.0) : maxSpd;
+      const desiredSpd = reversing ? -5.5 : Math.min(slowApproach, maxSpd * turnSlow);
 
-      amb.vel.x += (Math.sin(amb.rotationY) * desiredSpd - amb.vel.x) * Math.min(1, dt * 5.5);
-      amb.vel.z += (Math.cos(amb.rotationY) * desiredSpd - amb.vel.z) * Math.min(1, dt * 5.5);
+      amb.vel.x += (Math.sin(amb.rotationY) * desiredSpd - amb.vel.x) * Math.min(1, dt * 6.8);
+      amb.vel.z += (Math.cos(amb.rotationY) * desiredSpd - amb.vel.z) * Math.min(1, dt * 6.8);
       amb.position.x += amb.vel.x * dt;
       amb.position.z += amb.vel.z * dt;
 
-      if (K.Physics) K.Physics.resolveCircleWorld(amb.position, 1.35, amb.vel, amb.position.y, true);
+      if (K.Physics) K.Physics.resolveCircleWorld(amb.position, 1.32, amb.vel, amb.position.y, true);
       const gInf = K.Riverfront ? K.Riverfront.getGroundInfo(amb.position.x, amb.position.z, amb.position.y + 0.6) : { y: 0.125 };
       amb.position.y += (gInf.y - amb.position.y) * Math.min(1, dt * 14);
       return false;
@@ -963,6 +1137,9 @@ window.KALUPUR = window.KALUPUR || {};
 
       if (this.consultRing) {
         this.consultRing.scale.setScalar(1 + Math.sin(t * 3.2) * 0.08);
+      }
+      if (this.roofBeacon) {
+        this.roofBeacon.visible = Math.sin(t * 5.2) > 0;
       }
 
       // 1. Auto-Scan & Dispatch Ambulance whenever any Ahmedabad citizen is injured/dead!
@@ -975,7 +1152,7 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
 
-      // 2. Update MF Clinic Emergency Ambulance State Machine & Physics!
+      // 2. Update FM / MF Hospital Emergency Ambulance State Machine & Physics!
       if (amb) {
         this.sirenClock += dt;
         if (this.sirenClock >= 0.28) {
@@ -1007,12 +1184,12 @@ window.KALUPUR = window.KALUPUR || {};
             amb.state = 'returning';
           } else {
             p.deadTimer = Math.max(p.deadTimer || 0, 60);
-            const arrived = this.driveAmbulanceToward(dt, p.pos.x, p.pos.z, 5.4);
+            const arrived = this.driveAmbulanceToward(dt, p.pos.x, p.pos.z, 6.0);
             if (arrived) {
               amb.state = 'loading';
               amb.stateTimer = 2.4;
               if (K.UI && Math.hypot(K.Player.position.x - amb.position.x, K.Player.position.z - amb.position.z) < 42) {
-                K.UI.showToast('MF Clinic Medics loading injured citizen into Ambulance!');
+                K.UI.showToast('FM / MF Hospital Medics loading injured citizen into Ambulance!');
               }
             }
           }
@@ -1042,7 +1219,7 @@ window.KALUPUR = window.KALUPUR || {};
             amb.pathTimer = 0;
           }
         } else if (amb.state === 'returning') {
-          const arrived = this.driveAmbulanceToward(dt, BAY_X, BAY_Z, 2.8);
+          const arrived = this.driveAmbulanceToward(dt, BAY_X, BAY_Z, 3.8);
           if (arrived) {
             amb.position.set(BAY_X, 0.125, BAY_Z);
             amb.vel.set(0, 0, 0);
@@ -1078,7 +1255,7 @@ window.KALUPUR = window.KALUPUR || {};
               bed.lastPctShown = -1;
               this.sayStaff(this.doctor, 'Patient Bed ' + bed.id + ' par aa gaya! Compounder, drip lagao!', 3.6);
               if (K.UI && Math.hypot(K.Player.position.x - CLINIC_X, K.Player.position.z - CLINIC_Z) < 35) {
-                K.UI.showToast(`Patient admitted to MF Clinic Bed #${bed.id}! Walk inside to watch live treatment!`);
+                K.UI.showToast(`Patient admitted to FM / MF Hospital Bed #${bed.id}! Walk inside to watch live treatment!`);
               }
             } else if (p) {
               // Fallback discharge if both beds filled
@@ -1089,7 +1266,7 @@ window.KALUPUR = window.KALUPUR || {};
             amb.sirenActive = false;
           }
         } else {
-          // Idle smoothly aligned in MF Clinic Bay
+          // Idle smoothly aligned in FM / MF Hospital Bay
           amb.rotationY += (BAY_YAW - amb.rotationY) * Math.min(1, dt * 3);
         }
 
@@ -1159,7 +1336,7 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
 
-      // Walk freshly recovered patients cleanly out the MF Clinic front door!
+      // Walk freshly recovered patients cleanly out the FM / MF Hospital front door!
       for (let i = this.discharging.length - 1; i >= 0; i--) {
         const dc = this.discharging[i];
         const p = dc.patient;
@@ -1249,7 +1426,7 @@ window.KALUPUR = window.KALUPUR || {};
         const compYaw = this.compounder.fetchPhase < 2.2 ? Math.PI / 2 : 0;
         stepStaff(this.compounder, compTarget, compYaw, this.compounder.fetchPhase >= 2.2, true);
       } else {
-        // Face player gently when player walks into MF Clinic!
+        // Face player gently when player walks into FM / MF Hospital!
         const playerIn = this.isInsideClinic(K.Player.position);
         const docYaw = playerIn ? Math.atan2(K.Player.position.x - this.doctor.pos.x, K.Player.position.z - this.doctor.pos.z) : -Math.PI / 2;
         const compYaw = playerIn ? Math.atan2(K.Player.position.x - this.compounder.pos.x, K.Player.position.z - this.compounder.pos.z) : -Math.PI / 2;
@@ -1257,7 +1434,7 @@ window.KALUPUR = window.KALUPUR || {};
         stepStaff(this.compounder, COMPOUNDER_HOME, compYaw, false, true);
       }
 
-      // Live-refresh MF Clinic modal if currently open!
+      // Live-refresh FM / MF Hospital modal if currently open!
       const mEl = document.getElementById('mfClinicModal');
       if (mEl && mEl.classList.contains('show') && Math.floor(t * 2) !== this._lastModalTick) {
         this._lastModalTick = Math.floor(t * 2);

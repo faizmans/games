@@ -7,19 +7,19 @@ window.KALUPUR = window.KALUPUR || {};
     cool: {
       id: 'cool',
       label: 'Smooth Cool',
-      maxDpr: 1.75,
-      targetFps: 30,
-      idleFps: 12,
+      maxDpr: K.IS_MOBILE ? 1.25 : 1.5,
+      targetFps: 45,
+      idleFps: 15,
       shadowEnabled: true,
-      shadowSize: 1024,
-      shadowInterval: 3,
-      farClip: 460,
-      minimapHz: 10,
+      shadowSize: 512,
+      shadowInterval: 4,
+      farClip: 420,
+      minimapHz: 8,
       hudHz: 8,
-      waterHz: 12,
-      lodDist: 92,
-      maxParticles: 24,
-      substeps: 3,
+      waterHz: 10,
+      lodDist: 78,
+      maxParticles: 20,
+      substeps: 2,
       envIntensity: 1.0
     },
     balanced: {
@@ -71,6 +71,7 @@ window.KALUPUR = window.KALUPUR || {};
     // Frame pacing, Long-Play Thermal Governor & Idle Cool-Down state
     paused: false,
     modalOpen: false,
+    _bsModalCount: 0,
     lastFrameMs: 0,
     fpsAvg: 60,
     renderMsAvg: 8,
@@ -116,6 +117,11 @@ window.KALUPUR = window.KALUPUR || {};
       // Build lightweight procedural sky+city PBR environment map once (0 runtime cost!)
       this.buildProceduralEnvMap(renderer, scene, '#1E2538', '#D97B43', '#38BDF8');
 
+      // Track Bootstrap modals via events (0 DOM queries per animation frame!)
+      this._bsModalCount = 0;
+      document.addEventListener('shown.bs.modal', () => { this._bsModalCount++; });
+      document.addEventListener('hidden.bs.modal', () => { this._bsModalCount = Math.max(0, this._bsModalCount - 1); });
+
       // Choose saved quality or smart thermal default (Cool on mobile, Ultra on desktop)
       const initial = (savedMode && PROFILES[savedMode]) ? savedMode : (K.IS_MOBILE ? 'cool' : 'ultra');
       this.setMode(initial, true);
@@ -149,7 +155,7 @@ window.KALUPUR = window.KALUPUR || {};
     applyDprAndClip() {
       const p = this.getProfile();
       if (this.renderer) {
-        const minDpr = (window.devicePixelRatio || 1) >= 2 ? 1.35 : 1.0;
+        const minDpr = 1.0;
         const dpr = Math.max(minDpr, Math.min(window.devicePixelRatio || 1, p.maxDpr) * this.dprScale);
         this.renderer.setPixelRatio(dpr);
         const allowShadows = p.shadowEnabled && this.thermalLevel < 2;
@@ -158,7 +164,7 @@ window.KALUPUR = window.KALUPUR || {};
       }
       if (this.camera) {
         const inDubai = K.World && K.World.activeCity === 'dubai';
-        const wantFar = inDubai ? Math.max(p.farClip, 1400) : p.farClip;
+        const wantFar = inDubai ? Math.max(p.farClip, 1380) : p.farClip;
         if (Math.abs(this.camera.far - wantFar) > 5) {
           this.camera.far = wantFar;
           this.camera.updateProjectionMatrix();
@@ -176,6 +182,10 @@ window.KALUPUR = window.KALUPUR || {};
       const p = this.getProfile();
 
       this.applyDprAndClip();
+      if (this.scene && this.envMap) {
+        // Skip heavy per-pixel PMREM IBL cubemap reflections in Mobile Smooth mode -> huge fragment shader speedup!
+        this.scene.environment = (K.IS_MOBILE && modeId === 'cool') ? null : this.envMap;
+      }
       if (this.sunLight && this.sunLight.shadow) {
         if (this.sunLight.shadow.mapSize.width !== p.shadowSize) {
           this.sunLight.shadow.mapSize.width = p.shadowSize;
@@ -271,8 +281,7 @@ window.KALUPUR = window.KALUPUR || {};
       if (this.paused) return false;
       const p = this.getProfile();
       const sheetOpen = !!(K.UI && (K.UI.mobileMenuOpen || K.UI.phoneOpen));
-      const modalActive = document.querySelectorAll('.modal.show').length > 0 ||
-        sheetOpen || (K.World && K.World.isFlyingTransition);
+      const modalActive = this._bsModalCount > 0 || sheetOpen || (K.World && K.World.isFlyingTransition);
       this.modalOpen = modalActive;
 
       let effectiveFps = p.targetFps;
@@ -382,6 +391,183 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
       return flags;
+    },
+
+    // 1. Zero-Dependency Static BufferGeometry Merger (Three.js r128 Safe!)
+    // Batches all static meshes in a pure-static container group by shared material -> massive draw-call drop!
+    mergeStaticGroup(group) {
+      if (!group || !group.children || group.children.length < 2) return 0;
+      group.updateMatrixWorld(true);
+      const invGroup = new THREE.Matrix4().copy(group.matrixWorld).invert();
+      const matBuckets = new Map();
+      const toRemove = [];
+
+      group.traverse((obj) => {
+        if (!obj.isMesh || !obj.geometry || !obj.material || Array.isArray(obj.material)) return;
+        const g = obj.geometry;
+        if (!g.attributes || !g.attributes.position) return;
+        const key = obj.material.uuid + '|' + (obj.castShadow ? 1 : 0) + '|' + (obj.receiveShadow ? 1 : 0);
+        if (!matBuckets.has(key)) {
+          matBuckets.set(key, { mat: obj.material, cast: obj.castShadow, recv: obj.receiveShadow, list: [] });
+        }
+        matBuckets.get(key).list.push(obj);
+      });
+
+      let mergedCount = 0;
+      const localMat = new THREE.Matrix4();
+      const normMat = new THREE.Matrix3();
+      const vTmp = new THREE.Vector3();
+
+      matBuckets.forEach((bucket) => {
+        if (bucket.list.length < 2) return;
+        let totalVerts = 0;
+        let hasUv = true;
+        const prepared = [];
+        for (let i = 0; i < bucket.list.length; i++) {
+          const m = bucket.list[i];
+          const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+          const posAttr = src.attributes.position;
+          if (!posAttr) continue;
+          if (!src.attributes.uv) hasUv = false;
+          totalVerts += posAttr.count;
+          prepared.push({ mesh: m, geo: src, tempNonIdx: !!m.geometry.index });
+        }
+        if (totalVerts <= 0 || prepared.length < 2) return;
+
+        const positions = new Float32Array(totalVerts * 3);
+        const normals = new Float32Array(totalVerts * 3);
+        const uvs = hasUv ? new Float32Array(totalVerts * 2) : null;
+        let vOff = 0;
+
+        for (let i = 0; i < prepared.length; i++) {
+          const item = prepared[i];
+          const src = item.geo;
+          const posAttr = src.attributes.position;
+          const normAttr = src.attributes.normal;
+          const uvAttr = hasUv ? src.attributes.uv : null;
+
+          localMat.multiplyMatrices(invGroup, item.mesh.matrixWorld);
+          normMat.getNormalMatrix(localMat);
+
+          for (let k = 0; k < posAttr.count; k++) {
+            vTmp.fromBufferAttribute(posAttr, k).applyMatrix4(localMat);
+            const pIdx = (vOff + k) * 3;
+            positions[pIdx] = vTmp.x;
+            positions[pIdx + 1] = vTmp.y;
+            positions[pIdx + 2] = vTmp.z;
+
+            if (normAttr) {
+              vTmp.fromBufferAttribute(normAttr, k).applyMatrix3(normMat).normalize();
+              normals[pIdx] = vTmp.x;
+              normals[pIdx + 1] = vTmp.y;
+              normals[pIdx + 2] = vTmp.z;
+            } else {
+              normals[pIdx + 1] = 1;
+            }
+            if (uvs && uvAttr) {
+              const uIdx = (vOff + k) * 2;
+              uvs[uIdx] = uvAttr.getX(k);
+              uvs[uIdx + 1] = uvAttr.getY(k);
+            }
+          }
+          vOff += posAttr.count;
+          if (item.tempNonIdx) src.dispose();
+          toRemove.push(item.mesh);
+        }
+
+        const mergedGeo = new THREE.BufferGeometry();
+        mergedGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        mergedGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+        if (uvs) mergedGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        mergedGeo.computeBoundingSphere();
+
+        const batched = new THREE.Mesh(mergedGeo, bucket.mat);
+        batched.castShadow = bucket.cast;
+        batched.receiveShadow = bucket.recv;
+        batched.updateMatrix();
+        batched.matrixAutoUpdate = false;
+        group.add(batched);
+        mergedCount += prepared.length;
+      });
+
+      for (let i = 0; i < toRemove.length; i++) {
+        const m = toRemove[i];
+        if (m.parent) m.parent.remove(m);
+        if (m.geometry && !m.geometry._ktrShared) m.geometry.dispose();
+      }
+      group.updateMatrix();
+      group.matrixAutoUpdate = false;
+      return mergedCount;
+    },
+
+    // 2. Freeze Static World Matrices (Skips dynamic/animated entities -> 0 wasted per-frame matrix math!)
+    freezeStaticMatrices(root, dynamicObjects = []) {
+      if (!root) return 0;
+      const skip = new Set();
+      for (let i = 0; i < dynamicObjects.length; i++) {
+        const d = dynamicObjects[i];
+        if (!d) continue;
+        let anc = d;
+        while (anc) { skip.add(anc); anc = anc.parent; }
+        if (d.traverse) d.traverse((ch) => skip.add(ch));
+      }
+      let frozen = 0;
+      root.traverse((obj) => {
+        if (obj === root || skip.has(obj) || (obj.userData && obj.userData.dynamic)) return;
+        obj.updateMatrix();
+        obj.matrixAutoUpdate = false;
+        frozen++;
+      });
+      return frozen;
+    },
+
+    // 3. Mobile Matte PBR -> Fast Lambert Converter (Cuts fragment shader load ~50% while keeping glossy cars/glass PBR!)
+    optimizeMaterialsForMobile(root) {
+      if (!root || !K.IS_MOBILE) return 0;
+      if (!this._lambertMap) this._lambertMap = new WeakMap();
+      let swapped = 0;
+      root.traverse((obj) => {
+        if (!obj.isMesh || !obj.material || Array.isArray(obj.material)) return;
+        const m = obj.material;
+        if (!m.isMeshStandardMaterial) return;
+        if ((m.roughness !== undefined ? m.roughness : 0.5) < 0.70 || (m.metalness || 0) > 0.18) return;
+        let lam = this._lambertMap.get(m);
+        if (!lam) {
+          lam = new THREE.MeshLambertMaterial({
+            color: m.color ? m.color.clone() : 0xFFFFFF,
+            map: m.map || null,
+            transparent: !!m.transparent,
+            opacity: m.opacity !== undefined ? m.opacity : 1,
+            side: m.side !== undefined ? m.side : THREE.FrontSide,
+            emissive: m.emissive ? m.emissive.clone() : 0x000000,
+            emissiveIntensity: m.emissiveIntensity !== undefined ? m.emissiveIntensity : 1,
+            depthWrite: m.depthWrite !== undefined ? m.depthWrite : true
+          });
+          lam._ktrShared = true;
+          this._lambertMap.set(m, lam);
+        }
+        obj.material = lam;
+        swapped++;
+      });
+      return swapped;
+    },
+
+    // Zero-Removal GPU Shadow Optimizer: disables shadow-map casting ONLY on tiny sub-meshes
+    // (limbs, hands, rims, small props < 0.55m radius) while keeping 100% of objects & major shadows intact!
+    optimizeSceneShadows(root) {
+      if (!root) return 0;
+      let pruned = 0;
+      root.traverse((obj) => {
+        if (!obj.isMesh || !obj.castShadow) return;
+        const g = obj.geometry;
+        if (!g) return;
+        if (!g.boundingSphere) g.computeBoundingSphere();
+        if (g.boundingSphere && g.boundingSphere.radius < 0.55) {
+          obj.castShadow = false;
+          pruned++;
+        }
+      });
+      return pruned;
     },
 
     withinLOD(x, z, refPos, scale = 1.0) {

@@ -136,7 +136,7 @@ window.KALUPUR = window.KALUPUR || {};
     const bgCol = isAnime ? 'rgba(28, 10, 48, 0.92)' : isDC ? 'rgba(12, 24, 52, 0.90)' : 'rgba(38, 12, 16, 0.90)';
     const tex = K.Textures.makeCanvasTexture(320, 64, (ctx, W, H) => {
       ctx.fillStyle = bgCol;
-      ctx.beginPath(); ctx.roundRect(8, 8, W - 16, H - 16, 14); ctx.fill();
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(8, 8, W - 16, H - 16, 14); else ctx.rect(8, 8, W - 16, H - 16); ctx.fill();
       ctx.strokeStyle = borderCol; ctx.lineWidth = 3; ctx.stroke();
       ctx.fillStyle = borderCol;
       ctx.font = 'bold 21px "Space Grotesk", sans-serif';
@@ -496,6 +496,25 @@ window.KALUPUR = window.KALUPUR || {};
       wh.rig.root.add(wh.badge);
     },
 
+    sayHero(wh, text, dur = 4.0) {
+      if (!wh || !wh.rig || !wh.rig.root || !text) return;
+      if (wh.speechSprite) {
+        if (K.Perf) K.Perf.disposeObject(wh.speechSprite); else wh.rig.root.remove(wh.speechSprite);
+        wh.speechSprite = null;
+      }
+      const accent = wh.universe === 'F1' ? '#E11D48' : wh.universe === 'Anime' ? '#A855F7' : wh.universe === 'DC' ? '#38BDF8' : '#E85D04';
+      const sp = K.Textures.createSpeechSprite(text, {
+        speaker: wh.name,
+        bg: '#FFF7E4',
+        accent
+      });
+      sp.scale.set(3.55, 0.98, 1);
+      sp.position.set(0, 2.78, 0);
+      wh.rig.root.add(sp);
+      wh.speechSprite = sp;
+      wh.speechTimer = dur;
+    },
+
     findNearestWorldHero(pPos, maxDist = 4.8) {
       if (K.World && K.World.isDubai()) return null;
       let best = null, dMin = maxDist;
@@ -834,10 +853,23 @@ window.KALUPUR = window.KALUPUR || {};
       // World Heroes reside in Ahmedabad — skip updates while exploring Dubai
       if (K.World && K.World.isDubai()) return;
 
-      // Update All 20 World Heroes & Recruited Hero Squad
+      // Update All World Heroes & Recruited Hero Squad (with Zero-Removal Distance Culling!)
+      const heroRef = (K.Combat && K.Combat.droneActive) ? K.Combat.dronePos : K.Player.position;
+      const heroCullSq = Math.pow((K.Perf ? K.Perf.getProfile().lodDist : 92) * 1.35, 2);
       for (let i = 0; i < this.worldHeroes.length; i++) {
         const wh = this.worldHeroes[i];
-        if (!wh.rig.root.visible) continue;
+        if (wh.id === this.activeHeroId) { wh.rig.root.visible = false; continue; }
+        const sqIdxPre = this.squadIds.indexOf(wh.id);
+        if (sqIdxPre === -1) {
+          const dSqH = (wh.pos.x - heroRef.x) ** 2 + (wh.pos.z - heroRef.z) ** 2;
+          const visH = dSqH <= heroCullSq;
+          wh.rig.root.visible = visH;
+          if (!visH) continue;
+          if (wh.rig.setDetailLOD) wh.rig.setDetailLOD(dSqH < 484);
+        } else {
+          wh.rig.root.visible = true;
+          if (wh.rig.setDetailLOD) wh.rig.setDetailLOD(true);
+        }
 
         if (wh.speechTimer > 0) {
           wh.speechTimer -= dt;
@@ -886,12 +918,7 @@ window.KALUPUR = window.KALUPUR || {};
           wh.chatTimer -= dt;
           if (wh.chatTimer <= 0 && d < 14) {
             wh.chatTimer = 11 + Math.random() * 9;
-            if (wh.speechSprite) { if (K.Perf) K.Perf.disposeObject(wh.speechSprite); else wh.rig.root.remove(wh.speechSprite); }
-            const sp = K.Textures.createSpeechSprite(wh.quote);
-            sp.position.set(0, 2.72, 0);
-            wh.rig.root.add(sp);
-            wh.speechSprite = sp;
-            wh.speechTimer = 3.4;
+            this.sayHero(wh, wh.quote, 3.8);
           }
         }
         if (wh.rig.capePivot) {

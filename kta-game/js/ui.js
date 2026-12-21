@@ -17,6 +17,7 @@ window.KALUPUR = window.KALUPUR || {};
     bannerTimeout: null,
     activeGig: null,
     heroFilter: 'All',
+    showMapWeapons: true,
     profile: null,
 
     touchInput: {
@@ -69,6 +70,7 @@ window.KALUPUR = window.KALUPUR || {};
           zyracLiveryIdx: K.Zyrac ? K.Zyrac.activeLiveryIdx : 0,
           shippedRixaUnlocked: K.Dubai ? K.Dubai.shippedRixaUnlocked : false,
           weapons: K.Weapons ? K.Weapons.exportSaveData() : {},
+          ...(K.Luxury ? K.Luxury.exportSaveData() : {}),
           perfMode: K.Perf ? K.Perf.mode : 'cool'
         };
         delete data.isFirstTime;
@@ -124,6 +126,132 @@ window.KALUPUR = window.KALUPUR || {};
       pill.classList.add('pop');
       clearTimeout(this.stuntTimer);
       this.stuntTimer = setTimeout(() => pill.classList.add('d-none'), 2100);
+    },
+
+    toggleComicChat(forceState) {
+      const bar = document.getElementById('comic-chat-bar');
+      if (!bar) return;
+      const open = typeof forceState === 'boolean' ? forceState : bar.classList.contains('d-none');
+      bar.classList.toggle('d-none', !open);
+      const btn = document.getElementById('btn-open-comic-chat');
+      if (btn) btn.classList.toggle('active', open);
+      if (open) {
+        const inp = document.getElementById('comic-chat-input');
+        if (inp && !K.IS_MOBILE) setTimeout(() => inp.focus(), 40);
+      }
+    },
+
+    sendLiveComicChat(rawText) {
+      const msg = String(rawText || '').trim();
+      if (!msg) return;
+      if (K.Player && K.Player.say) K.Player.say(msg, 4.0);
+      if (K.AudioFX) K.AudioFX.cash();
+
+      const pPos = K.Player.position;
+      const inDxb = !!(K.World && K.World.isDubai());
+
+      // 1. Inside or right outside FM / MF Hospital -> Doctor or Compounder replies live with 3D comic bubble!
+      if (!inDxb && K.MFClinic && K.MFClinic.isNearClinic(pPos)) {
+        K.MFClinic.sendHospitalChat(msg);
+        return;
+      }
+
+      // 1A. Inside or right outside Dubai Healthcare Blvd Hospital -> Dr. Nadia / Paramedic Tariq replies live!
+      if (inDxb && K.DubaiHospital && K.DubaiHospital.isNearHospital(pPos)) {
+        K.DubaiHospital.sendHospitalChat(msg);
+        return;
+      }
+
+      // 1B. Inside or right outside Sameer Trading -> Sameer Bhai replies live with 3D comic bubble!
+      if (!inDxb && K.SameerTrading && K.SameerTrading.isNearShop(pPos)) {
+        const lowS = msg.toLowerCase();
+        const sReply = lowS.includes('choco') || lowS.includes('cream') || lowS.includes('cake')
+          ? 'Fresh Dark Compound, Whipping Cream aur Premix wholesale rate mein ready hai!'
+          : 'Aao Faiz bhai! Sameer Trading mein bakery raw materials full stock mein hain!';
+        K.SameerTrading.sayOwner(sReply, 4.0);
+        return;
+      }
+
+      // 2. Nearest World Hero responds in-character with universe-styled 3D comic bubble!
+      const nearHero = (!inDxb && K.Superheroes) ? K.Superheroes.findNearestWorldHero(pPos, 15.0) : null;
+      if (nearHero && nearHero.rig && nearHero.rig.root) {
+        const dx = pPos.x - nearHero.pos.x, dz = pPos.z - nearHero.pos.z;
+        nearHero.rig.root.rotation.y = Math.atan2(dx, dz);
+        const hReply = this.buildSmartReply(nearHero, msg, true);
+        if (K.Superheroes.sayHero) K.Superheroes.sayHero(nearHero, hReply, 4.2);
+        return;
+      }
+
+      // 3. Nearest Kalupur Local replies live with contextual Hinglish/Gujarati 3D comic bubble!
+      if (!inDxb && K.NPCs) {
+        const nearNpc = K.NPCs.findNearest(pPos, 15.0);
+        if (nearNpc) {
+          const dx = pPos.x - nearNpc.pos.x, dz = pPos.z - nearNpc.pos.z;
+          nearNpc.rig.root.rotation.y = Math.atan2(dx, dz);
+          K.NPCs.say(nearNpc, this.buildSmartReply(nearNpc, msg, false), 4.2);
+          return;
+        }
+      }
+
+      // 3B. Nearest Ambient Kalupur Crowd Citizen replies live with 3D comic bubble!
+      if (!inDxb && K.Crowds && K.Crowds.citizens) {
+        let bestA = null, dMinA = 14.0;
+        for (let i = 0; i < K.Crowds.citizens.length; i++) {
+          const c = K.Crowds.citizens[i];
+          if (c.isDead || c.knockdownTimer > 0) continue;
+          const d = Math.hypot(c.pos.x - pPos.x, c.pos.z - pPos.z);
+          if (d < dMinA) { dMinA = d; bestA = c; }
+        }
+        if (bestA) {
+          bestA.rig.root.rotation.y = Math.atan2(pPos.x - bestA.pos.x, pPos.z - bestA.pos.z);
+          K.Crowds.say(bestA, this.buildSmartReply({ name: 'Kalupur Local' }, msg, false), 4.0);
+          return;
+        }
+      }
+
+      // 3C. Nearby Pursuing KTR Patrol Officer replies with Police comic bubble!
+      if (K.PoliceSystem && K.PoliceSystem.officers && K.PoliceSystem.officers.length > 0) {
+        let bestO = null, dMinO = 16.0;
+        for (let i = 0; i < K.PoliceSystem.officers.length; i++) {
+          const o = K.PoliceSystem.officers[i];
+          if (o.isDead) continue;
+          const d = Math.hypot(o.pos.x - pPos.x, o.pos.z - pPos.z);
+          if (d < dMinO) { dMinO = d; bestO = o; }
+        }
+        if (bestO) {
+          if (bestO.speechSprite) {
+            if (K.Perf) K.Perf.disposeObject(bestO.speechSprite); else bestO.rig.root.remove(bestO.speechSprite);
+          }
+          const sp = K.Textures.createSpeechSprite('BAHAS BAND KARO! KTR PATROL!', { speaker: 'KTR PATROL', bg: '#EFF6FF', accent: '#2563EB' });
+          sp.scale.set(3.45, 0.96, 1); sp.position.set(0, 2.58, 0);
+          bestO.rig.root.add(sp); bestO.speechSprite = sp; bestO.speechTimer = 3.5;
+          return;
+        }
+      }
+
+      // 4. Nearest Dubai Emirati citizen replies live!
+      if (inDxb && K.Dubai && K.Dubai.citizens) {
+        let bestC = null, dMin = 15.0;
+        for (let i = 0; i < K.Dubai.citizens.length; i++) {
+          const c = K.Dubai.citizens[i];
+          if (c.isDead || c.knockdownTimer > 0) continue;
+          const d = Math.hypot(c.pos.x - pPos.x, c.pos.z - pPos.z);
+          if (d < dMin) { dMin = d; bestC = c; }
+        }
+        if (bestC) {
+          bestC.rig.root.rotation.y = Math.atan2(pPos.x - bestC.pos.x, pPos.z - bestC.pos.z);
+          if (bestC.speechSprite) {
+            if (K.Perf) K.Perf.disposeObject(bestC.speechSprite); else bestC.rig.root.remove(bestC.speechSprite);
+          }
+          const low = msg.toLowerCase();
+          const dReply = low.includes('race') ? 'Yalla habibi! Meet me on Sheikh Zayed Road!'
+            : low.includes('burj') ? 'Take the lift to Level 154 — best view in Dubai!'
+            : 'Marhaba habibi! Welcome to Dubai, enjoy the supercars!';
+          const sp = K.Textures.createSpeechSprite(dReply, { speaker: 'DUBAI LOCAL', bg: '#FFF7E4', accent: '#FACC15' });
+          sp.scale.set(3.5, 0.96, 1); sp.position.set(0, 2.48, 0);
+          bestC.rig.root.add(sp); bestC.speechSprite = sp; bestC.speechTimer = 4.2;
+        }
+      }
     },
 
     showToast(msg) {
@@ -375,13 +503,77 @@ window.KALUPUR = window.KALUPUR || {};
       this.showToast(this.streetViewMode ? 'Street View 360° ON — Drag to look, click/tap road to walk, scroll/+/- to zoom!' : 'Third-Person Camera restored');
     },
 
+    buildSmartReply(target, rawText, isHero = false) {
+      const low = String(rawText || '').toLowerCase();
+      if (isHero) {
+        if (target.id === 'max_verstappen') {
+          if (low.includes('race') || low.includes('f1') || low.includes('fast')) return 'Simply lovely! Hop in the RB22 #3 and open Straight Mode!';
+          if (low.includes('dubai')) return 'Sheikh Zayed Road in an F1 car? Full send, mate!';
+          return target.quote;
+        }
+        if (low.includes('fight') || low.includes('power') || low.includes('help')) return `Press [Z] for ${target.powerName} — I’ve got your back in Kalupur!`;
+        if (low.includes('hi') || low.includes('hello') || low.includes('kem cho')) return `Hey Faiz! ${target.name} ready for action!`;
+        return target.quote || 'Ready whenever you are!';
+      }
+      if (low.includes('race') || low.includes('rixa') || low.includes('car')) return 'Chalo Kalupur Tower se Tankshal tak full drift race!';
+      if (low.includes('chai') || low.includes('food') || low.includes('bhaji')) return 'Garam adrak cutting chai aur maskabun ready che bhai!';
+      if (low.includes('dubai')) return 'Dubai mein Burj Khalifa aur supercars full royal scene hai!';
+      if (low.includes('kem cho') || low.includes('hi') || low.includes('hello') || low.includes('namaste')) return 'Ekdum majama Faiz bhai! Kalupur mein full vibe che!';
+      if (target.choices && target.choices.length) return target.choices[Math.floor(Math.random() * target.choices.length)].reply;
+      return (target.lines && target.lines[0]) || target.greeting || 'Wah bhai wah! Full power!';
+    },
+
+    appendDialogueBubble(sender, text, isPlayer = false, isHero = false) {
+      const feed = document.getElementById('npc-modal-text');
+      if (!feed) return;
+      const item = document.createElement('div');
+      item.className = `mfc-bubble ${isPlayer ? 'mfc-bubble-player' : isHero ? 'mfc-bubble-hero' : 'mfc-bubble-doctor'}`;
+      item.innerHTML = `<span class="mfc-bubble-tag font-mono">${String(sender).toUpperCase()}</span><span>${String(text).replace(/</g, '&lt;')}</span>`;
+      feed.appendChild(item);
+      while (feed.children.length > 10) feed.removeChild(feed.firstChild);
+      feed.scrollTop = feed.scrollHeight;
+    },
+
+    sendModalComicChat(rawText) {
+      const msg = String(rawText || '').trim();
+      if (!msg || !this.activeDialogueTarget) return;
+      const { kind, entity } = this.activeDialogueTarget;
+      const who = (this.profile && this.profile.name) ? this.profile.name : 'FAIZ';
+      this.appendDialogueBubble(who, msg, true, false);
+      if (K.Player && K.Player.say) K.Player.say(msg, 3.8);
+
+      const isHero = kind === 'hero';
+      const reply = this.buildSmartReply(entity, msg, isHero);
+      this.appendDialogueBubble(entity.name, reply, false, isHero);
+      if (isHero) {
+        if (K.Superheroes && K.Superheroes.sayHero) K.Superheroes.sayHero(entity, reply, 4.2);
+      } else {
+        if (K.NPCs && K.NPCs.say) K.NPCs.say(entity, reply, 4.2);
+        const res = K.NPCs.addPoints(entity.id, 10);
+        document.getElementById('npc-modal-status').textContent = entity.isFriend ? 'Friend' : 'Local';
+        document.getElementById('npc-modal-pts').textContent = `${entity.points} / 100`;
+        document.getElementById('npc-modal-bar').style.width = `${entity.points}%`;
+        this.saveGame();
+        if (res && res.newlyUnlocked) this.showToast(`${entity.name} is now your friend!`);
+      }
+      if (K.AudioFX) K.AudioFX.cash();
+    },
+
     openDialogue(npc) {
+      this.activeDialogueTarget = { kind: 'npc', entity: npc };
       document.getElementById('npc-modal-name').textContent = npc.name;
       document.getElementById('npc-modal-role').textContent = `${npc.role} · ${npc.area}`;
       document.getElementById('npc-modal-status').textContent = npc.isFriend ? 'Friend' : 'Local';
       document.getElementById('npc-modal-pts').textContent = `${npc.points} / 100`;
       document.getElementById('npc-modal-bar').style.width = `${npc.points}%`;
-      document.getElementById('npc-modal-text').textContent = `"${npc.greeting}"`;
+
+      const feed = document.getElementById('npc-modal-text');
+      feed.innerHTML = '';
+      this.appendDialogueBubble(npc.name, npc.greeting, false, false);
+      if (K.NPCs && K.NPCs.say) K.NPCs.say(npc, npc.greeting, 3.8);
+
+      const inp = document.getElementById('npc-chat-input');
+      if (inp) { inp.value = ''; inp.placeholder = `Chat live with ${npc.name}...`; }
 
       const box = document.getElementById('npc-modal-choices');
       box.innerHTML = '';
@@ -390,8 +582,12 @@ window.KALUPUR = window.KALUPUR || {};
         btn.className = 'btn btn-sm btn-subtle text-start';
         btn.textContent = ch.text;
         btn.addEventListener('click', () => {
+          const who = (this.profile && this.profile.name) ? this.profile.name : 'FAIZ';
+          this.appendDialogueBubble(who, ch.text, true, false);
+          this.appendDialogueBubble(npc.name, ch.reply, false, false);
+          if (K.Player && K.Player.say) K.Player.say(ch.text, 3.2);
+          if (K.NPCs && K.NPCs.say) K.NPCs.say(npc, ch.reply, 4.0);
           const res = K.NPCs.addPoints(npc.id, ch.pts);
-          document.getElementById('npc-modal-text').innerHTML = `<strong style="color:var(--sandstone-gold);">${npc.name}:</strong> "${ch.reply}"`;
           document.getElementById('npc-modal-status').textContent = npc.isFriend ? 'Friend' : 'Local';
           document.getElementById('npc-modal-pts').textContent = `${npc.points} / 100`;
           document.getElementById('npc-modal-bar').style.width = `${npc.points}%`;
@@ -416,8 +612,8 @@ window.KALUPUR = window.KALUPUR || {};
       this.dialogueModal.show();
     },
 
-
     openHeroDialogue(hero) {
+      this.activeDialogueTarget = { kind: 'hero', entity: hero };
       const isPlaying = K.Superheroes.activeHeroId === hero.id;
       const inSquad = K.Superheroes.squadIds.includes(hero.id);
       document.getElementById('npc-modal-name').textContent = `${hero.name} (${hero.universe})`;
@@ -425,7 +621,14 @@ window.KALUPUR = window.KALUPUR || {};
       document.getElementById('npc-modal-status').textContent = hero.universe === 'F1' ? 'F1 World Champion' : hero.universe === 'Anime' ? 'Anime Legend' : hero.universe === 'DC' ? 'DC Legend' : 'Marvel Hero';
       document.getElementById('npc-modal-pts').textContent = '100 / 100';
       document.getElementById('npc-modal-bar').style.width = '100%';
-      document.getElementById('npc-modal-text').textContent = `"${hero.quote}"`;
+
+      const feed = document.getElementById('npc-modal-text');
+      feed.innerHTML = '';
+      this.appendDialogueBubble(hero.name, hero.quote, false, true);
+      if (K.Superheroes && K.Superheroes.sayHero) K.Superheroes.sayHero(hero, hero.quote, 4.0);
+
+      const inp = document.getElementById('npc-chat-input');
+      if (inp) { inp.value = ''; inp.placeholder = `Chat live with ${hero.name}...`; }
 
       const box = document.getElementById('npc-modal-choices');
       box.innerHTML = '';
@@ -844,11 +1047,20 @@ window.KALUPUR = window.KALUPUR || {};
           ctx.stroke();
           ctx.strokeStyle = '#1E2430'; ctx.lineWidth = rd.width * 0.36; ctx.stroke();
         });
+        if (K.DubaiHospital && K.DubaiHospital.ambulance) {
+          const dam = toD(K.DubaiHospital.ambulance.position.x, K.DubaiHospital.ambulance.position.z);
+          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(dam.mx, dam.my, 4.6, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 2.0; ctx.stroke();
+        }
         K.DUBAI_LANDMARKS.forEach((lm) => {
           const m = toD(lm.x, lm.z);
           ctx.fillStyle = lm.color; ctx.beginPath(); ctx.arc(m.mx, m.my, 4.6, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#F3F4F6'; ctx.font = '600 9px Inter, sans-serif'; ctx.fillText(lm.name, m.mx + 7, m.my + 3);
         });
+        // Toggleable Dubai Weapon Pickups Overlay!
+        if (this.showMapWeapons && K.Weapons && K.Weapons.pickups) {
+          this.drawMapWeaponPickups(ctx, 'dubai', toD);
+        }
         const pp = toD(K.Player.position.x, K.Player.position.z);
         ctx.fillStyle = '#38BDF8'; ctx.beginPath(); ctx.arc(pp.mx, pp.my, 6, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.stroke();
@@ -933,6 +1145,11 @@ window.KALUPUR = window.KALUPUR || {};
         ctx.fillStyle = '#F3F4F6'; ctx.font = '600 9px Inter, sans-serif'; ctx.fillText(lm.name, m.mx + 7, m.my + 3);
       });
 
+      // Toggleable Ahmedabad Weapon Pickups Overlay!
+      if (this.showMapWeapons && K.Weapons && K.Weapons.pickups) {
+        this.drawMapWeaponPickups(ctx, 'ahmedabad', toM);
+      }
+
       if (K.Superheroes) {
         K.Superheroes.worldHeroes.forEach((wh) => {
           if (!wh.rig.root.visible) return;
@@ -954,48 +1171,155 @@ window.KALUPUR = window.KALUPUR || {};
       ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.stroke();
     },
 
+    drawMapWeaponPickups(ctx, city, proj) {
+      const cat = (K.Weapons && K.Weapons.catalog) ? K.Weapons.catalog : {};
+      const list = (K.Weapons && K.Weapons.pickups) ? K.Weapons.pickups : [];
+      ctx.save();
+      ctx.font = '700 8px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < list.length; i++) {
+        const pk = list[i];
+        if (pk.city !== city) continue;
+        const spec = cat[pk.weaponId];
+        const col = (spec && spec.accent) ? spec.accent : '#E85D04';
+        const m = proj(pk.pos.x, pk.pos.z);
+        ctx.save();
+        ctx.translate(m.mx, m.my);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = pk.active ? col : 'rgba(100,116,139,0.55)';
+        ctx.fillRect(-4.0, -4.0, 8.0, 8.0);
+        ctx.strokeStyle = '#09090B';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(-4.0, -4.0, 8.0, 8.0);
+        ctx.restore();
+        const shortLbl = spec ? spec.shortName.replace('MP5 SMG', 'MP5').replace('M249 LMG', 'LMG').replace('SHOTGUN', 'SHG').replace('SNIPER', 'SNP') : pk.weaponId.toUpperCase();
+        ctx.fillStyle = 'rgba(9, 9, 11, 0.78)';
+        ctx.fillRect(m.mx - 15, m.my - 15, 30, 9);
+        ctx.fillStyle = pk.active ? '#FEF08A' : '#94A3B8';
+        ctx.fillText(shortLbl, m.mx, m.my - 10.5);
+      }
+      ctx.restore();
+    },
+
+    // Offscreen Cached Static Minimap Background (Renders Roads, Water, Landmarks ONCE -> 1-Blit Fast Radar!)
+    getMinimapBgCache(city) {
+      if (!this._mmCache) this._mmCache = {};
+      if (this._mmCache[city]) return this._mmCache[city];
+      const sc = 0.72;
+      const isDxb = city === 'dubai';
+      const minX = isDxb ? -540 : -550;
+      const maxX = isDxb ? 580 : 500;
+      const minZ = isDxb ? -460 : -220;
+      const maxZ = isDxb ? 460 : 480;
+      const c = document.createElement('canvas');
+      c.width = Math.ceil((maxX - minX) * sc);
+      c.height = Math.ceil((maxZ - minZ) * sc);
+      const g = c.getContext('2d');
+      const ox = -minX * sc, oz = -minZ * sc;
+      g.fillStyle = '#12151C'; g.fillRect(0, 0, c.width, c.height);
+      g.save(); g.translate(ox, oz);
+
+      if (isDxb) {
+        // Full v38-v41 Mega-Dubai Coastal Peninsula, Burj Al Arab Island, Zabeel Park & Expanded Palm!
+        g.fillStyle = '#0B556E'; g.fillRect(-540 * sc, -460 * sc, 416 * sc, 920 * sc);
+        g.fillStyle = '#C59B63'; g.fillRect(-132 * sc, -190 * sc, 34 * sc, 545 * sc);
+        g.fillStyle = '#B88952'; g.fillRect(332 * sc, -460 * sc, 248 * sc, 920 * sc);
+        g.fillStyle = '#D2A66E';
+        g.beginPath(); g.arc(-295 * sc, -185 * sc, 35 * sc, 0, Math.PI * 2); g.fill();
+        g.fillRect(-472 * sc, -130 * sc, 100 * sc, 240 * sc);
+        g.fillRect(-350 * sc, -80 * sc, 200 * sc, 24 * sc);
+        g.fillRect(-350 * sc, 36 * sc, 200 * sc, 24 * sc);
+        g.fillStyle = '#166534'; g.fillRect(88 * sc, -370 * sc, 74 * sc, 48 * sc);
+        g.fillStyle = '#0891B2'; g.fillRect(29 * sc, 16 * sc, 46 * sc, 36 * sc);
+        g.strokeStyle = '#EF4444'; g.lineWidth = 3.2 * sc;
+        g.beginPath(); g.moveTo(-12 * sc, -285 * sc); g.lineTo(-12 * sc, 265 * sc); g.stroke();
+        K.DUBAI_ROADS.forEach((rd) => {
+          g.strokeStyle = '#475569'; g.lineWidth = rd.width * sc + 2.0; g.lineCap = 'round';
+          g.beginPath();
+          rd.pts.forEach(([px, pz], idx) => { if (idx === 0) g.moveTo(px * sc, pz * sc); else g.lineTo(px * sc, pz * sc); });
+          g.stroke();
+          g.strokeStyle = '#212632'; g.lineWidth = rd.width * sc; g.stroke();
+        });
+        K.DUBAI_LANDMARKS.forEach((lm) => {
+          g.fillStyle = lm.color; g.beginPath();
+          g.arc(lm.x * sc, lm.z * sc, 3.0, 0, Math.PI * 2); g.fill();
+        });
+      } else {
+        g.fillStyle = '#0E7490'; g.beginPath(); g.arc(274 * sc, 312 * sc, 82 * sc, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#16A34A'; g.beginPath(); g.arc(274 * sc, 312 * sc, 23 * sc, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#FACC15'; g.lineWidth = 6 * sc;
+        g.beginPath(); g.moveTo(192 * sc, 312 * sc); g.lineTo(251 * sc, 312 * sc); g.stroke();
+        g.strokeStyle = '#38BDF8'; g.lineWidth = 3.5 * sc;
+        g.beginPath(); g.moveTo(186 * sc, -162 * sc); g.lineTo(186 * sc, 266 * sc); g.stroke();
+        g.fillStyle = '#0B4F6C'; g.fillRect(-418 * sc, -220 * sc, 136 * sc, 480 * sc);
+        g.fillStyle = '#14532D'; g.fillRect(-514 * sc, -56 * sc, 42 * sc, 158 * sc);
+        g.strokeStyle = '#38BDF8'; g.lineWidth = 11 * sc;
+        g.beginPath(); g.moveTo(-446 * sc, 22 * sc); g.lineTo(-254 * sc, 22 * sc); g.stroke();
+        g.strokeStyle = '#64748B'; g.lineWidth = 11 * sc;
+        g.beginPath(); g.moveTo(-446 * sc, 146 * sc); g.lineTo(-254 * sc, 146 * sc); g.stroke();
+        K.KALUPUR_ROADS.forEach((rd) => {
+          g.strokeStyle = '#475569'; g.lineWidth = rd.width * sc + 2.2; g.lineCap = 'round'; g.lineJoin = 'round';
+          g.beginPath();
+          rd.pts.forEach(([px, pz], idx) => { if (idx === 0) g.moveTo(px * sc, pz * sc); else g.lineTo(px * sc, pz * sc); });
+          g.stroke();
+        });
+        K.KALUPUR_ROADS.forEach((rd) => {
+          g.strokeStyle = '#212632'; g.lineWidth = rd.width * sc; g.lineCap = 'round'; g.lineJoin = 'round';
+          g.beginPath();
+          rd.pts.forEach(([px, pz], idx) => { if (idx === 0) g.moveTo(px * sc, pz * sc); else g.lineTo(px * sc, pz * sc); });
+          g.stroke();
+          if (rd.style === 'arterial' || rd.divider) {
+            g.save(); g.strokeStyle = 'rgba(234, 179, 8, 0.45)'; g.lineWidth = 1.0; g.setLineDash([4, 4]);
+            g.stroke(); g.restore();
+          }
+        });
+        g.save(); g.strokeStyle = '#EF4444'; g.lineWidth = 1.8; g.setLineDash([4, 3]);
+        g.beginPath();
+        K.KALUPUR_MAP_BORDER.forEach((pt, idx) => { if (idx === 0) g.moveTo(pt.x * sc, pt.z * sc); else g.lineTo(pt.x * sc, pt.z * sc); });
+        g.stroke(); g.restore();
+        if (K.Map.railLoop && K.Map.railLoop.pts) {
+          g.save(); g.strokeStyle = 'rgba(96, 165, 250, 0.78)'; g.lineWidth = 2.0; g.setLineDash([4, 3]);
+          g.beginPath();
+          K.Map.railLoop.pts.forEach((pt, idx) => { if (idx === 0) g.moveTo(pt.x * sc, pt.z * sc); else g.lineTo(pt.x * sc, pt.z * sc); });
+          g.closePath(); g.stroke(); g.restore();
+        }
+        K.LANDMARKS.forEach((lm) => {
+          g.fillStyle = lm.color; g.beginPath(); g.arc(lm.x * sc, lm.z * sc, 2.8, 0, Math.PI * 2); g.fill();
+        });
+      }
+      g.restore();
+      const entry = { canvas: c, ox, oz, sc };
+      this._mmCache[city] = entry;
+      return entry;
+    },
+
     renderMinimap() {
       const canvas = document.getElementById('minimap-canvas');
       const ctx = canvas.getContext('2d');
       const W = canvas.width, H = canvas.height, sc = 0.72;
       const focusX = (K.Combat && K.Combat.droneActive) ? K.Combat.dronePos.x : K.Player.position.x;
       const focusZ = (K.Combat && K.Combat.droneActive) ? K.Combat.dronePos.z : K.Player.position.z;
+      const isDxb = !!(K.World && K.World.isDubai());
 
       ctx.fillStyle = '#12151C'; ctx.fillRect(0, 0, W, H);
+      const bg = this.getMinimapBgCache(isDxb ? 'dubai' : 'ahmedabad');
+      ctx.drawImage(bg.canvas, Math.round(W / 2 - (focusX * sc + bg.ox)), Math.round(H / 2 - (focusZ * sc + bg.oz)));
+
       ctx.save(); ctx.translate(W / 2, H / 2);
 
-      if (K.World && K.World.isDubai()) {
-        ctx.fillStyle = '#0B556E';
-        ctx.fillRect((-420 - focusX) * sc, (-320 - focusZ) * sc, 296 * sc, 640 * sc);
-        ctx.fillStyle = '#C59B63';
-        ctx.fillRect((-132 - focusX) * sc, (18 - focusZ) * sc, 34 * sc, 237 * sc);
-        ctx.fillStyle = '#B88952';
-        ctx.fillRect((258 - focusX) * sc, (-320 - focusZ) * sc, 130 * sc, 640 * sc);
-        ctx.fillStyle = '#D2A66E';
-        ctx.fillRect((-358 - focusX) * sc, (-102 - focusZ) * sc, 82 * sc, 184 * sc);
-        ctx.fillRect((-265 - focusX) * sc, (-68 - focusZ) * sc, 120 * sc, 20 * sc);
-        ctx.fillRect((-265 - focusX) * sc, (28 - focusZ) * sc, 120 * sc, 20 * sc);
-        ctx.fillStyle = '#0891B2';
-        ctx.fillRect((29 - focusX) * sc, (16 - focusZ) * sc, 46 * sc, 36 * sc);
-        ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 3.2 * sc;
-        ctx.beginPath(); ctx.moveTo((-12 - focusX) * sc, (-260 - focusZ) * sc); ctx.lineTo((-12 - focusX) * sc, (250 - focusZ) * sc); ctx.stroke();
-        K.DUBAI_ROADS.forEach((rd) => {
-          ctx.strokeStyle = '#475569'; ctx.lineWidth = rd.width * sc + 2.0; ctx.lineCap = 'round';
-          ctx.beginPath();
-          rd.pts.forEach(([px, pz], idx) => { const x = (px - focusX) * sc, y = (pz - focusZ) * sc; if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-          ctx.stroke();
-          ctx.strokeStyle = '#212632'; ctx.lineWidth = rd.width * sc; ctx.stroke();
-        });
-        K.DUBAI_LANDMARKS.forEach((lm) => {
-          ctx.fillStyle = lm.color; ctx.beginPath();
-          ctx.arc((lm.x - focusX) * sc, (lm.z - focusZ) * sc, 3.0, 0, Math.PI * 2); ctx.fill();
-        });
+      if (isDxb) {
+        if (K.DubaiHospital && K.DubaiHospital.ambulance) {
+          const dax = (K.DubaiHospital.ambulance.position.x - focusX) * sc;
+          const daz = (K.DubaiHospital.ambulance.position.z - focusZ) * sc;
+          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(dax, daz, 4.0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#0EA5E9'; ctx.lineWidth = 1.8; ctx.stroke();
+        }
         K.PoliceSystem.cruisers.forEach((pc) => {
           ctx.fillStyle = K.PoliceSystem.sirenPhase ? '#10B981' : '#3B82F6'; ctx.beginPath();
           ctx.arc((pc.position.x - focusX) * sc, (pc.position.z - focusZ) * sc, 4.0, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1; ctx.stroke();
         });
-
         if (K.Map.activeWaypoint) {
           ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 2; ctx.beginPath();
           ctx.arc((K.Map.activeWaypoint.x - focusX) * sc, (K.Map.activeWaypoint.z - focusZ) * sc, 5.5, 0, Math.PI * 2); ctx.stroke();
@@ -1006,57 +1330,6 @@ window.KALUPUR = window.KALUPUR || {};
         ctx.restore();
         return;
       }
-      // Live Kankaria Lake, Naginawadi Island & Blue Line Metro on Radar Minimap
-      ctx.fillStyle = '#0E7490'; ctx.beginPath();
-      ctx.arc((274 - focusX) * sc, (312 - focusZ) * sc, 82 * sc, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#16A34A'; ctx.beginPath();
-      ctx.arc((274 - focusX) * sc, (312 - focusZ) * sc, 23 * sc, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 6 * sc;
-      ctx.beginPath(); ctx.moveTo((192 - focusX) * sc, (312 - focusZ) * sc); ctx.lineTo((251 - focusX) * sc, (312 - focusZ) * sc); ctx.stroke();
-      ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 3.5 * sc;
-      ctx.beginPath(); ctx.moveTo((186 - focusX) * sc, (-162 - focusZ) * sc); ctx.lineTo((186 - focusX) * sc, (266 - focusZ) * sc); ctx.stroke();
-
-      // Live Sabarmati River Channel, Flower Park & Bridges on Radar Minimap
-      ctx.fillStyle = '#0B4F6C';
-      ctx.fillRect((-418 - focusX) * sc, (-220 - focusZ) * sc, 136 * sc, 480 * sc);
-      ctx.fillStyle = '#14532D';
-      ctx.fillRect((-514 - focusX) * sc, (-56 - focusZ) * sc, 42 * sc, 158 * sc);
-      ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 11 * sc;
-      ctx.beginPath(); ctx.moveTo((-446 - focusX) * sc, (22 - focusZ) * sc); ctx.lineTo((-254 - focusX) * sc, (22 - focusZ) * sc); ctx.stroke();
-      ctx.strokeStyle = '#64748B'; ctx.lineWidth = 11 * sc;
-      ctx.beginPath(); ctx.moveTo((-446 - focusX) * sc, (146 - focusZ) * sc); ctx.lineTo((-254 - focusX) * sc, (146 - focusZ) * sc); ctx.stroke();
-
-      // Crisp 2-pass KTR game minimap roads: subtle curb edge + dark asphalt + lane centerlines
-      K.KALUPUR_ROADS.forEach((rd) => {
-        ctx.strokeStyle = '#475569'; ctx.lineWidth = rd.width * sc + 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.beginPath();
-        rd.pts.forEach(([px, pz], idx) => {
-          const x = (px - focusX) * sc, y = (pz - focusZ) * sc;
-          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        });
-        ctx.stroke();
-      });
-      K.KALUPUR_ROADS.forEach((rd) => {
-        ctx.strokeStyle = '#212632'; ctx.lineWidth = rd.width * sc; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.beginPath();
-        rd.pts.forEach(([px, pz], idx) => {
-          const x = (px - focusX) * sc, y = (pz - focusZ) * sc;
-          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        });
-        ctx.stroke();
-        if (rd.style === 'arterial' || rd.divider) {
-          ctx.save(); ctx.strokeStyle = 'rgba(234, 179, 8, 0.45)'; ctx.lineWidth = 1.0; ctx.setLineDash([4, 4]);
-          ctx.stroke(); ctx.restore();
-        }
-      });
-
-      ctx.save(); ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 3]);
-      ctx.beginPath();
-      K.KALUPUR_MAP_BORDER.forEach((pt, idx) => {
-        const x = (pt.x - focusX) * sc, y = (pt.z - focusZ) * sc;
-        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.stroke(); ctx.restore();
 
       K.PoliceSystem.roadblocks.forEach((rb) => {
         ctx.save(); ctx.translate((rb.x - focusX) * sc, (rb.z - focusZ) * sc);
@@ -1076,15 +1349,7 @@ window.KALUPUR = window.KALUPUR || {};
         });
       }
 
-      if (K.Map.railLoop && K.Map.railLoop.pts) {
-        ctx.save(); ctx.strokeStyle = 'rgba(96, 165, 250, 0.78)'; ctx.lineWidth = 2.0; ctx.setLineDash([4, 3]);
-        ctx.beginPath();
-        K.Map.railLoop.pts.forEach((pt, idx) => {
-          const x = (pt.x - focusX) * sc, y = (pt.z - focusZ) * sc;
-          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        });
-        ctx.closePath(); ctx.stroke(); ctx.restore();
-      }
+
       if (K.MFClinic && K.MFClinic.ambulance) {
         const ax = (K.MFClinic.ambulance.position.x - focusX) * sc;
         const az = (K.MFClinic.ambulance.position.z - focusZ) * sc;
@@ -1100,10 +1365,7 @@ window.KALUPUR = window.KALUPUR || {};
         ctx.restore();
       }
 
-      K.LANDMARKS.forEach((lm) => {
-        ctx.fillStyle = lm.color; ctx.beginPath();
-        ctx.arc((lm.x - focusX) * sc, (lm.z - focusZ) * sc, 2.8, 0, Math.PI * 2); ctx.fill();
-      });
+
 
       if (K.Superheroes) {
         K.Superheroes.worldHeroes.forEach((wh) => {
@@ -1335,13 +1597,15 @@ window.KALUPUR = window.KALUPUR || {};
         const nearBurjLift = inDxb && ((K.Player.position.y > 115 && Math.hypot(K.Player.position.x - 88, K.Player.position.z - 4) < 16) || Math.hypot(K.Player.position.x - 58, K.Player.position.z - 4) < 16);
         const nearFrameLift = inDxb && ((K.Player.position.y > 75 && Math.abs(K.Player.position.x - 125) < 28 && Math.abs(K.Player.position.z + 345) < 8) || Math.hypot(K.Player.position.x - 125, K.Player.position.z + 333) < 16);
         const nearMotf = inDxb && Math.hypot(K.Player.position.x + 42, K.Player.position.z + 128) < 20;
+        const nearDxbHosp = !!(inDxb && K.DubaiHospital && K.DubaiHospital.isNearHospital(K.Player.position));
         const nearZipline = !!(K.DubaiLife && K.DubaiLife.isNearZipline(K.Player.position));
         const nearDesertCamp = !!(K.DubaiLife && K.DubaiLife.isNearDesertCamp(K.Player.position));
+        const luxAct = K.Luxury ? K.Luxury.getContextAction(K.Player.position) : null;
         const nearDxbFountain = inDxb && Math.hypot(K.Player.position.x - 34, K.Player.position.z - 34) < 18;
         const nearKarak = inDxb && Math.hypot(K.Player.position.x - 240, K.Player.position.z + 40) < 16;
 
         const canBoardNow = !!(nearVeh || nearFriendRide);
-        const canActNow = !!(nearHero || nearNpc || nearMinaret || nearManek || nearHosp || nearAtalCenter || nearZyrac || nearSameer || nearClinic || nearElev || nearKartRace || nearAmdGate || nearDxbGate || nearBurjLift || nearFrameLift || nearMotf || nearZipline || nearDesertCamp || nearDxbFountain || nearKarak);
+        const canActNow = !!(luxAct || nearHero || nearNpc || nearMinaret || nearManek || nearHosp || nearAtalCenter || nearZyrac || nearSameer || nearClinic || nearElev || nearKartRace || nearAmdGate || nearDxbGate || nearBurjLift || nearFrameLift || nearMotf || nearDxbHosp || nearZipline || nearDesertCamp || nearDxbFountain || nearKarak);
         // Context-Aware Buttons: ONLY appear on screen when needed!
         if (tRide) {
           tRide.classList.toggle('d-none', !canBoardNow);
@@ -1371,6 +1635,8 @@ window.KALUPUR = window.KALUPUR || {};
           setPrompt('E', 'Board & Drive Atal Express Mini-Train (Kankaria Loop)', 'Drive Atal Express Train');
         } else if (nearVeh && nearVeh.isTrain) {
           setPrompt('E', 'Board & Drive Express Train', 'Drive Express Train');
+        } else if (luxAct) {
+          setPrompt('T', luxAct.desktop, luxAct.mobile);
         } else if (nearAmdGate) {
           setPrompt('T', 'Board Direct Flight to DUBAI (AMD → DXB · ₹350)', 'Fly to Dubai (DXB)');
         } else if (nearDxbGate) {
@@ -1383,6 +1649,8 @@ window.KALUPUR = window.KALUPUR || {};
           setPrompt('T', 'Ride XLine Dubai Marina Zipline (78 km/h · +₹350)', 'Marina Zipline');
         } else if (nearDesertCamp) {
           setPrompt('T', 'Al Qudra Desert Camp · Arabic Qahwa & 6-Ring Dune Rally (+₹650)', 'Desert Safari & Rally');
+        } else if (nearDxbHosp) {
+          setPrompt('T', 'Dubai Healthcare Hospital (ER 998) · Dr. Nadia, ICU & Live Chat', 'Dubai ER 998');
         } else if (nearMotf) {
           setPrompt('T', 'Museum of the Future · Launch 2071 Holographic Tour', 'Museum 2071 Tour');
         } else if (nearKarak) {
@@ -1404,7 +1672,7 @@ window.KALUPUR = window.KALUPUR || {};
         } else if (nearMinaret) {
           setPrompt('T', 'Shake Jhulta Minara!', 'Shake Jhulta Minara');
         } else if (nearClinic) {
-          setPrompt('T', 'Talk to Doctor & Compounder · MF Clinic Ward', 'MF Clinic · Doctor');
+          setPrompt('T', 'FM / MF Hospital · Live Comic Chat, Doctor & 3-Bed ICU', 'FM Hospital · Chat');
         } else if (nearSameer) {
           setPrompt('T', 'Shop Bakery & Cake Raw Materials at Sameer Trading Co.', 'Shop Sameer Trading');
         } else if (nearZyrac) {
@@ -1441,12 +1709,14 @@ window.KALUPUR = window.KALUPUR || {};
 
     triggerContextAction() {
       if (K.Player.currentVehicle || (K.Combat && K.Combat.droneActive)) return;
+      if (K.Luxury && K.Luxury.executeContextAction(K.Player.position)) return;
       if (K.World && K.World.isDubai() && K.Dubai) {
         if (Math.hypot(K.Player.position.x - 265, K.Player.position.z + 244) < 22) { K.World.flyTo('ahmedabad'); return; }
         if ((K.Player.position.y > 115 && Math.hypot(K.Player.position.x - 88, K.Player.position.z - 4) < 16) || Math.hypot(K.Player.position.x - 58, K.Player.position.z - 4) < 16) { K.Dubai.openBurjLiftModal(); return; }
         if ((K.Player.position.y > 75 && Math.abs(K.Player.position.x - 125) < 28 && Math.abs(K.Player.position.z + 345) < 8) || Math.hypot(K.Player.position.x - 125, K.Player.position.z + 333) < 16) { K.Dubai.useDubaiFrameLift(); return; }
         if (K.DubaiLife && K.DubaiLife.isNearZipline(K.Player.position)) { K.DubaiLife.startMarinaZipline(); return; }
         if (K.DubaiLife && K.DubaiLife.isNearDesertCamp(K.Player.position)) { K.DubaiLife.startDesertSafariRally(); return; }
+        if (K.DubaiHospital && K.DubaiHospital.isNearHospital(K.Player.position)) { K.DubaiHospital.openHospitalModal(); return; }
         if (Math.hypot(K.Player.position.x + 42, K.Player.position.z + 128) < 20) { K.Dubai.triggerMuseumTour(); return; }
         if (Math.hypot(K.Player.position.x - 240, K.Player.position.z + 40) < 16) { K.Dubai.eatKarakChai(); return; }
         if (Math.hypot(K.Player.position.x - 34, K.Player.position.z - 34) < 18) { K.Dubai.triggerFountainShow(); if (K.DubaiLife) K.DubaiLife.triggerSkyDroneShow(); return; }
@@ -1642,6 +1912,19 @@ window.KALUPUR = window.KALUPUR || {};
         this.toggleMobileDrawer(false);
         this.renderFullMap(); if (this.mapModal) this.mapModal.show();
       });
+      const mapGunToggle = document.getElementById('btn-map-toggle-weapons');
+      if (mapGunToggle) {
+        mapGunToggle.addEventListener('click', () => {
+          this.showMapWeapons = !this.showMapWeapons;
+          mapGunToggle.classList.toggle('btn-sandstone', this.showMapWeapons);
+          mapGunToggle.classList.toggle('btn-subtle', !this.showMapWeapons);
+          const count = (K.Weapons && K.Weapons.pickups) ? K.Weapons.pickups.filter((pk) => pk.city === (K.World ? K.World.activeCity : 'ahmedabad')).length : 0;
+          mapGunToggle.innerHTML = this.showMapWeapons
+            ? `<i class="bi bi-crosshair2 me-1"></i>Weapons ON (${count})`
+            : `<i class="bi bi-crosshair2 me-1"></i>Weapons OFF`;
+          this.renderFullMap();
+        });
+      }
       document.getElementById('btn-open-phone').addEventListener('click', () => this.togglePhone());
       document.getElementById('btn-close-phone').addEventListener('click', () => this.togglePhone(false));
       document.getElementById('btn-street-view').addEventListener('click', () => this.toggleStreetView());
@@ -1961,6 +2244,19 @@ window.KALUPUR = window.KALUPUR || {};
       };
       const zPill = document.getElementById('zyrac-brand-pill');
       if (zPill) zPill.addEventListener('click', openZyracShowcase);
+      const phWardBtn = document.getElementById('phone-open-wardrobe');
+      if (phWardBtn) phWardBtn.addEventListener('click', () => { this.togglePhone(false); if (K.Luxury) K.Luxury.openWardrobeModal(); });
+      const phLoftBtn = document.getElementById('phone-go-loft');
+      if (phLoftBtn) phLoftBtn.addEventListener('click', () => {
+        this.togglePhone(false);
+        if (K.World && K.World.isDubai()) {
+          K.Player.teleport(46, 88);
+          this.showToast('Arrived at Burj-View Sky Penthouse Lobby! Press T / ACT to buy or enter!');
+        } else {
+          K.Player.teleport(-48, -45);
+          this.showToast('Arrived at Kalupur Tower Rooftop Loft Lobby! Press T / ACT to buy or enter!');
+        }
+      });
       const dxbDroneBtn = document.getElementById('phone-dxb-droneshow');
       if (dxbDroneBtn) dxbDroneBtn.addEventListener('click', () => { this.togglePhone(false); if (K.DubaiLife) K.DubaiLife.triggerSkyDroneShow(); });
       const burjGo0 = document.getElementById('burj-go-ground');
@@ -1981,6 +2277,85 @@ window.KALUPUR = window.KALUPUR || {};
       if (mfcHealQuick) mfcHealQuick.addEventListener('click', () => { if (K.MFClinic) K.MFClinic.healPlayerQuick(); });
       const mfcAmbBtn = document.getElementById('mfc-dispatch-amb');
       if (mfcAmbBtn) mfcAmbBtn.addEventListener('click', () => { if (K.MFClinic) { K.MFClinic.dispatchAmbulance(true); K.MFClinic.renderClinicModal(); } });
+
+      // Dubai Healthcare Blvd Hospital (ER 998) Modal Controls & Live Comic Chat
+      const dhDoc = document.getElementById('dxb-hosp-talk-doc');
+      if (dhDoc) dhDoc.addEventListener('click', () => { if (K.DubaiHospital) K.DubaiHospital.sendHospitalChat('Marhaba Dr. Nadia!', 'doctor'); });
+      const dhMed = document.getElementById('dxb-hosp-talk-med');
+      if (dhMed) dhMed.addEventListener('click', () => { if (K.DubaiHospital) K.DubaiHospital.sendHospitalChat('Paramedic Tariq status?', 'compounder'); });
+      const dhFull = document.getElementById('dxb-hosp-heal-full');
+      if (dhFull) dhFull.addEventListener('click', () => { if (K.DubaiHospital) K.DubaiHospital.healPlayerFull(); });
+      const dhQuick = document.getElementById('dxb-hosp-heal-quick');
+      if (dhQuick) dhQuick.addEventListener('click', () => { if (K.DubaiHospital) K.DubaiHospital.healPlayerQuick(); });
+      const dhAmb = document.getElementById('dxb-hosp-dispatch-amb');
+      if (dhAmb) dhAmb.addEventListener('click', () => { if (K.DubaiHospital) { K.DubaiHospital.dispatchAmbulance(true); K.DubaiHospital.renderHospitalModal(); } });
+      const dhForm = document.getElementById('dxb-hosp-chat-form');
+      if (dhForm) {
+        dhForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('dxb-hosp-chat-input');
+          if (inp && inp.value.trim() && K.DubaiHospital) {
+            K.DubaiHospital.sendHospitalChat(inp.value.trim());
+            inp.value = '';
+          }
+        });
+      }
+      document.querySelectorAll('[data-dxb-hosp-quick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (K.DubaiHospital) K.DubaiHospital.sendHospitalChat(btn.getAttribute('data-dxb-hosp-quick'));
+        });
+      });
+      const mfcChatForm = document.getElementById('mfc-chat-form');
+      if (mfcChatForm) {
+        mfcChatForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('mfc-chat-input');
+          if (inp && inp.value.trim() && K.MFClinic) {
+            K.MFClinic.sendHospitalChat(inp.value.trim());
+            inp.value = '';
+          }
+        });
+      }
+      document.querySelectorAll('[data-mfc-quick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (K.MFClinic) K.MFClinic.sendHospitalChat(btn.getAttribute('data-mfc-quick'));
+        });
+      });
+
+      // Universal NPC & Hero Modal Live Comic Chat Form
+      const npcChatForm = document.getElementById('npc-chat-form');
+      if (npcChatForm) {
+        npcChatForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('npc-chat-input');
+          if (inp && inp.value.trim()) {
+            this.sendModalComicChat(inp.value.trim());
+            inp.value = '';
+          }
+        });
+      }
+
+      // Live World-Wide Comic Speech Bubble Chat Bar [B]
+      const openComicBtn = document.getElementById('btn-open-comic-chat');
+      if (openComicBtn) openComicBtn.addEventListener('click', () => this.toggleComicChat());
+      const mComicBtn = document.getElementById('m-btn-comic-chat');
+      if (mComicBtn) mComicBtn.addEventListener('click', () => { this.toggleMobileDrawer(false); this.toggleComicChat(true); });
+      const closeComicBtn = document.getElementById('btn-close-comic-chat');
+      if (closeComicBtn) closeComicBtn.addEventListener('click', () => this.toggleComicChat(false));
+      const comicForm = document.getElementById('comic-chat-form');
+      if (comicForm) {
+        comicForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('comic-chat-input');
+          if (inp && inp.value.trim()) {
+            this.sendLiveComicChat(inp.value.trim());
+            inp.value = '';
+          }
+        });
+      }
+      document.querySelectorAll('[data-comic-quick]').forEach((btn) => {
+        btn.addEventListener('click', () => this.sendLiveComicChat(btn.getAttribute('data-comic-quick')));
+      });
       const samDelBtn = document.getElementById('sameer-deliver-btn');
       if (samDelBtn) samDelBtn.addEventListener('click', () => { if (K.SameerTrading) K.SameerTrading.startBakeryDelivery(); });
       const mZBrand = document.getElementById('m-btn-zyrac-brand');

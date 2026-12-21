@@ -241,7 +241,7 @@ window.KALUPUR = window.KALUPUR || {};
       const r = this.remote;
       r.rig = K.Characters.createRealisticHumanRig({ skin: r.skin, shirt: r.shirt, pants: r.pants });
       const tex = K.Textures.makeCanvasTexture(256, 56, (ctx, W, H) => {
-        ctx.fillStyle = 'rgba(8, 28, 42, 0.9)'; ctx.beginPath(); ctx.roundRect(10, 8, 236, 40, 12); ctx.fill();
+        ctx.fillStyle = 'rgba(8, 28, 42, 0.9)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(10, 8, 236, 40, 12); else ctx.rect(10, 8, 236, 40); ctx.fill();
         ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 3; ctx.stroke();
         ctx.fillStyle = '#38BDF8'; ctx.font = 'bold 22px Inter, sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

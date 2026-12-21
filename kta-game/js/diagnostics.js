@@ -17,12 +17,12 @@ window.KALUPUR = window.KALUPUR || {};
 
       const requiredMods = [
         'Perf', 'Textures', 'AudioFX', 'Physics', 'RoadGraph', 'Weather', 'Vehicles',
-        'Map', 'Riverfront', 'Flood', 'Kankaria', 'Metro', 'Zyrac', 'SameerTrading', 'MFClinic', 'Dubai', 'DubaiLife', 'World',
+        'Map', 'Riverfront', 'Flood', 'Kankaria', 'Metro', 'Zyrac', 'SameerTrading', 'MFClinic', 'Dubai', 'DubaiLife', 'DubaiHospital', 'Luxury', 'World',
         'Aviation', 'StreetView', 'Superheroes', 'Anime', 'Weapons', 'Combat', 'Businesses',
         'Cheats', 'PoliceSystem', 'Traffic', 'Crowds', 'Characters', 'Player',
         'NPCs', 'Missions', 'Multiplayer', 'UI', 'Main', 'Diagnostics'
       ];
-      check('All 37 Core K.* Namespaces Loaded', () => requiredMods.every((m) => !!K[m]));
+      check('All 39 Core K.* Namespaces Loaded', () => requiredMods.every((m) => !!K[m]));
 
       check('Official ZYRAC Brand Palette (#E85D04 / #111113) & Logo Renderer', () => {
         return !!(K.ZYRAC_BRAND && K.ZYRAC_BRAND.orange === '#E85D04' && K.ZYRAC_BRAND.black === '#111113' && typeof K.Textures.drawZyracLogo === 'function' && typeof K.Textures.createZyracBrandedBoard === 'function');
@@ -78,69 +78,69 @@ window.KALUPUR = window.KALUPUR || {};
         return !!(document.getElementById('stunt-combo-pill') && document.getElementById('speedo-bar-fill') && document.getElementById('wanted-pill'));
       });
 
-      check('v25 Glitch Guards (City Destructibles, Directional Ramps & Height-Aware Exit)', () => {
+      check('Glitch Guards (City Destructibles, Directional Ramps & Height-Aware Exit)', () => {
         const destOk = (K.Combat.destructibles || []).every((d) => !!d.city);
         const rampOk = (K.Physics.stuntRamps || []).every((r) => typeof r.dirX === 'number' && typeof r.dirZ === 'number');
         const highClear = K.Physics.isSpotClear(24, -40, 0.5, 14.48);
         return destOk && rampOk && highClear;
       });
 
-      check('v26 Realism Suite (3.6 km/h, Vehicle HP/Repair API & Engine HUD)', () => {
+      check('Realism Suite (3.6 km/h, Vehicle HP/Repair API & Engine HUD)', () => {
         const apiOk = typeof K.Physics.damageVehicle === 'function' && typeof K.Physics.repairVehicle === 'function';
         const domOk = !!(document.getElementById('veh-hp-wrap') && document.getElementById('veh-hp-fill') && document.getElementById('veh-dmg-pill'));
         return apiOk && domOk;
       });
 
-      check('v27 Leak-Free GPU Disposal, Co-op City Sync & StreetView Reset APIs', () => {
+      check('Leak-Free GPU Disposal, Co-op City Sync & StreetView Reset APIs', () => {
         return typeof K.Perf.disposeObject === 'function'
           && typeof K.Multiplayer.isSameCity === 'function'
           && typeof K.StreetView.resetForCitySwitch === 'function';
       });
 
-      check('v28 Edge-Case Guards (Anime Reset, Signal City Guard & Mission Sync)', () => {
+      check('Edge-Case Guards (Anime Reset, Signal City Guard & Mission Sync)', () => {
         return typeof K.Anime.resetAllEffects === 'function'
           && typeof K.Anime.clearHollowPurple === 'function'
           && typeof K.Map.isRedLightAhead === 'function';
       });
 
-      check('v29 Compact Area Pill & Non-Blocking Toast Stack DOM Present', () => {
+      check('Compact Area Pill & Non-Blocking Toast Stack DOM Present', () => {
         const ta = document.getElementById('toast-area');
         const ab = document.getElementById('area-banner');
         return !!(ta && ta.classList.contains('ktr-toast-stack') && ab && ab.querySelector('.district-dot'));
       });
 
-      check('v30 Police Danda Officers & Ballistic Firearms Suite Ready', () => {
+      check('Police Danda Officers & Ballistic Firearms Suite Ready', () => {
         const policeOk = Array.isArray(K.PoliceSystem.officers) && typeof K.PoliceSystem.spawnFootOfficer === 'function' && typeof K.PoliceSystem.damageOfficer === 'function';
         const wpOk = !!(K.Weapons && K.Weapons.order.length === 8 && K.Weapons.pickups.length >= 22 && typeof K.Weapons.triggerFire === 'function');
         const domOk = !!(document.getElementById('bust-progress-wrap') && document.getElementById('weapon-hud-pill') && document.getElementById('gun-crosshair'));
         return policeOk && wpOk && domOk;
       });
 
-      check('v31 Full 3.1 km Map-Border Express Railway Loop & Articulated Coaches', () => {
+      check('Full 3.1 km Map-Border Express Railway Loop & Articulated Coaches', () => {
         const rl = K.Map && K.Map.railLoop;
         const tr = K.Map && K.Map.trainObj;
         return !!(rl && rl.totalLen > 2800 && tr && tr.isLoopTrain && tr.coaches && tr.coaches.length === 4 && typeof K.Map.sampleRailLoop === 'function');
       });
 
-      check('v32 Zero-Overlap Context HUD & Complete Milo Removal Verified', () => {
+      check('Zero-Overlap Context HUD & Complete Milo Removal Verified', () => {
         const noCat = !K.Cat && !document.getElementById('hud-cat-name') && !document.getElementById('t-cat-toggle') && !document.getElementById('phone-cat');
         const ctxDom = !!(document.getElementById('hud-status-pills') && document.querySelector('.t-ctx-row') && document.querySelector('.t-base-row'));
         return noCat && ctxDom;
       });
 
-      check('v33 Mortality Physics, Red Bull RB20 F1 & Sameer Trading Shop Active', () => {
+      check('Mortality Physics, Red Bull RB20 F1 & Sameer Trading Shop Active', () => {
         const mortOk = typeof K.NPCs.applyDamage === 'function' && typeof K.NPCs.respawnDeadReplacement === 'function';
         const f1Ok = typeof K.Vehicles.buildRedBullF1Mesh === 'function' && (K.Player.vehicles || []).some((v) => v.type === 'F1 Car');
         const shopOk = !!(K.SameerTrading && typeof K.SameerTrading.openShopModal === 'function' && document.getElementById('sameerModal'));
         return mortOk && f1Ok && shopOk;
       });
 
-      check('v34 MF Clinic, Doctor & Compounder Staff + Live A* Ambulance Active', () => {
+      check('FM / MF Hospital, Doctor & Compounder Staff + Live A* Ambulance Active', () => {
         const mc = K.MFClinic;
-        return !!(mc && mc.doctor && mc.compounder && mc.ambulance && mc.beds && mc.beds.length === 2 && document.getElementById('mfClinicModal'));
+        return !!(mc && mc.doctor && mc.compounder && mc.ambulance && mc.beds && mc.beds.length === 3 && document.getElementById('mfClinicModal'));
       });
 
-      check('v35 2026 RB22 #3 Active Aero F1, Max Verstappen Hero & Apple Pro HUD', () => {
+      check('2026 RB22 #3 Active Aero F1, Max Verstappen Hero & Apple Pro HUD', () => {
         const hasMax = (K.Superheroes.roster || []).some((h) => h.id === 'max_verstappen');
         const f1 = (K.Player.vehicles || []).find((v) => v.type === 'F1 Car');
         const aeroOk = !!(f1 && f1.mesh && f1.mesh.userData && f1.mesh.userData.aeroFlaps && typeof f1.ersBattery === 'number');
@@ -148,7 +148,7 @@ window.KALUPUR = window.KALUPUR || {};
         return hasMax && aeroOk && uiOk;
       });
 
-      check('v36 8-Gun Ballistics, 30 World Pickups, Chopper HP & 11-Glitch Fixes', () => {
+      check('8-Gun Ballistics, 30 World Pickups, Chopper HP & 11-Glitch Fixes', () => {
         const wpOk = K.Weapons && K.Weapons.order.length === 8 && typeof K.Weapons.getCarrySpeedMult === 'function' && Array.isArray(K.Weapons.casings);
         const polOk = typeof K.PoliceSystem.damageChopper === 'function';
         const clOk = K.MFClinic && typeof K.MFClinic.resetForCitySwitch === 'function';
@@ -156,22 +156,78 @@ window.KALUPUR = window.KALUPUR || {};
         return !!(wpOk && polOk && clOk && camOk);
       });
 
-      check('v37 Doorway Vehicle Stoppers, Wall-LOS Boarding & Cross-City Logic', () => {
+      check('Doorway Vehicle Stoppers, Wall-LOS Boarding & Cross-City Logic', () => {
         const losOk = typeof K.Physics.hasLineOfSight === 'function' && typeof K.Physics.addVehicleOnlyBox === 'function';
         const doorBoxes = (K.Physics.aabbs || []).filter((b) => b.vehicleOnly).length >= 3;
         return losOk && doorBoxes;
       });
 
-      check('v38 Mega-Dubai, Burj L154 Summit, Museum 2071 & 6 Real Luxury Supercars', () => {
+      check('Mega-Dubai, Burj L154 Summit, Museum 2071 & 6 Real Luxury Supercars', () => {
         const vOk = typeof K.Vehicles.buildPorsche911Mesh === 'function' && typeof K.Vehicles.buildLamborghiniMesh === 'function' && typeof K.Vehicles.buildFerrariMesh === 'function' && typeof K.Vehicles.buildBugattiMesh === 'function' && typeof K.Vehicles.buildMcLarenMesh === 'function' && typeof K.Vehicles.buildRollsRoyceMesh === 'function';
         const dOk = K.Dubai && typeof K.Dubai.goToBurjFloor === 'function' && typeof K.Dubai.useDubaiFrameLift === 'function' && K.DUBAI_LANDMARKS.length >= 13;
         const mOk = !!document.getElementById('burjLiftModal');
         return !!(vOk && dOk && mOk);
       });
 
-      check('v39 Traditional Emirati Crowds, 64-Drone Show, eVTOL Sky-Taxi & Activities', () => {
+      check('Traditional Emirati Crowds, 64-Drone Show, eVTOL Sky-Taxi & Activities', () => {
         const dl = K.DubaiLife;
         return !!(dl && typeof dl.triggerSkyDroneShow === 'function' && typeof dl.startMarinaZipline === 'function' && typeof dl.startDesertSafariRally === 'function' && typeof dl.buildEvtolSkyTaxiMesh === 'function' && document.getElementById('phone-dxb-droneshow'));
+      });
+
+      check('12-Glitch Sweep: Drone Frustum, eVTOL Isolation, Museum Cam & Burj Core', () => {
+        const dlOk = !!(K.DubaiLife && typeof K.DubaiLife.resetActivities === 'function');
+        const dbOk = !!(K.Dubai && typeof K.Dubai.isInsideMuseum === 'function');
+        const curCity = K.World ? K.World.activeCity : 'ahmedabad';
+        const cityIsoOk = (K.Player.getActiveCityVehicles() || []).every((v) => (v.city || 'ahmedabad') === curCity);
+        return dlOk && dbOk && cityIsoOk;
+      });
+
+      check('Luxury Wardrobe, Burj-View Penthouse, Kalupur Loft & 3-Car Turntables', () => {
+        const lx = K.Luxury;
+        const outfitsOk = !!(lx && lx.outfitOrder && lx.outfitOrder.length === 5 && typeof lx.buildFaizOutfitRig === 'function');
+        const resOk = !!(lx && lx.builtAhmedabad && lx.amdTurntables.length === 3 && typeof lx.constrainPlayerInside === 'function');
+        const domOk = !!(document.getElementById('wardrobeModal') && document.getElementById('showroomModal'));
+        return outfitsOk && resOk && domOk;
+      });
+
+      check('Zero-Lag Anti-Stutter Engine & Graphic-Novel Comic Preloader', () => {
+        const perfOk = !!(K.Perf && typeof K.Perf.optimizeSceneShadows === 'function');
+        const preOk = !!(document.getElementById('comic-spread') && document.getElementById('pre-enter-btn') && K.Preloader && typeof K.Preloader.spawnComicPop === 'function');
+        return perfOk && preOk;
+      });
+
+      check('Batched Geometry, Matrix Freeze, Spatial Hash, Cached Minimap & Dubai Fix', () => {
+        const pOk = !!(K.Perf && typeof K.Perf.mergeStaticGroup === 'function' && typeof K.Perf.freezeStaticMatrices === 'function' && typeof K.Perf.optimizeMaterialsForMobile === 'function');
+        const gridOk = !!(K.Physics && typeof K.Physics.ensureSpatialGrid === 'function');
+        const mmOk = !!(K.UI && typeof K.UI.getMinimapBgCache === 'function');
+        const lodOk = !!(K.Player && K.Player.rig && typeof K.Player.rig.setDetailLOD === 'function');
+        return pOk && gridOk && mmOk && lodOk;
+      });
+
+      check('Collector’s Edition Comic Preloader Cover & Accurate Vector Artwork', () => {
+        const coverOk = !!(document.querySelector('.comic-page') && document.querySelector('.comic-corner-box') && document.querySelector('.comic-faiz-portrait') && document.querySelector('.comic-hero-burst'));
+        return coverOk && !!(K.Preloader && typeof K.Preloader.spawnComicPop === 'function');
+      });
+
+      check('Enhanced 3-Bed FM/MF Hospital, Live Comic Chat & Zero-Circling Chase/Ambulance', () => {
+        const mc = K.MFClinic;
+        const chatOk = !!(K.Player && typeof K.Player.say === 'function' && mc && typeof mc.sendHospitalChat === 'function' && K.UI && typeof K.UI.sendLiveComicChat === 'function');
+        const domOk = !!(document.getElementById('comic-chat-bar') && document.getElementById('mfc-chat-form'));
+        return chatOk && domOk && !!(mc && mc.beds && mc.beds.length === 3);
+      });
+
+      check('Universal Comic Speech Bubbles Across All Characters & Flagship UX/UI', () => {
+        const allTalk = !!(K.Superheroes && typeof K.Superheroes.sayHero === 'function' && K.SameerTrading && typeof K.SameerTrading.sayOwner === 'function' && K.UI && typeof K.UI.sendModalComicChat === 'function');
+        const domOk = !!(document.getElementById('npc-chat-form') && document.querySelector('.radar-north'));
+        return allTalk && domOk;
+      });
+
+      check('Dubai Healthcare Blvd Hospital (ER 998), Map Weapon Layer & Safari Polish', () => {
+        const dh = K.DubaiHospital;
+        const dhOk = !!(dh && typeof dh.openHospitalModal === 'function' && typeof dh.dispatchAmbulance === 'function' && document.getElementById('dubaiHospitalModal'));
+        const mapOk = !!(K.UI && typeof K.UI.drawMapWeaponPickups === 'function' && document.getElementById('btn-map-toggle-weapons'));
+        const fltOk = !!(document.getElementById('flight-route-title') && !document.getElementById('flight-route-title').textContent.includes('✈'));
+        return dhOk && mapOk && fltOk;
       });
 
       const passed = results.filter((r) => r.ok).length;

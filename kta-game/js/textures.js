@@ -410,23 +410,92 @@ window.KALUPUR = window.KALUPUR || {};
     return sp;
   }
 
-  function createSpeechSprite(text) {
-    const tex = makeCanvasTexture(384, 72, (ctx, W, H) => {
-      ctx.fillStyle = 'rgba(14, 15, 19, 0.90)';
-      ctx.beginPath();
-      ctx.roundRect(8, 8, W - 16, H - 16, 14);
+  function createSpeechSprite(text, opts = {}) {
+    const speaker = (opts && opts.speaker) ? String(opts.speaker).toUpperCase() : '';
+    const fillHex = (opts && opts.bg) ? opts.bg : '#FFF7E4';
+    const accentHex = (opts && opts.accent) ? opts.accent : '#E85D04';
+    const inkHex = '#09090B';
+    const raw = String(text || '').trim();
+    const isTag = !speaker && raw.length <= 32 && raw.includes('·');
+
+    const tex = makeCanvasTexture(448, isTag ? 80 : 124, (ctx, W, H) => {
+      const padX = 12, padTop = speaker ? 22 : 10;
+      const tailH = isTag ? 0 : 18;
+      const boxH = H - padTop - tailH - 8;
+      const boxW = W - padX * 2 - 6;
+      const rad = 16;
+
+      const drawBubblePath = (ox, oy) => {
+        const x = padX + ox, y = padTop + oy, w = boxW, h = boxH;
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.lineTo(x + w - rad, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+        ctx.lineTo(x + w, y + h - rad);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        if (!isTag) {
+          ctx.lineTo(x + w * 0.54, y + h);
+          ctx.lineTo(x + w * 0.48, y + h + tailH);
+          ctx.lineTo(x + w * 0.43, y + h);
+        }
+        ctx.lineTo(x + rad, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+        ctx.lineTo(x, y + rad);
+        ctx.quadraticCurveTo(x, y, x + rad, y);
+        ctx.closePath();
+      };
+
+      // Hard Offset Comic Ink Drop Shadow
+      drawBubblePath(5, 5);
+      ctx.fillStyle = inkHex;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(226, 155, 71, 0.72)';
-      ctx.lineWidth = 2.5;
+
+      // Main Cream / Yellow Comic Bubble Fill + Bold Ink Outline
+      drawBubblePath(0, 0);
+      ctx.fillStyle = isTag ? '#111217' : fillHex;
+      ctx.fill();
+      ctx.lineWidth = isTag ? 3.5 : 4.5;
+      ctx.strokeStyle = isTag ? accentHex : inkHex;
       ctx.stroke();
-      ctx.fillStyle = '#F8FAFC';
-      ctx.font = '600 21px Inter, sans-serif';
+
+      // Optional Comic Speaker Stamp Pill perched on top-left edge
+      if (speaker) {
+        ctx.font = '800 15px "JetBrains Mono", monospace';
+        const tw = Math.min(180, ctx.measureText(speaker).width + 20);
+        ctx.fillStyle = inkHex;
+        ctx.fillRect(padX + 18, 4, tw, 24);
+        ctx.fillStyle = accentHex;
+        ctx.fillRect(padX + 15, 2, tw, 24);
+        ctx.strokeStyle = inkHex; ctx.lineWidth = 2.5;
+        ctx.strokeRect(padX + 15, 2, tw, 24);
+        ctx.fillStyle = (accentHex === '#FACC15' || accentHex === '#4ADE80' || accentHex === '#38BDF8') ? '#09090B' : '#FFFFFF';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(speaker, padX + 25, 14);
+      }
+
+      // Word-wrap up to 2 crisp comic lines
+      ctx.fillStyle = isTag ? '#FFF7E4' : '#09090B';
+      ctx.font = isTag ? '700 20px "Space Grotesk", sans-serif' : '700 22px "Space Grotesk", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, W / 2, H / 2);
+      const maxW = boxW - 28;
+      if (isTag || ctx.measureText(raw).width <= maxW) {
+        ctx.fillText(raw, padX + boxW / 2, padTop + boxH / 2 + 1, maxW);
+      } else {
+        const words = raw.split(/\s+/);
+        let l1 = '', l2 = '';
+        for (let i = 0; i < words.length; i++) {
+          const test = l1 ? `${l1} ${words[i]}` : words[i];
+          if (ctx.measureText(test).width <= maxW && !l2) l1 = test;
+          else l2 = l2 ? `${l2} ${words[i]}` : words[i];
+        }
+        if (l2.length > 36) l2 = l2.slice(0, 34) + '…';
+        ctx.fillText(l1, padX + boxW / 2, padTop + boxH * 0.34, maxW);
+        ctx.fillText(l2, padX + boxW / 2, padTop + boxH * 0.70, maxW);
+      }
     });
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-    sp.scale.set(3.2, 0.62, 1);
+    sp.scale.set(isTag ? 2.75 : 3.45, isTag ? 0.50 : 0.96, 1);
     return sp;
   }
 

@@ -500,9 +500,13 @@ window.KALUPUR = window.KALUPUR || {};
       const startPos = new THREE.Vector3(this.hqPos.x - 11.5, 0, this.hqPos.z);
       rig.root.position.copy(startPos);
 
-      const badge = K.Textures.createSpeechSprite(`${data.name}: "${data.brief}"`);
-      badge.scale.set(4.1, 0.72, 1);
-      badge.position.set(0, 2.38, 0);
+      const badge = K.Textures.createSpeechSprite(data.brief, {
+        speaker: data.name,
+        bg: '#FFF7E4',
+        accent: '#E85D04'
+      });
+      badge.scale.set(3.65, 0.98, 1);
+      badge.position.set(0, 2.56, 0);
       rig.root.add(badge);
 
       this.scene.add(rig.root);

@@ -210,13 +210,22 @@ window.KALUPUR = window.KALUPUR || {};
       }
     },
 
-    say(c, text) {
-      if (c.speechSprite) c.rig.root.remove(c.speechSprite);
-      const sp = K.Textures.createSpeechSprite(text);
-      sp.position.set(0, 2.38, 0);
+    say(c, text, dur = 3.6) {
+      if (!c || c.isDead || c._inAmbulance || c._inClinicBed) return;
+      if (c.speechSprite) {
+        if (K.Perf) K.Perf.disposeObject(c.speechSprite); else c.rig.root.remove(c.speechSprite);
+        c.speechSprite = null;
+      }
+      const sp = K.Textures.createSpeechSprite(text, {
+        speaker: 'KALUPUR LOCAL',
+        bg: '#FFF7E4',
+        accent: '#E85D04'
+      });
+      sp.scale.set(3.4, 0.94, 1);
+      sp.position.set(0, 2.52, 0);
       c.rig.root.add(sp);
       c.speechSprite = sp;
-      c.speechTimer = 3.2;
+      c.speechTimer = dur;
     },
 
     update(dt, t, player, allVehicles, isNight) {
@@ -234,12 +243,12 @@ window.KALUPUR = window.KALUPUR || {};
         if (c.speechTimer > 0) {
           c.speechTimer -= dt;
           if (c.speechTimer <= 0 && c.speechSprite) {
-            c.rig.root.remove(c.speechSprite);
+            if (K.Perf) K.Perf.disposeObject(c.speechSprite); else c.rig.root.remove(c.speechSprite);
             c.speechSprite = null;
           }
         }
 
-        // Patients inside MF Clinic ambulance or treatment bed are managed by K.MFClinic!
+        // Patients inside FM / MF Hospital ambulance or treatment bed are managed by K.MFClinic!
         if (c._inAmbulance || c._inClinicBed) continue;
 
         // Thermal-safe visibility culling for distant districts (keeps mobile phones cool!)
@@ -250,6 +259,7 @@ window.KALUPUR = window.KALUPUR || {};
           continue;
         }
         c.rig.root.visible = true;
+        if (c.rig.setDetailLOD) c.rig.setDetailLOD(dSqP < 484);
 
         // Frozen inside Gojo's Domain Expansion
         if (K.Anime && K.Anime.isFrozenAt(c.pos.x, c.pos.z)) continue;

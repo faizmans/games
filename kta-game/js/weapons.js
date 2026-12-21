@@ -260,7 +260,7 @@ window.KALUPUR = window.KALUPUR || {};
   const PICKUP_SPOTS = {
     ahmedabad: [
       { weaponId: 'pistol',  x: -9.5,  z: -51.5, area: 'Kalupur Tower Chowk' },
-      { weaponId: 'deagle',  x: 11.5,  z: -42.0, area: 'MF Clinic Side Lane' },
+      { weaponId: 'deagle',  x: 11.5,  z: -42.0, area: 'FM / MF Hospital Side Lane' },
       { weaponId: 'shotgun', x: -24.0, z: -45.5, area: 'Kalupur Market Lane' },
       { weaponId: 'smg',     x: -55.5, z: -84.0, area: 'Sameer Trading Alley' },
       { weaponId: 'pistol',  x: 18.0,  z: -32.0, area: 'ZYRAC HQ Courtyard' },
@@ -283,14 +283,16 @@ window.KALUPUR = window.KALUPUR || {};
       { weaponId: 'sniper',  x: -350,  z: 22.0,  y: 5.55,  area: 'Atal Bridge Center' }
     ],
     dubai: [
-      { weaponId: 'pistol',  x: 214,   z: -206, area: 'DXB Terminal 3' },
-      { weaponId: 'deagle',  x: 206,   z: -42,  area: 'Deira Gold Souk' },
+      { weaponId: 'pistol',  x: 256,   z: -242, area: 'DXB Terminal 3' },
+      { weaponId: 'deagle',  x: 242,   z: -40,  area: 'Deira Gold Souk' },
+      { weaponId: 'deagle',  x: 125,   z: -326, area: 'Dubai Frame Plaza' },
       { weaponId: 'shotgun', x: -14,   z: -124, area: 'Museum of the Future' },
       { weaponId: 'smg',     x: -108,  z: 172,  area: 'Dubai Marina Walk' },
       { weaponId: 'm4a1',    x: 48,    z: 8,    area: 'Burj Khalifa Plaza' },
+      { weaponId: 'm4a1',    x: -264,  z: -176, area: 'Burj Al Arab Island' },
       { weaponId: 'ak47',    x: -18,   z: 48,   area: 'ZYRAC Global Dubai Hub' },
-      { weaponId: 'lmg',     x: 285,   z: 96,   area: 'Arabian Desert Dunes' },
-      { weaponId: 'sniper',  x: -268,  z: -10,  area: 'Palm Jumeirah Arch' }
+      { weaponId: 'lmg',     x: 405,   z: 226,  area: 'Al Qudra Safari Camp' },
+      { weaponId: 'sniper',  x: -380,  z: -10,  area: 'Atlantis Palm Arch' }
     ]
   };
 
@@ -593,7 +595,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     syncHeldMeshes() {
-      const hideGun = !!(K.Player && (K.Player.currentVehicle || K.Player.isSwimming)) || !!(K.Aviation && K.Aviation.skydiving) || !!(K.Superheroes && K.Superheroes.isFlying);
+      const hideGun = !!(K.Player && (K.Player.currentVehicle || K.Player.isSwimming)) || !!(K.Aviation && K.Aviation.skydiving) || !!(K.Superheroes && K.Superheroes.isFlying) || !!(K.DubaiLife && K.DubaiLife.ziplineActive);
       WEAPON_ORDER.forEach((id) => {
         if (this.heldMeshes[id]) {
           this.heldMeshes[id].visible = (!hideGun && this.equipped === id);
@@ -729,6 +731,7 @@ window.KALUPUR = window.KALUPUR || {};
     startReload() {
       if (!this.equipped || this.reloadTimer > 0) return false;
       if (K.Player && (K.Player.currentVehicle || K.Player.isSwimming)) return false;
+      if (K.DubaiLife && K.DubaiLife.ziplineActive) return false;
       const spec = WEAPON_CATALOG[this.equipped];
       const mag = this.magAmmo[this.equipped] || 0;
       const res = this.reserveAmmo[this.equipped] || 0;
@@ -842,7 +845,7 @@ window.KALUPUR = window.KALUPUR || {};
     triggerFire(cameraYaw, cameraPitch) {
       if (!this.equipped || this.fireCooldown > 0 || this.reloadTimer > 0) return false;
       if (!K.Player || K.Player.currentVehicle || (K.Combat && K.Combat.droneActive)) return false;
-      if (K.Player.isSwimming || (K.Aviation && K.Aviation.skydiving) || (K.Superheroes && K.Superheroes.isFlying)) return false;
+      if (K.Player.isSwimming || (K.Aviation && K.Aviation.skydiving) || (K.Superheroes && K.Superheroes.isFlying) || (K.DubaiLife && K.DubaiLife.ziplineActive)) return false;
 
       const spec = WEAPON_CATALOG[this.equipped];
       const mag = this.magAmmo[this.equipped] || 0;
@@ -1014,7 +1017,7 @@ window.KALUPUR = window.KALUPUR || {};
       // 1. Animate & Collect World Weapon Pickups (ON FOOT ONLY — no high-speed car pickup vacuum!)
       const activeCity = K.World ? K.World.activeCity : 'ahmedabad';
       const pPos = K.Player.position;
-      const canCollect = !K.Player.currentVehicle && !(K.Aviation && K.Aviation.skydiving);
+      const canCollect = !K.Player.currentVehicle && !(K.Aviation && K.Aviation.skydiving) && !(K.DubaiLife && K.DubaiLife.ziplineActive);
       for (let i = 0; i < this.pickups.length; i++) {
         const pk = this.pickups[i];
         if (pk.city !== activeCity) continue;
@@ -1076,7 +1079,7 @@ window.KALUPUR = window.KALUPUR || {};
       const circles = K.Physics ? K.Physics.staticCircles : [];
       const props = K.Physics ? K.Physics.props : [];
       const cityVehs = K.Player.getActiveCityVehicles ? K.Player.getActiveCityVehicles() : K.Player.vehicles;
-      const ambArr = (!inDubai && K.MFClinic && K.MFClinic.ambulance) ? [K.MFClinic.ambulance] : [];
+      const ambArr = (!inDubai && K.MFClinic && K.MFClinic.ambulance) ? [K.MFClinic.ambulance] : (inDubai && K.DubaiHospital && K.DubaiHospital.ambulance ? [K.DubaiHospital.ambulance] : []);
       const allVehs = cityVehs.concat(K.Traffic ? K.Traffic.vehicles : []).concat(K.PoliceSystem ? K.PoliceSystem.cruisers : []).concat(ambArr);
       const officers = (K.PoliceSystem && K.PoliceSystem.officers) ? K.PoliceSystem.officers : [];
       const chopper = (K.PoliceSystem && K.PoliceSystem.chopper && K.PoliceSystem.chopper.hp > 0) ? K.PoliceSystem.chopper : null;
@@ -1139,7 +1142,7 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
 
-        // C. Vehicles (Traffic, Parked Cars, Patrol Cruisers & MF Clinic Ambulance!)
+        // C. Vehicles (Traffic, Parked Cars, Patrol Cruisers & Emergency Ambulances!)
         for (let j = 0; j < allVehs.length; j++) {
           const v = allVehs[j];
           if (v.isTrain) continue;
@@ -1296,7 +1299,7 @@ window.KALUPUR = window.KALUPUR || {};
       const pill = document.getElementById('weapon-hud-pill');
       const xhair = document.getElementById('gun-crosshair');
       const inVeh = !!(K.Player && K.Player.currentVehicle);
-      const inAir = !!(K.Player && K.Player.isSwimming) || !!(K.Aviation && K.Aviation.skydiving) || !!(K.Superheroes && K.Superheroes.isFlying);
+      const inAir = !!(K.Player && K.Player.isSwimming) || !!(K.Aviation && K.Aviation.skydiving) || !!(K.Superheroes && K.Superheroes.isFlying) || !!(K.DubaiLife && K.DubaiLife.ziplineActive);
 
       if (pill) {
         pill.classList.toggle('d-none', !spec || inVeh || inAir);

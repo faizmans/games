@@ -15,18 +15,24 @@ window.KALUPUR = window.KALUPUR || {};
     const body = new THREE.Group();
     root.add(body);
 
-    const skinMat = new THREE.MeshStandardMaterial({ color: opts.skin || '#d99b66', roughness: 0.56, metalness: 0.04 });
-    const shirtMat = new THREE.MeshStandardMaterial({ color: opts.shirt || '#D95D39', roughness: 0.70, metalness: 0.05 });
-    const pantsMat = new THREE.MeshStandardMaterial({ color: opts.pants || '#1E2430', roughness: 0.80, metalness: 0.04 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: opts.hair || '#14151A', roughness: 0.78, metalness: 0.08 });
-    const collarMat = new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.65 });
-    const beltMat = new THREE.MeshStandardMaterial({ color: 0x18181B, roughness: 0.45, metalness: 0.25 });
-    const buckleMat = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.85, roughness: 0.2 });
-    const shoeUpperMat = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.52 });
-    const shoeSoleMat = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.6 });
-    const scleraMat = new THREE.MeshBasicMaterial({ color: 0xF8FAFC });
-    const irisMat = new THREE.MeshBasicMaterial({ color: 0x1C1410 });
-    const lipMat = new THREE.MeshStandardMaterial({ color: 0x8F4D42, roughness: 0.65 });
+    const getHM = (k, fn) => (K.Perf && K.Perf.getMat ? K.Perf.getMat(k, fn) : fn());
+    const skinHex = String(opts.skin || '#d99b66');
+    const shirtHex = String(opts.shirt || '#D95D39');
+    const pantsHex = String(opts.pants || '#1E2430');
+    const hairHex = String(opts.hair || '#14151A');
+    const skinMat = getHM('h_skin_' + skinHex, () => new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.58, metalness: 0.04 }));
+    const shirtMat = getHM('h_shirt_' + shirtHex, () => new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.74, metalness: 0.04 }));
+    const pantsMat = getHM('h_pants_' + pantsHex, () => new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.80, metalness: 0.04 }));
+    const hairMat = getHM('h_hair_' + hairHex, () => new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.78, metalness: 0.06 }));
+    const collarMat = getHM('h_collar', () => new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.72 }));
+    const beltMat = getHM('h_belt', () => new THREE.MeshStandardMaterial({ color: 0x18181B, roughness: 0.52, metalness: 0.18 }));
+    const buckleMat = getHM('h_buckle', () => new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.85, roughness: 0.2 }));
+    const shoeUpperMat = getHM('h_shoeUp', () => new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.62 }));
+    const shoeSoleMat = getHM('h_shoeSole', () => new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.72 }));
+    const scleraMat = getHM('h_sclera', () => new THREE.MeshBasicMaterial({ color: 0xF8FAFC }));
+    const irisMat = getHM('h_iris', () => new THREE.MeshBasicMaterial({ color: 0x1C1410 }));
+    const lipMat = getHM('h_lip', () => new THREE.MeshStandardMaterial({ color: 0x8F4D42, roughness: 0.72 }));
+    const detailParts = [];
 
     // Pelvis & Upper-Torso Counter-Twist Hierarchy (keeps y=0 origin so all Hero/Anime props align 100% accurately!)
     const pelvisGrp = new THREE.Group();
@@ -39,7 +45,7 @@ window.KALUPUR = window.KALUPUR || {};
     const belt = new THREE.Mesh(hGeo('belt', () => new THREE.CylinderGeometry(0.172, 0.172, 0.048, 12)), beltMat);
     belt.scale.set(1.14, 1, 0.78); belt.position.y = 1.02; pelvisGrp.add(belt);
     const buckle = new THREE.Mesh(hGeo('buckle', () => new THREE.BoxGeometry(0.055, 0.046, 0.025)), buckleMat);
-    buckle.position.set(0, 1.02, 0.135); pelvisGrp.add(buckle);
+    buckle.position.set(0, 1.02, 0.135); pelvisGrp.add(buckle); detailParts.push(buckle);
 
     const upperGrp = new THREE.Group();
     body.add(upperGrp);
@@ -71,14 +77,14 @@ window.KALUPUR = window.KALUPUR || {};
     // Sculpted Ears
     [-0.115, 0.115].forEach((ex) => {
       const ear = new THREE.Mesh(hGeo('ear', () => new THREE.SphereGeometry(0.026, 6, 6)), skinMat);
-      ear.scale.set(0.45, 1.15, 0.72); ear.position.set(ex, 0.0, -0.008); headGrp.add(ear);
+      ear.scale.set(0.45, 1.15, 0.72); ear.position.set(ex, 0.0, -0.008); headGrp.add(ear); detailParts.push(ear);
     });
 
     // Sculpted Nose Bridge + Mouth
     const nose = new THREE.Mesh(hGeo('nose', () => new THREE.ConeGeometry(0.020, 0.058, 6)), skinMat);
-    nose.rotation.x = Math.PI / 2 + 0.18; nose.position.set(0, -0.014, 0.122); headGrp.add(nose);
+    nose.rotation.x = Math.PI / 2 + 0.18; nose.position.set(0, -0.014, 0.122); headGrp.add(nose); detailParts.push(nose);
     const mouth = new THREE.Mesh(hGeo('mouth', () => new THREE.BoxGeometry(0.048, 0.011, 0.014)), lipMat);
-    mouth.position.set(0, -0.062, 0.106); headGrp.add(mouth);
+    mouth.position.set(0, -0.062, 0.106); headGrp.add(mouth); detailParts.push(mouth);
 
     // Realistic Multi-Layer Eyes (Sclera + Iris + Animated Blink Eyelid!) & Eyebrows
     const eyelids = [];
@@ -92,6 +98,7 @@ window.KALUPUR = window.KALUPUR || {};
       eyelids.push(lid);
       const brow = new THREE.Mesh(hGeo('brow', () => new THREE.BoxGeometry(0.040, 0.010, 0.012)), hairMat);
       brow.position.set(ex, 0.042, 0.118); brow.rotation.z = ex < 0 ? 0.08 : -0.08; headGrp.add(brow);
+      detailParts.push(scl, ir, lid, brow);
     });
 
     // Layered Stylized Hair (Cap + Textured Top Volume + Back Taper)
@@ -117,13 +124,13 @@ window.KALUPUR = window.KALUPUR || {};
       if (side < 0) {
         // Subtle metallic wristwatch on left wrist!
         const watch = new THREE.Mesh(hGeo('watch', () => new THREE.CylinderGeometry(0.038, 0.038, 0.022, 8)), buckleMat);
-        watch.position.y = -0.22; elbow.add(watch);
+        watch.position.y = -0.22; elbow.add(watch); detailParts.push(watch);
       }
 
       const hand = new THREE.Mesh(hGeo('hand', () => new THREE.BoxGeometry(0.048, 0.088, 0.034)), skinMat);
       hand.position.y = -0.275; elbow.add(hand);
       const thumb = new THREE.Mesh(hGeo('thumb', () => new THREE.BoxGeometry(0.018, 0.038, 0.018)), skinMat);
-      thumb.position.set(-side * 0.028, -0.26, 0.014); thumb.rotation.z = side * 0.35; elbow.add(thumb);
+      thumb.position.set(-side * 0.028, -0.26, 0.014); thumb.rotation.z = side * 0.35; elbow.add(thumb); detailParts.push(thumb);
 
       shoulder.add(elbow); upperGrp.add(shoulder);
       return { shoulder, elbow };
@@ -143,7 +150,7 @@ window.KALUPUR = window.KALUPUR || {};
       const shoeUp = new THREE.Mesh(hGeo('shoeUp', () => new THREE.BoxGeometry(0.106, 0.056, 0.22)), shoeUpperMat);
       shoeUp.position.set(0, -0.008, 0.042); shoeUp.castShadow = true; ankle.add(shoeUp);
       const sole = new THREE.Mesh(hGeo('shoeSole', () => new THREE.BoxGeometry(0.112, 0.026, 0.236)), shoeSoleMat);
-      sole.position.set(0, -0.042, 0.044); ankle.add(sole);
+      sole.position.set(0, -0.042, 0.044); ankle.add(sole); detailParts.push(sole);
 
       knee.add(ankle);
       hip.add(knee); pelvisGrp.add(hip);
@@ -151,9 +158,15 @@ window.KALUPUR = window.KALUPUR || {};
     }
     const leftLeg = makeLeg(-1), rightLeg = makeLeg(1);
 
+    let _detailVisible = true;
     return {
-      root, body, pelvisGrp, upperGrp, headGrp, eyelids, leftArm, rightArm, leftLeg, rightLeg,
+      root, body, pelvisGrp, upperGrp, headGrp, eyelids, leftArm, rightArm, leftLeg, rightLeg, detailParts,
       blinkSeed: Math.random() * 6.0,
+      setDetailLOD(showDetail) {
+        if (showDetail === _detailVisible) return;
+        _detailVisible = showDetail;
+        for (let di = 0; di < detailParts.length; di++) detailParts[di].visible = showDetail;
+      },
       setSeated(isSeated) {
         if (isSeated) {
           body.position.set(0, -0.42, 0);
@@ -315,7 +328,9 @@ window.KALUPUR = window.KALUPUR || {};
             const activeHero = K.Superheroes ? K.Superheroes.getActiveHero() : null;
       this.rig = activeHero
         ? K.Superheroes.buildHeroRig(activeHero)
-        : createRealisticHumanRig({ skin: profile.skin, shirt: profile.shirt, pants: profile.pants });
+        : (K.Luxury && K.Luxury.buildFaizOutfitRig
+          ? K.Luxury.buildFaizOutfitRig(profile, K.Luxury.activeOutfit)
+          : createRealisticHumanRig({ skin: profile.skin, shirt: profile.shirt, pants: profile.pants }));
       // Attach 3D Wooden Cricket Bat to Right Hand (toggled via Combat gadget)
       const batGrp = new THREE.Group();
       const handle = new THREE.Mesh(
@@ -466,7 +481,7 @@ window.KALUPUR = window.KALUPUR || {};
 
     getActiveCityVehicles() {
       const curCity = K.World ? K.World.activeCity : 'ahmedabad';
-      return this.vehicles.filter((v) => (v.city || 'ahmedabad') === curCity || v.isHelicopter);
+      return this.vehicles.filter((v) => (v.city || 'ahmedabad') === curCity);
     },
 
     getAllDrivableVehicles() {
@@ -490,6 +505,10 @@ window.KALUPUR = window.KALUPUR || {};
         const old = this.spawnedVehicles.splice(removeIdx, 1)[0];
         const vIdx = this.vehicles.indexOf(old);
         if (vIdx !== -1) this.vehicles.splice(vIdx, 1);
+        if (old.isEvtol && K.DubaiLife && K.DubaiLife.evtolList) {
+          const eIdx = K.DubaiLife.evtolList.indexOf(old);
+          if (eIdx !== -1) K.DubaiLife.evtolList.splice(eIdx, 1);
+        }
         if (old.mesh) {
           if (K.Perf && K.Perf.disposeObject) K.Perf.disposeObject(old.mesh);
           else if (old.mesh.parent) old.mesh.parent.remove(old.mesh);
@@ -532,7 +551,7 @@ window.KALUPUR = window.KALUPUR || {};
         K.UI.showToast('Take the Metro escalator up to street level to spawn road vehicles!');
         return;
       }
-      if ((K.Zyrac && K.Zyrac.isInsideStudio(this.position)) || (K.SameerTrading && K.SameerTrading.isInsideShop(this.position)) || (K.MFClinic && K.MFClinic.isInsideClinic(this.position))) {
+      if ((K.Zyrac && K.Zyrac.isInsideStudio(this.position)) || (K.SameerTrading && K.SameerTrading.isInsideShop(this.position)) || (K.MFClinic && K.MFClinic.isInsideClinic(this.position)) || (K.Dubai && K.Dubai.isInsideMuseum && K.Dubai.isInsideMuseum(this.position)) || (K.DubaiHospital && K.DubaiHospital.isInsideHospital(this.position)) || (K.Luxury && K.Luxury.isInsideResidence(this.position))) {
         K.UI.showToast('Step outside onto the street to spawn a road vehicle!');
         return;
       }
@@ -865,7 +884,34 @@ window.KALUPUR = window.KALUPUR || {};
       if (!this.currentVehicle) this.rig.root.position.copy(this.position);
     },
 
+    say(text, duration = 3.8) {
+      if (!this.rig || !this.rig.root || !text) return;
+      if (this.speechSprite) {
+        if (K.Perf) K.Perf.disposeObject(this.speechSprite); else this.rig.root.remove(this.speechSprite);
+        this.speechSprite = null;
+      }
+      const hero = K.Superheroes ? K.Superheroes.getActiveHero() : null;
+      const who = hero ? hero.name : ((K.UI && K.UI.profile && K.UI.profile.name) ? K.UI.profile.name : 'FAIZ');
+      const sp = K.Textures.createSpeechSprite(text, {
+        speaker: who,
+        bg: '#FEF08A',
+        accent: '#E85D04'
+      });
+      sp.scale.set(3.45, 0.96, 1);
+      sp.position.set(0, 2.52, 0);
+      this.rig.root.add(sp);
+      this.speechSprite = sp;
+      this.speechTimer = duration;
+    },
+
     update(dt, keys, cameraYaw, touchInput) {
+      if (this.speechTimer > 0) {
+        this.speechTimer -= dt;
+        if (this.speechTimer <= 0 && this.speechSprite) {
+          if (K.Perf) K.Perf.disposeObject(this.speechSprite); else if (this.rig && this.rig.root) this.rig.root.remove(this.speechSprite);
+          this.speechSprite = null;
+        }
+      }
       if ((K.Combat && K.Combat.droneActive) || (K.Multiplayer && K.Multiplayer.ridingAsPassenger)) return;
       if (K.DubaiLife && K.DubaiLife.ziplineActive) return;
       if (K.Aviation && K.Aviation.skydiving) {
@@ -1519,9 +1565,20 @@ window.KALUPUR = window.KALUPUR || {};
 
     syncTransforms(t, isNight) {
       const activeCity = K.World ? K.World.activeCity : 'ahmedabad';
+      const refP = (K.Combat && K.Combat.droneActive) ? K.Combat.dronePos : this.position;
+      const vehCullSq = Math.pow((K.Perf ? K.Perf.getProfile().lodDist : 92) * 1.85, 2);
       for (let i = 0; i < this.vehicles.length; i++) {
         const v = this.vehicles[i];
         if ((v.city || 'ahmedabad') !== activeCity || v.isHelicopter) continue;
+        // Zero-removal distance visibility culling for far parked rides!
+        if (v !== this.currentVehicle && !v.isTrain && !v.isCruise) {
+          const dxV = v.position.x - refP.x, dzV = v.position.z - refP.z;
+          const vis = (dxV * dxV + dzV * dzV) <= vehCullSq;
+          v.mesh.visible = vis;
+          if (!vis) continue;
+        } else {
+          v.mesh.visible = true;
+        }
         if (v.isWatercraft) {
           v.mesh.position.set(v.position.x, v.position.y, v.position.z);
           v.mesh.rotation.set(v.pitch || 0, v.rotationY, v.roll || 0, 'YXZ');
@@ -1798,7 +1855,7 @@ window.KALUPUR = window.KALUPUR || {};
 
   function makeNpcBadge(name, isFriend) {
     const tex = K.Textures.makeCanvasTexture(256, 56, (ctx, W, H) => {
-      ctx.fillStyle = 'rgba(14, 15, 19, 0.85)'; ctx.beginPath(); ctx.roundRect(12, 8, 232, 40, 12); ctx.fill();
+      ctx.fillStyle = 'rgba(14, 15, 19, 0.85)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(12, 8, 232, 40, 12); else ctx.rect(12, 8, 232, 40); ctx.fill();
       ctx.strokeStyle = isFriend ? '#4ADE80' : 'rgba(255, 255, 255, 0.25)'; ctx.lineWidth = 2.5; ctx.stroke();
       ctx.fillStyle = isFriend ? '#4ADE80' : '#F3F4F6';
       ctx.font = '600 22px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1881,11 +1938,19 @@ window.KALUPUR = window.KALUPUR || {};
       });
     },
 
-    say(npc, text, duration = 3.5) {
+    say(npc, text, duration = 3.8) {
       if (!npc || npc.isDead || npc._inAmbulance || npc._inClinicBed) return;
-      if (npc.speechSprite) npc.rig.root.remove(npc.speechSprite);
-      const sp = K.Textures.createSpeechSprite(text);
-      sp.position.set(0, 2.52, 0);
+      if (npc.speechSprite) {
+        if (K.Perf) K.Perf.disposeObject(npc.speechSprite); else npc.rig.root.remove(npc.speechSprite);
+        npc.speechSprite = null;
+      }
+      const sp = K.Textures.createSpeechSprite(text, {
+        speaker: npc.name || 'KALUPUR LOCAL',
+        bg: '#FFF7E4',
+        accent: npc.isFriend ? '#30D158' : '#E85D04'
+      });
+      sp.scale.set(3.45, 0.96, 1);
+      sp.position.set(0, 2.62, 0);
       npc.rig.root.add(sp);
       npc.speechSprite = sp;
       npc.speechTimer = duration;
@@ -1932,7 +1997,7 @@ window.KALUPUR = window.KALUPUR || {};
         return { action: 'removed', npc };
       }
       if (npc.isDead || npc._inAmbulance || npc._inClinicBed) {
-        if (K.UI) K.UI.showToast(`${npc.name} is injured / at MF Clinic right now!`);
+        if (K.UI) K.UI.showToast(`${npc.name} is injured / at FM / MF Hospital right now!`);
         return { action: 'unavailable', npc };
       }
       if (this.hangoutIds.length >= 2) {
@@ -2083,6 +2148,8 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     update(dt, t, player) {
+      const refP = (K.Combat && K.Combat.droneActive) ? K.Combat.dronePos : player.position;
+      const npcCullSq = Math.pow((K.Perf ? K.Perf.getProfile().lodDist : 92) * 1.35, 2);
       for (let i = 0; i < this.list.length; i++) {
         const npc = this.list[i];
         const homeRoot = (K.World && K.World.ahmedabadRoot) ? K.World.ahmedabadRoot : this.scene;
@@ -2100,6 +2167,16 @@ window.KALUPUR = window.KALUPUR || {};
           continue;
         }
         const hangIdx = this.hangoutIds.indexOf(npc.id);
+        if (hangIdx === -1 && !npc.inVehicle) {
+          const dSqN = (npc.pos.x - refP.x) ** 2 + (npc.pos.z - refP.z) ** 2;
+          const vis = dSqN <= npcCullSq;
+          npc.rig.root.visible = vis;
+          if (!vis) continue;
+          if (npc.rig.setDetailLOD) npc.rig.setDetailLOD(dSqN < 484);
+        } else {
+          npc.rig.root.visible = true;
+          if (npc.rig.setDetailLOD) npc.rig.setDetailLOD(true);
+        }
         if (hangIdx !== -1 && player.currentVehicle) {
           const v = player.currentVehicle;
           const seat = v.friendSeats[hangIdx] || v.friendSeats[0];
@@ -2149,7 +2226,12 @@ window.KALUPUR = window.KALUPUR || {};
         const amb = this.ambientList[i];
         if (K.Anime && K.Anime.isFrozenAt(amb.pos.x, amb.pos.z)) continue;
         if (amb._inAmbulance || amb._inClinicBed) continue;
-        if (amb.isDead || amb.knockdownTimer > 0) { this.stepKnockdown(amb, dt); continue; }
+        if (amb.isDead || amb.knockdownTimer > 0) { amb.rig.root.visible = true; this.stepKnockdown(amb, dt); continue; }
+        const dSqA = (amb.pos.x - refP.x) ** 2 + (amb.pos.z - refP.z) ** 2;
+        const visA = dSqA <= npcCullSq;
+        amb.rig.root.visible = visA;
+        if (!visA) continue;
+        if (amb.rig.setDetailLOD) amb.rig.setDetailLOD(dSqA < 484);
         if (amb.panicTimer > 0) amb.panicTimer -= dt;
         const goal = amb.toB ? amb.pB : amb.pA;
         const dx = goal.x - amb.pos.x, dz = goal.z - amb.pos.z, d = Math.hypot(dx, dz);
