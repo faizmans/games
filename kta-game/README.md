@@ -1,7 +1,134 @@
-# Kalupur Theft Rixa (v29) · Compact Non-Blocking HUD Notifications Edition · By ZYRAC (@zyrac__)
+# Kalupur Theft Rixa (v39) · Traditional Emirati Crowds, 64-Drone Sky Show, Flyable Dubai eVTOL Sky-Taxi & Desert Activities · By ZYRAC (@zyrac__)
 
 > **LEGAL & ENTERTAINMENT DISCLAIMER (FOR PLAY & ENTERTAINMENT ONLY)**
 > **Kalupur Theft Rixa** is a purely fictional indie 3D browser sandbox created by **ZYRAC (`zyrac.in` / `@zyrac__`)** strictly for fun, creative play, and entertainment purposes only.
+
+## What's New in Kalupur Theft Rixa v39
+1. **56+ Traditional Emirati Citizens Across 9 Dubai Hubs (`js/dubai-life.js`, `js/dubai.js`):**
+   - Authentic 3D Emirati attire across Burj Khalifa Plaza, The Dubai Mall, Museum of the Future, Dubai Frame, Burj Al Arab, Atlantis Palm, Dubai Marina, Deira Gold Souk, and Al Qudra Desert Camp:
+     - **Emirati Men** in ankle-length crisp white/cream **Kandura (Thobe)** robes with collar tarboosh, pure-white **Ghutra** or red-and-white checkered **Shemagh**, jet-black double-cord **Agal**, and 24K gold-trimmed ceremonial **Bisht** cloaks on VIPs.
+     - **Emirati Women** in flowing ankle-length **Black Abayas** with metallic gold/pearl trim and matching **Shayla** headscarves.
+   - Friendly ambient Emirati chatter (*"Marhaba habibi!"*, *"Try the Marina Zipline!"*, *"Catch the Sky Drone Show tonight!"*) and accurate rolling-dune footing at Al Qudra.
+2. **4 New Interactive Dubai Activities (`js/dubai-life.js`, `js/config.js`, `js/ui.js`):**
+   - **XLine Dubai Marina Zipline (`-92, 160`):** Press `T / ACT` to clip into the harness and soar 165m down the steel cable at `78 km/h` over Dubai Marina water & yachts (`+₹350`).
+   - **Al Qudra Bedouin Desert Safari Camp & 6-Ring Dune Rally (`415, 215`):** Visit the Bedouin Majlis tent, Persian carpets, and crackling campfire to drink **Arabic Qahwa** (`+60 HP / +50 Armor`) and launch a **6-Checkpoint Desert Dune Rally (`+₹650`)**!
+   - **Sheikh Zayed Road (E11) Supercar Speed-Trap Gantries (`12, -158` & `12, 118`):** Blast past overhead speed radars at `150–240+ km/h` in your Bugatti/Lambo/Ferrari/RB22 F1 to set personal speed records and earn up to **`+₹600`** per pass!
+   - **Burj Al Arab 66m Cantilevered Helipad Touchdown (`+₹600`):** Land smoothly on Burj Al Arab's iconic circular rooftop helipad in ZYRAC Air-1 or the new Dubai Sky-Taxi!
+3. **3 Unforgettable Showstopper Surprises (`js/dubai-life.js`, `js/characters.js`, `js/audio.js`, `index.html`):**
+   - **64-Drone Synchronized 3D Sky Light Show & Burj Khalifa Fireworks:** One-draw-call `THREE.InstancedMesh` drone swarm morphing above Burj Lake between **ZYRAC Global Z Emblem**, **Arabian Golden Falcon**, **Crescent Moon & Star**, and **Grand Prix F1 Silhouette** alongside ballistic multi-color fireworks shells! Trigger anytime from **Phone → Travel** or auto-runs at Night!
+   - **Flyable Dubai eVTOL 6-Rotor Electric Sky-Taxi:** Parked outside **Museum of the Future (`-10, -144`)** and **The Dubai Mall (`134, -12`)** (and spawnable in **Phone → Garage**) — board `[E]` and fly silently between Burj Khalifa Level 154, Dubai Frame's 84m bridge, and Burj Al Arab's helipad!
+   - **Soaring 3D Arabian Golden Falcon:** Animated winged Golden Falcon circling above Downtown Burj Khalifa and the Al Qudra Desert Camp.
+
+## What's New in Kalupur Theft Rixa v38
+1. **Mega-Expanded Dubai Map (`1,080m × 880m`) & 1,400m Clear Skyline Visibility (`js/config.js`, `js/dubai.js`, `js/main.js`, `js/perf.js`, `js/aviation.js`, `js/superheroes.js`, `js/ui.js`):**
+   - Expanded Dubai peninsula (`x ∈ [-520, 560]`, `z ∈ [-440, 440]`), extended Sheikh Zayed Road (`E11`), added **Zabeel Park & Dubai Frame Blvd**, **Jumeirah Beach & Burj Al Arab Causeway**, **Al Qudra Desert Highway**, and expanded **Palm Jumeirah & Atlantis Crescent**.
+   - Enlarged sky dome to `1,350m`, raised Dubai camera far clip to `1,400m`, reduced Dubai atmospheric fog (`0.00058`), unlocked smooth upward camera tilt (`cameraPitch` down to `-0.88` with automatic ground-floor collision clamp) so you can gaze straight up to the top of Burj Khalifa from street level, and raised Dubai Helicopter (`310m`) and Hero Flight (`290m`) ceilings above the spire!
+2. **Exact Realistic 238m Burj Khalifa — Go All the Way to the Top (`js/dubai.js`, `index.html`, `js/ui.js`):**
+   - Rebuilt with authentic Y-shaped Hymenocallis 6-setback spiral wings, reflective silver-blue aluminum curtain wall with vertical mullions & mechanical bands, programmable LED light show, and a 40m telescopic stainless spire reaching `238m` with blinking aviation strobe.
+   - Features **3 walkable real observation decks** (**Level 124/125 At The Top `128m`**, **Level 148 SKY Deck `160m`**, and **Level 154 The Lounge Summit `198m`**) with panoramic glass balustrades, telescopes, BASE-jump parachute ring, and an interactive **Burj Khalifa High-Speed Lift Modal (`#burjLiftModal`)**!
+3. **Exact Realistic Museum of the Future + New Famous Real Dubai Landmarks (`js/dubai.js`, `js/config.js`):**
+   - **Museum of the Future (`-42, -128`):** Terraced green mound, tilted brushed stainless-steel torus clad in 1,024-panel diagrid and illuminated **Arabic calligraphy windows**, plus a **walkable futuristic ground atrium** featuring a rotating holographic 2071 Earth, DNA vault pillar, OSS Hope Space Capsule, and interactive `[T]` 2071 tour.
+   - **Burj Al Arab Jumeirah (`-295, -185`):** Private Gulf island + guardrailed causeway bridge, billowing white sail hotel with steel diagrid exoskeleton, and landable **66m cantilevered rooftop Helipad**.
+   - **Dubai Frame (`125, -345`):** 92m 24K-gold filigree picture frame in Zabeel Park with a walkable **84m Glass Sky-Bridge** and working lift `[T]`.
+   - **The Dubai Mall (`164, 18`) & Atlantis, The Palm (`-432, -10`):** Fashion Avenue grand facade with Supercar Valet Plaza and expanded coral-pink Atlantis Royal Arch resort.
+4. **6 Brand-New Real Luxury & Sports Supercars (`js/vehicles.js`, `js/characters.js`, `js/audio.js`, `js/streetview.js`, `js/multiplayer.js`, `js/dubai.js`, `index.html`):**
+   - **Porsche 911 GT3 RS** (Weissach carbon hood/roof, round oval headlights, swan-neck GT3 wing, flat-6 scream), **Lamborghini Aventador SVJ** (wedge silhouette, Y-DRLs, V12 engine louvers), **Ferrari SF90 Stradale** (Rosso Corsa, quad tail lights, yellow fender shields), **Bugatti Chiron Super Sport** (two-tone blue/carbon, horseshoe grille, chrome C-line, W16 top speed), **McLaren 720S** (Papaya Spark, eye-socket LEDs, active wing), and **Rolls-Royce Cullinan VIP** (Obsidian & Champagne Gold, chrome Pantheon grille, Spirit of Ecstasy, quiet V12 glide).
+   - Parked across Dubai Mall Valet, Burj Khalifa, Burj Al Arab, Museum of the Future, Dubai Frame, and Atlantis, cruising Sheikh Zayed Rd as RHD traffic, and spawnable anytime in **Phone → Garage**!
+
+## What's New in Kalupur Theft Rixa v37
+Fixed all 10 deep-audit world-logic, cross-city, interior, water, and combat glitches:
+1. **No Ghost Ahmedabad Prompts in Dubai (`js/ui.js`):** Gated `nearMinaret`, `nearManek`, `nearHosp`, and `nearAtalCenter` with `!inDxb` so Ahmedabad landmark prompts never appear over Dubai streets.
+2. **Dead & Hospitalized Locals Cannot Talk or Hang Out (`js/characters.js`):** Blocked `NPCs.findNearest()`, `NPCs.say()`, and `NPCs.toggleHangout()` on dead, ambulance-loaded, or clinic-bed locals, and automatically drop killed friends from `hangoutIds`.
+3. **Accurate MF Clinic Ambulance & Post-Clinic Shopper Pathing (`js/clinic.js`, `js/sameer.js`):** Ambulance skips elevated rooftop/bridge targets (`y > 2.2m`) and walled interiors (no pulling stretchers through walls), and discharged Sameer Trading shoppers walk cleanly down Kalupur street instead of clipping back through buildings.
+4. **Vehicle-Only Doorway Barriers for All Walkable Interiors (`js/physics.js`, `js/clinic.js`, `js/sameer.js`, `js/zyrac.js`):** Added `K.Physics.addVehicleOnlyBox()` across the open glass doorways of MF Clinic, Sameer Trading, and ZYRAC Studio — cars, buses, F1, and rixas are physically blocked at the threshold while players, NPCs, and bullets pass freely.
+5. **Wall Line-of-Sight Check on Vehicle Boarding (`js/physics.js`, `js/characters.js`):** Added `K.Physics.hasLineOfSight()` so you can no longer teleport through solid building walls or windows to board a car parked outside.
+6. **Destroyed 0% HP Traffic Wrecks Stay Un-Drivable (`js/characters.js`):** `findNearestVehicle()` skips `v.isTraffic && (v.wrecked || v.hp <= 0)` wrecks.
+7. **No Underwater Shooting, Reloading, or Bat Swings (`js/weapons.js`, `js/characters.js`):** Blocked gunfire, reloading, and melee swings while `Player.isSwimming` and hid held guns/crosshair/ammo pill underwater.
+8. **Instant Crosshair & Gun HUD Sync on Skydive, Flight & Swimming (`js/aviation.js`, `js/superheroes.js`, `js/characters.js`):** Automatically hides weapon HUD and clears `touchInput.fire` on every state transition.
+9. **Fair Foot-Officer Patrol Boundaries (`js/police.js`):** Foot patrol officers cannot whack or arrest you while swimming, flying, skydiving, or inside a helicopter/train.
+10. **Clean Shopper Speech Cleanup & Accurate Gun Carry Weight (`js/sameer.js`, `js/characters.js`):** Dead shoppers immediately clear lingering speech sprites and refuse new dialogue, and heavy gun carry penalties only apply on foot (not while swimming, skydiving, or flying).
+
+## What's New in Kalupur Theft Rixa v36
+1. **Expanded 8-Firearm Tactical Arsenal & 30 World Pickups Across Ahmedabad & Dubai (`js/weapons.js`, `js/audio.js`, `js/main.js`, `js/cheats.js`):**
+   - Added 3 brand-new 3D firearms (**Desert Eagle .50 AE `[4]`**, **M4A1 Tactical Carbine `[7]`**, and **M249 SAW LMG `[-]`**) alongside Pistol `[3]`, Shotgun `[5]`, MP5 SMG `[6]`, AK-47 `[8]`, and M24 Sniper `[=]` (cycle with `[` / `]` or Mobile `GUN`, unlock all 8 with `UZUMYMW` / `GUNS`).
+   - Placed **30 glowing weapon pickups** across every single district: 22 across Ahmedabad (Kalupur Tower, MF Clinic Lane, Sameer Trading Alley, ZYRAC HQ & Rooftop, Darwaza, SVPI Airport, Tankshal, Mandir, Manek Chowk, Panchkuva, Sindhi Market, Ahmedabad Jn, Jhulta Minara, Chokha Market, Civil Hospital, Sabarmati East & Flower Park, Atal Bridge, Kankaria Lake & Go-Karts) + 8 across Dubai (DXB T3, Deira Gold Souk, Museum of the Future, Dubai Marina, Burj Khalifa, ZYRAC Dubai Hub, Desert Dunes, Palm Jumeirah).
+2. **Physics-Accurate Ballistics & Weapon Feel (`js/weapons.js`, `js/characters.js`, `js/police.js`):**
+   - Added true **Earth gravity (`-9.81 m/s²`)**, **aerodynamic drag**, **distance damage falloff**, **movement/airborne bloom**, **weapon carry weight**, **bouncing 3D brass shell casings**, **physical impulse onto street props**, and **3D vertical `cameraPitch` aiming** with pitch-aligned arm elevation — you can now shoot down the **4★ Police Helicopter** (`220 HP`, `+₹250` bounty) or snipe from rooftops and Atal Bridge accurately!
+3. **All 11 Deep-Audit Glitches Fixed (`js/physics.js`, `js/clinic.js`, `js/sameer.js`, `js/police.js`, `js/traffic.js`, `js/characters.js`, `js/aviation.js`, `js/combat.js`, `js/dubai.js`, `js/main.js`, `css/style.css`):**
+   - MF Clinic Ambulance no longer runs over pedestrians or permanently wrecks, and bullets now physically collide with it.
+   - Killed Sameer Trading shoppers despawn cleanly out of sight instead of reviving on the shop floor; killed patrol officers stay flat (`isDead = true`) instead of standing up before despawning.
+   - Blocked vehicle, helicopter, and Mini-Drone spawns (and police chopper spotlight) inside MF Clinic and Sameer Trading.
+   - Destroyed `0%` HP traffic cars now smoke, stall to a stop, and respawn out of sight instead of driving forever.
+   - Gun crosshair/ammo HUD hide immediately on vehicle entry, `touchInput.fire` clears cleanly on exit/wasted/busted/flight, shooting is blocked while skydiving/flying, pickups require being on foot, and Street View click-to-walk no longer fires equipped guns.
+   - Fixed portrait mobile driving HUD overlap by anchoring `#speedometer-card` cleanly above the left steering pad (`body.driving-mode`), cleaned up flight teardown for modals/ambulance/reload, and added iOS Safari `webglcontextlost` / `webglcontextrestored` recovery.
+
+## What's New in Kalupur Theft Rixa v35
+1. **Real 2026 Oracle Red Bull Racing RB22 (#3 Max Verstappen · Red Bull Ford) (`js/vehicles.js`, `js/characters.js`, `js/audio.js`, `js/ui.js`):**
+   - Built to real **2026 FIA F1 specifications**: glossy Red Bull Blue & exposed jacquard carbon weave livery, `#3` nose/sidepod graphics, **Red Bull Ford** branding, `770 kg` agile chassis, **18-inch Pirelli P-Zero red soft slicks**, carbon Halo + cockpit steering screen, and lateral FIA ERS safety LEDs.
+   - **True Active Aerodynamics & 350 kW ERS Physics:** Front and rear wing flaps physically pivot open flat in **Straight Mode** (`ERS` / `Shift`) and snap into high-downforce **Corner Mode** when turning or braking. Includes speed-squared ($v^2$) aerodynamic downforce, carbon-ceramic brakes with kinetic **ERS battery regeneration (`0–100%`)** + flashing rear harvest LED, an **8-speed sequential F1 gearbox (`G1–G8`, `N`, `R`)** with screaming shift audio, and a compact **F1 Telemetry Strip** inside `#speedometer-card`.
+2. **Playable Max Verstappen (#3) Hero Avatar (`js/superheroes.js`, `js/ui.js`, `index.html`):**
+   - Meet Max Verstappen right beside his **RB22 #3** at Kalupur Tower Chowk `(-20.2, -55.2)` or select him anytime from **Phone → Heroes → F1 (1)**.
+   - Custom 3D **2026 Oracle Red Bull Racing suit** (`#3` chest/back print, red side piping, yellow shoulder flashes, HANS collar) and sculpted **2026 Verstappen helmet** (white/blue/red shell, gold Lion crown, iridescent gold visor).
+   - Active ability **`[Z]` (`Summon RB22 #3`)** summons his repaired, `100% ERS` RB22 right beside him, plus driving any vehicle as Max grants sharper apex grip and faster ERS regen.
+3. **Apple Pro Dark UX/UI Redesign & Zero-Overlap Layout (`index.html`, `css/style.css`, `js/perf.js`, `js/ui.js`):**
+   - Eliminated sloppy neon/rainbow inline styling and emoji clutter (`❄`, `🛡`, `★`, `⚡`) across the HUD and mobile drawer in favor of a disciplined **Apple Pro Dark** surface system (`#141519`, `1px` hairlines, tabular numerals, pure obsidian + white + `#E85D04` ZYRAC orange + Apple semantic status hues).
+   - Locked a mathematically collision-free 3-row mobile HUD grid (Top-Left/Top-Right → Symmetrical Minimap & Speedometer → Compact Area Pill & Single Toast Stack below both) so zero buttons or notifications ever overlap.
+4. **Realism & Physics Glitch Fixes (`js/main.js`, `js/clinic.js`, `js/sameer.js`, `js/weapons.js`):**
+   - Added `MFClinic.ambulance` (`2,800 kg` hull) to live vehicle physics so cars and players collide solidly with the ambulance instead of passing through it.
+   - Wired `SameerTrading.shoppers` into live melee, gunshot, vehicle impact, mortality, and MF Clinic ambulance rescue pools.
+
+## What's New in Kalupur Theft Rixa v34
+1. **MF Clinic — Walkable 24×7 Emergency Clinic Near Kalupur Tower (`js/clinic.js`, `js/config.js`, `js/map.js`, `js/ui.js`, `js/main.js`, `index.html`):**
+   - Placed directly near **Kalupur Tower** at **`(2, -40)`** facing Kalupur Tower Roundabout with a glowing red cross, open North glass storefront, indoor ceiling camera clamp, dedicated marked **Ambulance Bay**, **2 Hospital Treatment Beds** with IV drip stands and live ECG monitors, consultation desk, and pharmacy counter.
+   - **Two Interactive Female Staff Members:**
+     - **Doctor:** Plus-size/heavier female build wearing a crisp white doctor coat over teal scrubs, red cross pocket badge, hair bun, and 3D stethoscope around her neck.
+     - **Compounder:** Slim/thin female build wearing **all-black clothes** (jet-black kurta, trousers, and scarf) with a ponytail, carrying a stainless steel medical tray with saline vial and syringe.
+   - Walk inside MF Clinic anytime and press **`T` / `ACT`** to talk to the Doctor or Compounder, receive medical checkups/first-aid, inspect live ward bed progress, or dispatch the ambulance on demand.
+2. **Accurate Road-Graph Emergency Ambulance Dispatch & Live In-Clinic Treatment (`js/clinic.js`, `js/audio.js`, `js/characters.js`, `js/crowds.js`, `js/combat.js`):**
+   - Whenever any citizen is injured or downed in Ahmedabad, the 3D **MF Clinic Emergency Ambulance** (with flashing red/blue lightbar, hi-lo 108 siren, rotating wheels, and hinged opening rear doors) automatically routes via **A* RoadGraph** to the patient, opens its rear doors to load them onto a stretcher, drives back to the MF Clinic bay, and transfers them onto **Bed #1 or Bed #2**.
+   - Walk inside MF Clinic to watch the **Doctor** examine the patient on the bed while the **Compounder** fetches medicine from the pharmacy shelf and administers drips, tracked by a live 3D `TREATING 0% → 100%` bar above the bed. At 100%, the recovered citizen gets off the bed and walks back out through the clinic doors into Kalupur!
+   - Live ambulance position is shown on both the circular minimap and full map, and Ahmedabad WASTED respawns now discharge directly at MF Clinic.
+
+## What's New in Kalupur Theft Rixa v33
+1. **Realistic Mortality Physics — Killed People Stay Down (`js/characters.js`, `js/weapons.js`, `js/physics.js`, `js/crowds.js`, `js/dubai.js`, `js/superheroes.js`):**
+   - Added unified `K.NPCs.applyDamage()` with real HP (`100`) and `isDead` state across all Kalupur locals, ambient pedestrians, crowd citizens, and Dubai citizens.
+   - Non-lethal light punches knock people down briefly before they recover and flee in panic. Lethal kills (gunshots, headshots, heavy bat strikes, high-speed car impacts > 13 m/s, or lethal powers) keep the body flat and lifeless on the ground (no magical stand-up resurrection!), clearing and spawning a fresh replacement pedestrian only once you leave the area (`> 28m` away after `18s`).
+2. **Red Bull Racing Themed Formula 1 Car (`js/vehicles.js`, `js/characters.js`, `js/audio.js`, `js/streetview.js`, `js/multiplayer.js`, `index.html`):**
+   - Built `Red Bull RB20 F1` (`buildRedBullF1Mesh()`) in matte midnight navy (`#0B132B`), crimson red (`#DC2626`), and racing yellow (`#FACC15`) with tapered needle nose, multi-element front wing, sculpted sidepods with `RB20` livery, carbon Halo cockpit safety ring, airbox + T-cam, rear DRS wing, rain-light LED, exposed carbon wishbones, and Pirelli P-Zero red-ring slick tires.
+   - Engineered authentic F1 high-downforce cornering grip, flat `0.022` body roll, `~209 km/h` cruising (`~268 km/h` DRS/NITRO), screaming high-rev F1 engine synth, parked right at **Kalupur Tower Chowk `(-22.5, -56.5)`** and spawnable anytime from **AmdavadOS Phone → Garage**.
+3. **More Realistic Buildings & Vehicles (`js/textures.js`, `js/map.js`, `js/vehicles.js`):**
+   - Upgraded Old City facades to crisp `512×512` weathered stucco/masonry textures with recessed multi-pane windows, interior Venetian blinds, glass reflections, concrete chajja sills, dual corrugated steel shop shutters with lock plates/handles, and rooftop staircase penthouses.
+   - Upgraded vehicle wheels with brake calipers, cross spokes, and hub caps, plus added grounded contact shadows and aerodynamic aero vents/diffusers across cars.
+4. **Sameer Trading Co. — Walkable Wholesale Bakery & Cake Raw Materials Shop (`js/sameer.js`, `js/config.js`, `js/map.js`, `js/ui.js`, `js/main.js`, `index.html`):**
+   - Placed directly beside **Attarwala Complex** at **`(-46, -86)`** with hollow walkable perimeter colliders, open South glass entrance, indoor camera ceiling clamp, and shelves stocked with **Whipping Cream cartons**, **Dark/Milk Compound Chocolate slabs**, **Cake Premix sacks**, **Gold Cake Boards & Window Cake Boxes**, **Fondant tubs**, and **Gel Food Colors & Rainbow Sprinkles** plus shopkeeper **Sameer Bhai** at the billing counter.
+   - Autonomous bakery customers (*Bushra*, *Gargi*, *Rameshbhai*, *Amina Ben*, *Kaushal*, *Farhan*) physically walk in from Kalupur street, browse raw material shelves with authentic Hinglish dialogue, carry bags to the billing counter, pay Sameer Bhai (`+₹` live cash pop & shop revenue tracker), and walk back out onto the street!
+   - Walk inside and press **`T` / `ACT`** to open the **Sameer Trading Wholesale Store** (`#sameerModal`), buy 8 real bakery raw materials (restoring HP/Armor), and launch a **Wholesale Bakery Supply Delivery to Manek Chowk** for profit!
+
+## What's New in Kalupur Theft Rixa v32
+1. **Complete Removal of Milo / Cat Companion (`index.html`, `js/characters.js`, `js/ui.js`, `js/audio.js`, `js/main.js`, `js/physics.js`):**
+   - Removed the 3D cat mesh, companion AI, pet/feed/ball/purr/meow sounds and hotkeys (`P/F/B`), mobile `MILO`/`PET`/`FEED`/`BALL` buttons, AmdavadOS `Cat` tab, profile cat fields, and `#hud-top-left` cat row — making the top-left HUD far slimmer and cleaner.
+2. **Zero-Overlap HUD & Context-Aware "Show Only Needed Buttons" Layout (`index.html`, `css/style.css`, `js/ui.js`, `js/weapons.js`):**
+   - **Fixed Top-Left Badge Overflow & Minimap Collision:** Wrapped all status pills (`FPS`, `NO PATROL`, `GOD`, `HERO`, `CO-OP`) cleanly inside `#hud-status-pills` with `overflow: hidden` and positioned the circular minimap cleanly below `#hud-top-left` with clear breathing room.
+   - **Context-Only On-Foot Controls:** `RIDE` appears **only** when near a boardable vehicle/train/friend's ride; `ACT` appears **only** when near an NPC/landmark trigger; `GUN` appears **only** after picking up a firearm; `RLD` appears **only** when magazine is not full; `POWER` / `FORM` / `CHUTE` / `LAND ↓` appear **only** when their hero or skydiving state is active. Exploring open streets leaves just 2 clean buttons (`JUMP` + `HIT`) on the right and the joystick + `SPRINT` on the left.
+   - **Strict Non-Colliding Left/Right Zones & Elevated Action Prompt:** Constrained `#touch-foot-left` (`max-width: 132px`) and `#touch-foot-right` (`max-width: 146px`) so utility pills can never cross over `SPRINT`, moved `Recenter Cam` into the Quick Menu (plus double-tap screen), and raised `.action-prompt` to `bottom: calc(206px + var(--safe-bottom))` cleanly above all bottom controls.
+
+## What's New in Kalupur Theft Rixa v31
+1. **Full 360° Map-Border Express Railway Loop (`js/config.js`, `js/map.js`, `js/riverfront.js`):**
+   - Replaced the short dead-end straight yard track with a continuous **3.11 km closed railway loop** wrapping around the entire playable Ahmedabad map boundary: **Ahmedabad Junction Platform 1 → North Border & North Sabarmati Steel Truss Rail Bridge → West Riverfront Flower Park Halt → South Sabarmati Steel Truss Rail Bridge → Manek Chowk South Halt → Kankaria Lake Outer Rim & Kankaria Express Halt → East Go-Kart Border → back into Ahmedabad Junction Platform 1!**
+   - Built with tiled ballast + timber sleeper textures, twin raised metallic rails, OHE masts, **2 elevated red steel truss bridges (+2.85m)** across the Sabarmati River (walkable deck + boats pass underneath!), and **3 new border halt stations** — zero extra mobile heat.
+2. **Articulated 5-Car WAP-7 Border Express Train & Physics (`js/vehicles.js`, `js/characters.js`, `js/main.js`, `js/streetview.js`, `js/ui.js`):**
+   - All **4 LHB passenger coaches** now articulate independently along the curved railway spline (`s - c * 17.6`) with real curve yaw and bridge ramp pitch — zero stiff corner clipping!
+   - Drive endlessly **forward or reverse** around the whole map border (up to `~175 km/h` on NITRO), sweep obstructing traffic off the rails with real train momentum, board from the locomotive or any coach, exit safely anywhere along the loop, enjoy smooth curve-following camera & forward cab Street View, and track the live rail loop + rotating train icon on both minimap and full map!
+
+## What's New in Kalupur Theft Rixa v30
+1. **Upgraded Fast & Accurate KTR Patrol + On-Foot *Danda* (Lathi) Officers (`js/police.js`, `js/audio.js`, `js/characters.js`):**
+   - **Closer Spawns & Lead-Target Intercepts:** Patrol cruisers now spawn `22m–68m` away (instead of `145m`), scale up faster (`1★→1`, `2★→2`, `3★+→3` cruisers), predict moving player velocity (`player.pos + player.vel * leadTime`), accelerate sharply (`dt * 7.2`, top speed `33 m/s`), and perform real cut-off/PIT intercepts with spring-damper body roll instead of braking early.
+   - **On-Foot KTR Officers with 3D Wooden *Danda* (Lathi):** Cruisers automatically deploy sprinting patrol officers (`6.1–6.8 m/s`, faster than walking!) carrying a visible 3D tapered wooden *danda* with brass tip. Officers swing their danda within `2.25m`, dealing HP/armor damage, knockback impulse, wood-whack sound (`K.AudioFX.dandaWhack()`), and a `0.65s` stagger slow. At `3★+`, armed patrol officers also fire telegraphed suppression shots that respect building and car cover.
+   - **Live `BUSTING %` Arrest Bar & Fight-Back Physics:** Getting cornered, danda-staggered, or pinned in a stopped vehicle fills the live red `#bust-progress-wrap` arrest bar in `~1.1–1.5s`. Fight back with fists, bat, vehicles, or firearms to knock officers down with full ragdoll physics and break the arrest!
+2. **Pickupable 5-Gun Tactical Armory & Swept Ballistic Physics (`js/weapons.js`, `js/audio.js`, `js/ui.js`, `js/main.js`, `js/cheats.js`, `index.html`, `css/style.css`):**
+   - **5 Distinct 3D Firearms:** **9mm Pistol (`3`)**, **12G Pump Shotgun (`4`, 6-pellet cone spread)**, **MP5 Compact SMG (`5`, full-auto)**, **AK-47 Assault Rifle (`6`, full-auto)**, and **M24 Bolt Sniper (`7`, ultra-high velocity)** — each with a custom 3D held model, barrel muzzle flash, recoil kick, magazine/reserve ammo, timed reload (`R` / `RLD`), and bespoke synthesized gunshot audio.
+   - **16 Glowing World Pickups across Ahmedabad & Dubai:** Walk over glowing rotating weapon pickups (including a Pistol right at Kalupur Tower Chowk `(-9.5, -51.5)` and Shotgun nearby at `(-24, -45.5)`), use **AmdavadOS Phone → Street Armory GPS**, or type cheat `UZUMYMW` / `GUNS` to unlock all 5 guns instantly.
+   - **True Swept-Segment Ballistics (Zero Tunneling):** Bullets fly with real muzzle velocity and gravity drop, colliding accurately via analytic 3D segment-AABB / segment-circle tests against **buildings & walls** (never shoot through cover!), **people & patrol officers** (1.75× headshot crits + ragdoll knockback + crowd panic + wanted stars), **vehicles** (engine damage + smoke + low-hit tire punctures!), and **destructible stalls/glass**.
 
 ## What's New in Kalupur Theft Rixa v29
 1. **Compact Single-Line Area Change Pill (`#area-banner`):**

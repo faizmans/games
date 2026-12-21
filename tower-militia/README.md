@@ -52,7 +52,11 @@ Share the `https://` address it gives you. After an update, upload the new files
 | Emotes | 1, 2, 3 | ☺ |
 | Rematch (host) | Enter | tap the scoreboard |
 
-**Phone controls:** sticks float under your thumbs (turn this off in the menu to keep them fixed). Menu > Phone controls > **Move and resize buttons** lets you drag any button or stick, resize each one with the slider, and saves your layout on that phone. You can also change overall size, see-through level, auto-aim, left-handed mode and performance mode.
+**Phone controls:** sticks stay fixed in their place (you can switch on floating sticks, which move to where you touch, in Controls). Menu > Phone controls > **Move and resize buttons** lets you drag any button or stick, resize each one with the slider, and saves your layout on that phone. You can also change overall size, see-through level, auto-aim, left-handed mode and performance mode.
+
+## Finding yourself
+
+The camera follows your soldier. An orange **YOU** tag with your name floats above your head, and every other player shows a white name tag.
 
 ## Rules
 

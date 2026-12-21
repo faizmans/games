@@ -239,6 +239,9 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
 
+        // Patients inside MF Clinic ambulance or treatment bed are managed by K.MFClinic!
+        if (c._inAmbulance || c._inClinicBed) continue;
+
         // Thermal-safe visibility culling for distant districts (keeps mobile phones cool!)
         const dxP = c.pos.x - refPos.x, dzP = c.pos.z - refPos.z;
         const dSqP = dxP * dxP + dzP * dzP;
@@ -251,8 +254,8 @@ window.KALUPUR = window.KALUPUR || {};
         // Frozen inside Gojo's Domain Expansion
         if (K.Anime && K.Anime.isFrozenAt(c.pos.x, c.pos.z)) continue;
 
-        // Ragdoll Knockdown Physics
-        if (c.knockdownTimer > 0) {
+        // Ragdoll Knockdown & Mortality Physics (Dead citizens stay down until cleaned up out of sight!)
+        if (c.isDead || c.knockdownTimer > 0) {
           K.NPCs.stepKnockdown(c, dt);
           c.rig.root.position.copy(c.pos);
           continue;

@@ -24,6 +24,26 @@ window.KALUPUR = window.KALUPUR || {};
     { x: -518, z: 242 }
   ];
 
+  // Full 360° Perimeter Express Railway Loop (3.11 km around the ENTIRE playable Ahmedabad boundary!)
+  // Counter-Clockwise order: Ahmedabad Jn Platform 1 (North) -> North Sabarmati Bridge -> West Flower Park ->
+  // South Sabarmati Bridge -> Manek Chowk South -> Kankaria Lake Outer Rim -> Go-Kart East -> Ahmedabad Jn!
+  K.BORDER_RAIL_CORNERS = [
+    { x: 217, z: -176 },  // NE Corner (past SVPI Airport Gate)
+    { x: -504, z: -176 }, // NW Corner (past North Sabarmati Rail Bridge)
+    { x: -504, z: 232 },  // SW Corner (past Flower Park West Halt)
+    { x: 128, z: 232 },   // South-Central Bend (past South Sabarmati Bridge & Manek Chowk Halt)
+    { x: 128, z: 446 },   // Kankaria SW Corner (outside Balvatika)
+    { x: 456, z: 446 },   // Kankaria SE Corner (past Kankaria Lake Halt)
+    { x: 456, z: 172 },   // Kankaria NE Corner (east of Go-Kart Arena)
+    { x: 217, z: 172 }    // East Rail Yard Rejoin -> Ahmedabad Jn Platform 1
+  ];
+
+  K.BORDER_RAIL_STATIONS = [
+    { name: 'SABARMATI WEST HALT', sub: 'FLOWER PARK · BORDER EXPRESS', x: -498.5, z: 22, rotY: Math.PI / 2 },
+    { name: 'MANEK CHOWK SOUTH HALT', sub: 'OLD CITY · BORDER EXPRESS', x: -44, z: 226.5, rotY: Math.PI },
+    { name: 'KANKARIA LAKE EXPRESS HALT', sub: 'LAKEFRONT · BORDER EXPRESS', x: 274, z: 440.5, rotY: Math.PI }
+  ];
+
   // Visual Google Maps Red-Dotted Boundary (extended south around Manek Chowk)
   K.KALUPUR_MAP_BORDER = [
     { x: -212, z: 148 }, { x: -212, z: 18 }, { x: -198, z: -138 }, { x: -94, z: -174 },
@@ -69,6 +89,7 @@ window.KALUPUR = window.KALUPUR || {};
     { id: 'balvatika', name: 'Balvatika Glass Tower', area: 'Balvatika Glass Tower · Kankaria', x: 166, z: 376, spawnX: 184, spawnZ: 368, color: '#F472B6', desc: 'Illuminated glass observation tower on Kankaria Lake SW rim' },
     { id: 'gokart', name: 'Kankaria Go-Karting Arena', area: 'Kankaria Go-Karting Arena', x: 408, z: 282, spawnX: 374, spawnZ: 282, color: '#F97316', desc: 'Drivable ZYRAC Turbo Go-Karts & 3-Lap Time Trial (+₹500)!' },
     { id: 'amd_airport', name: 'SVPI Airport Express Gate (Fly to Dubai!)', area: 'SVPI Airport Gate · AMD → DXB', x: 166, z: -146, spawnX: 152, spawnZ: -146, color: '#4ADE80', desc: 'Board a direct flight from Kalupur (AMD) to Dubai (DXB) & Air-Cargo your KTR Turbo Rixa [T]!' },
+    { id: 'mf_clinic', name: 'MF Clinic (Doctor, Compounder & Ambulance)', area: 'MF Clinic · Near Kalupur Tower', x: 2, z: -40, spawnX: 2, spawnZ: -49, color: '#22C55E', desc: 'Walkable 24×7 emergency clinic near Kalupur Tower with female Doctor & Compounder (black outfit) + live Ambulance rescue & treatment!' },
     { id: 'zyrac', name: 'ZYRAC Software HQ (by Faiz)', area: 'ZYRAC Studio & AI Lab · Kalupur', x: 24, z: -40, spawnX: 14, spawnZ: -36, color: '#38BDF8', desc: 'Software firm by Faiz (zyrac.in) — press T to ship Client Sprints (+₹300) & drive ZYRAC Edition GT!' },
     { id: 'atal', name: 'Atal Foot Overbridge', area: 'Atal Bridge · Sabarmati Riverfront', x: -350, z: 22, spawnX: -252, spawnZ: 22, color: '#38BDF8', desc: 'Iconic kite-truss glass-floor bridge — press T for Fountain & Kite Show, L for LED Modes!' },
     { id: 'riverfront_east', name: 'Sabarmati Riverfront East', area: 'Sabarmati Riverfront · East Promenade', x: -252, z: 22, spawnX: -244, spawnZ: 22, color: '#06B6D4', desc: 'Two-tier riverside promenade, palm boulevard & Marina Jetty' },
@@ -76,11 +97,12 @@ window.KALUPUR = window.KALUPUR || {};
     { id: 'marina', name: 'Sabarmati Boating Jetty', area: 'Sabarmati Riverfront · Boating Jetty', x: -276, z: 82, spawnX: -274, spawnZ: 82, color: '#22D3EE', desc: 'Board Jet Skis, Speedboats & the Sabarmati River Cruise!' },
     { id: 'tower', name: 'Kalupur Tower', area: 'Kalupur Tower · Panchpatti', x: -6, z: -68, spawnX: -14, spawnZ: -54, color: '#E29B47', desc: '1925 Victorian clock tower & unlockable rides bay' },
     { id: 'attarwala', name: 'Attarwala Chamber (Opp. Tower)', area: 'Attarwala Chamber · Kalupur Tower', x: -28, z: -84, spawnX: -18, spawnZ: -74, color: '#F59E0B', desc: 'Historic Kalupur arcade & wholesale chambers opposite Kalupur Tower' },
+    { id: 'sameer_trading', name: 'Sameer Trading (Bakery Raw Materials)', area: 'Sameer Trading Co. · Beside Attarwala', x: -46, z: -86, spawnX: -46, spawnZ: -77, color: '#F97316', desc: 'Walkable wholesale bakery & cake raw materials shop beside Attarwala Complex — buy Compound Chocolate, Whipping Cream, Premixes & Fondant!' },
     { id: 'kalupur_darwaza', name: 'Kalupur Darwaza (North Gate)', area: 'Kalupur Darwaza · Kalupur Rd', x: 145, z: -112, spawnX: 148, spawnZ: -94, color: '#D95D39', desc: 'Historic Sultanate triple-arch sandstone city gate on Kalupur Rd' },
     { id: 'manek', name: 'Manek Chowk Night Market', area: 'Manek Chowk · Night Food Plaza', x: -44, z: 196, spawnX: -44, spawnZ: 174, color: '#F97316', desc: 'Pav Bhaji, Dosa & Kulfi stalls — eat [T] to restore HP & Armor!' },
     { id: 'hospital', name: 'Civil Hospital Outpost', area: 'Civil Hospital Relief Outpost', x: -178, z: -124, spawnX: -168, spawnZ: -112, color: '#EF4444', desc: 'Medical bay & respawn gate — press T to Heal / Buy Armor' },
     { id: 'mandir', name: 'Shree Swaminarayan Mandir', area: 'Swaminarayan Mandir Kalupur', x: -146, z: -86, spawnX: -142, spawnZ: -58, color: '#F5B041', desc: '1822 painted Burma-teak & sandstone heritage temple' },
-    { id: 'station', name: 'Ahmedabad Junction (Drivable Train)', area: 'Kalupur Railway Station · Platform 1', x: 204, z: 48, spawnX: 192, spawnZ: 52, color: '#60A5FA', desc: 'Walk onto Platform 1 to board & drive the Express Train!' },
+    { id: 'station', name: 'Ahmedabad Junction (Drivable Train)', area: 'Kalupur Railway Station · Platform 1', x: 204, z: 48, spawnX: 192, spawnZ: 52, color: '#60A5FA', desc: 'Board the WAP-7 Express Train on Platform 1 & drive the full 3.1 km map-border railway loop!' },
     { id: 'jhulta', name: 'Jhulta Minara (Sidi Bashir)', area: 'Jhulta Minara · Sidi Bashir', x: 186, z: 168, spawnX: 166, spawnZ: 168, color: '#F59E0B', desc: '1452 twin shaking sandstone minarets — press T to shake!' },
     { id: 'sindhi', name: 'Sindhi Market', area: 'Sindhi Market · Revdi Bazar', x: 146, z: 108, spawnX: 136, spawnZ: 108, color: '#FB7185', desc: 'Vibrant cloth & textile lanes right off Revdi Bazar' },
     { id: 'chokha', name: 'Kalupur Chokha & Shak Market', area: 'Kalupur Chokha & Shak Market', x: -64, z: -158, spawnX: -62, spawnZ: -142, color: '#4ADE80', desc: 'Wholesale grain, rice sacks & fresh vegetable bazaar' },
@@ -98,6 +120,8 @@ window.KALUPUR = window.KALUPUR || {};
     'Kankaria Go-Karts': { x: 374, z: 282 },
     'Ahmedabad Metro': { x: 184, z: 82 },
     'Kalupur Tower': { x: -14, z: -54 },
+    'MF Clinic (Kalupur Tower)': { x: 2, z: -49 },
+    'Sameer Trading (Bakery)': { x: -46, z: -77 },
     'Atal Bridge': { x: -252, z: 22 },
     'Sabarmati Riverfront': { x: -244, z: 42 },
     'Flower Park (West)': { x: -460, z: 22 },
@@ -272,49 +296,62 @@ window.KALUPUR = window.KALUPUR || {};
 
   K.AED_RATE = 25; // Dec 2026 live rate (~₹25.1 per 1 AED)
 
-  // Dubai Coastal Peninsula Playable Perimeter (760m x 640m)
+  // Expanded Mega-Dubai Coastal Peninsula Playable Perimeter (1,080m x 880m!)
   K.DUBAI_POLYGON = [
-    { x: -372, z: -305 },
-    { x: 365, z: -305 },
-    { x: 365, z: 305 },
-    { x: -372, z: 305 },
-    { x: -372, z: -305 }
+    { x: -520, z: -440 },
+    { x: 560, z: -440 },
+    { x: 560, z: 440 },
+    { x: -520, z: 440 },
+    { x: -520, z: -440 }
   ];
 
-  // Authentic Dubai Right-Hand Drive (RHD) Road Network
+  // Expanded Authentic Dubai Right-Hand Drive (RHD) Highway & Causeway Network
   K.DUBAI_ROADS = [
-    { name: 'Sheikh Zayed Rd (E11)', style: 'arterial', width: 22, divider: true, pts: [[12, -278], [12, -210], [12, -128], [12, -55], [12, -10], [12, 65], [12, 150], [12, 240], [12, 278]] },
-    { name: 'Downtown Burj Blvd North', style: 'city', width: 14, pts: [[12, -55], [135, -55]] },
-    { name: 'Downtown Burj Blvd East', style: 'city', width: 14, pts: [[135, -55], [135, 65]] },
-    { name: 'Downtown Burj Blvd South', style: 'city', width: 14, pts: [[135, 65], [12, 65]] },
-    { name: 'Palm Jumeirah Trunk Causeway', style: 'arterial', width: 15, divider: true, pts: [[12, -10], [-105, -10], [-285, -10]] },
-    { name: 'Palm Crescent Arch Rd', style: 'city', width: 12, pts: [[-285, -92], [-285, -10], [-285, 72]] },
-    { name: 'JBR Beach & Marina Walk', style: 'city', width: 13, pts: [[-105, -10], [-105, 150], [-105, 240], [12, 240]] },
-    { name: 'Dubai Marina Link Rd', style: 'city', width: 12, pts: [[12, 150], [-105, 150]] },
-    { name: 'DXB Airport Express Rd', style: 'arterial', width: 16, divider: true, pts: [[12, -210], [135, -210], [235, -210]] },
-    { name: 'Deira Gold Souk & Creek Rd', style: 'city', width: 12, pts: [[135, -210], [225, -135], [225, -40], [225, 65], [225, 150], [135, 150], [12, 150]] },
-    { name: 'Downtown–Deira Connector', style: 'city', width: 12, pts: [[135, 65], [225, 65]] }
+    { name: 'Sheikh Zayed Rd (E11)', style: 'arterial', width: 24, divider: true, pts: [[12, -405], [12, -310], [12, -235], [12, -185], [12, -128], [12, -60], [12, -10], [12, 70], [12, 165], [12, 265], [12, 355], [12, 405]] },
+    { name: 'Downtown Burj Blvd North', style: 'city', width: 15, pts: [[12, -60], [135, -60], [240, -60]] },
+    { name: 'Downtown Burj Blvd East', style: 'city', width: 15, pts: [[135, -60], [135, 70]] },
+    { name: 'Downtown Burj Blvd South', style: 'city', width: 15, pts: [[135, 70], [12, 70]] },
+    { name: 'Zabeel Park & Dubai Frame Blvd', style: 'arterial', width: 15, divider: true, pts: [[12, -310], [125, -310], [240, -310], [240, -235]] },
+    { name: 'Jumeirah Beach & Burj Al Arab Causeway', style: 'arterial', width: 15, divider: true, pts: [[12, -185], [-105, -185], [-265, -185]] },
+    { name: 'Palm Jumeirah Trunk Causeway', style: 'arterial', width: 16, divider: true, pts: [[12, -10], [-105, -10], [-390, -10]] },
+    { name: 'Palm Crescent Arch Rd', style: 'city', width: 13, pts: [[-390, -118], [-390, -10], [-390, 98]] },
+    { name: 'JBR Beach & Dubai Marina Walk', style: 'city', width: 14, pts: [[-105, -185], [-105, -10], [-105, 165], [-105, 340], [12, 340]] },
+    { name: 'Dubai Marina Link Rd', style: 'city', width: 13, pts: [[12, 165], [-105, 165]] },
+    { name: 'DXB Airport Express Rd', style: 'arterial', width: 17, divider: true, pts: [[12, -235], [135, -235], [240, -235], [300, -235]] },
+    { name: 'Deira Gold Souk & Creek Rd', style: 'city', width: 13, pts: [[240, -235], [240, -60], [240, 70], [240, 165], [135, 165], [12, 165]] },
+    { name: 'Downtown–Deira Connector', style: 'city', width: 13, pts: [[135, 70], [240, 70]] },
+    { name: 'Al Qudra Desert Highway', style: 'arterial', width: 15, divider: true, pts: [[12, 265], [240, 265], [440, 265]] }
   ];
 
   K.DUBAI_LANDMARKS = [
-    { id: 'dxb_burj', name: 'Burj Khalifa & 142m Sky-Deck', area: 'Downtown Dubai · Burj Khalifa', x: 82, z: 4, spawnX: 52, spawnZ: 4, color: '#38BDF8', desc: 'World’s tallest tower (828m scale) — press T for Sky-Deck Lift & Parachute Jump, I for LED Show!' },
-    { id: 'dxb_fountain', name: 'Dubai Fountain & Burj Lake', area: 'Downtown Dubai · Fountain Lake', x: 52, z: 32, spawnX: 34, spawnZ: 32, color: '#22D3EE', desc: 'Choreographed musical water-jet show at the foot of Burj Khalifa — press T to launch!' },
-    { id: 'dxb_motf', name: 'Museum of the Future', area: 'Sheikh Zayed Rd · Museum of the Future', x: -34, z: -128, spawnX: -12, spawnZ: -128, color: '#E2E8F0', desc: 'Iconic silver torus monument along Sheikh Zayed Road' },
-    { id: 'dxb_zyrac', name: 'ZYRAC Global · Dubai Hub', area: 'ZYRAC Global · Sheikh Zayed Rd', x: -34, z: 48, spawnX: -12, spawnZ: 48, color: '#38BDF8', desc: 'ZYRAC Software Engineering Studio international showcase on SZR (zyrac.in · @zyrac__)' },
-    { id: 'dxb_palm', name: 'Palm Jumeirah & Crescent Arch', area: 'Palm Jumeirah · Crescent Arch', x: -315, z: -10, spawnX: -272, spawnZ: -10, color: '#F59E0B', desc: 'Palm-lined Gulf causeway & drive-through Atlantis-style Sandstone Arch Resort!' },
-    { id: 'dxb_marina', name: 'Dubai Marina, JBR Beach & Ain Wheel', area: 'Dubai Marina · JBR Beachfront', x: -155, z: 175, spawnX: -105, spawnZ: 175, color: '#F472B6', desc: 'Golden sand beach, glowing Ain Wheel & Marina Pier with Luxury Yacht, Jet Ski & Speedboat!' },
-    { id: 'dxb_souk', name: 'Deira Gold Souk & Karak Chai', area: 'Deira Gold Souk · Old Dubai', x: 225, z: -40, spawnX: 210, spawnZ: -40, color: '#FACC15', desc: '24K gold arcades & hot Karak Chai / Shawarma (AED 5 / ₹125 to restore HP & Armor)!' },
-    { id: 'dxb_airport', name: 'DXB Terminal 3 (Fly to Kalupur)', area: 'DXB Airport · Terminal 3', x: 235, z: -210, spawnX: 218, spawnZ: -210, color: '#4ADE80', desc: 'International arrivals, KTR Rixa Air-Cargo Bay & Free Return Flight to Kalupur [T]!' },
+    { id: 'dxb_burj', name: 'Burj Khalifa · Levels 124 / 148 / 154', area: 'Downtown Dubai · Burj Khalifa', x: 88, z: 4, spawnX: 54, spawnZ: 4, color: '#38BDF8', desc: 'World’s tallest tower (828m scale) — ride high-speed lift all the way to Level 154 Summit [T] & BASE-jump, [I] for LED Show!' },
+    { id: 'dxb_mall', name: 'The Dubai Mall & Supercar Valet', area: 'Downtown Dubai · The Dubai Mall', x: 162, z: 18, spawnX: 135, spawnZ: 18, color: '#F59E0B', desc: 'Fashion Avenue grand facade & luxury valet lined with Porsche, Lamborghini, Ferrari, Bugatti & Rolls-Royce!' },
+    { id: 'dxb_fountain', name: 'Dubai Fountain & Burj Lake', area: 'Downtown Dubai · Fountain Lake', x: 52, z: 34, spawnX: 34, spawnZ: 34, color: '#22D3EE', desc: 'Choreographed musical water-jet show at the foot of Burj Khalifa — press T to launch!' },
+    { id: 'dxb_motf', name: 'Museum of the Future (Walkable 2071)', area: 'Sheikh Zayed Rd · Museum of the Future', x: -42, z: -128, spawnX: -14, spawnZ: -128, color: '#E2E8F0', desc: 'Exact brushed-steel Arabic calligraphy torus on green mound — walk inside the 2071 holographic atrium [T]!' },
+    { id: 'dxb_baa', name: 'Burj Al Arab Jumeirah & Helipad', area: 'Jumeirah Island · Burj Al Arab', x: -295, z: -185, spawnX: -252, spawnZ: -185, color: '#38BDF8', desc: 'Iconic sail-shaped 7-star island hotel with Gulf causeway & landable 66m rooftop Helipad!' },
+    { id: 'dxb_frame', name: 'Dubai Frame (84m Glass Sky-Bridge)', area: 'Zabeel Park · Dubai Frame', x: 125, z: -345, spawnX: 125, spawnZ: -318, color: '#FACC15', desc: 'Monumental 24K-gold picture frame — press T to ride the lift up to the walkable Glass Sky-Bridge!' },
+    { id: 'dxb_palm', name: 'Palm Jumeirah & Atlantis The Palm', area: 'Palm Jumeirah · Atlantis Crescent', x: -428, z: -10, spawnX: -378, spawnZ: -10, color: '#FB7185', desc: 'Sweeping Arabian Gulf causeway, luxury villa fronds & coral-pink Atlantis Royal Arch resort!' },
+    { id: 'dxb_marina', name: 'Dubai Marina, JBR Beach & Ain Wheel', area: 'Dubai Marina · JBR Beachfront', x: -165, z: 210, spawnX: -105, spawnZ: 210, color: '#F472B6', desc: 'Golden sand beach, giant Ain Dubai Wheel & Marina Pier with Superyacht, Jet Ski & Speedboat!' },
+    { id: 'dxb_zyrac', name: 'ZYRAC Global · Dubai Hub', area: 'ZYRAC Global · Sheikh Zayed Rd', x: -34, z: 48, spawnX: -12, spawnZ: 48, color: '#E85D04', desc: 'ZYRAC Software Engineering Studio international showcase on SZR (zyrac.in · @zyrac__)' },
+    { id: 'dxb_souk', name: 'Deira Gold Souk & Karak Chai', area: 'Deira Gold Souk · Old Dubai', x: 256, z: -40, spawnX: 234, spawnZ: -40, color: '#FACC15', desc: '24K gold arcades & hot Karak Chai / Shawarma (AED 5 / ₹125 to restore HP & Armor)!' },
+    { id: 'dxb_airport', name: 'DXB Terminal 3 (Fly to Kalupur)', area: 'DXB Airport · Terminal 3', x: 265, z: -235, spawnX: 245, spawnZ: -235, color: '#4ADE80', desc: 'International arrivals, KTR Rixa Air-Cargo Bay & Free Return Flight to Kalupur [T]!' },
     { id: 'dxb_metro', name: 'Dubai Metro (Red Line Elevated)', area: 'Burj Khalifa / SZR Metro Viaduct', x: -12, z: 0, spawnX: -4, spawnZ: 0, color: '#EF4444', desc: 'Walk up the glowing ramp onto the elevated Red Line viaduct to drive the 3-Car Dubai Metro!' },
-    { id: 'dxb_dunes', name: 'Arabian Desert Rim Dunes', area: 'Dubai Desert Safari Dunes', x: 300, z: 100, spawnX: 270, spawnZ: 100, color: '#F97316', desc: 'Golden rolling sand dunes — test the Dubai Desert Buggy off-road sand physics!' }
+    { id: 'dxb_zipline', name: 'XLine Dubai Marina Zipline', area: 'Dubai Marina · XLine Zipline Tower', x: -92, z: 160, spawnX: -92, spawnZ: 152, color: '#E85D04', desc: 'Fly 165m down the steel cable over Dubai Marina water & yachts at 78 km/h (+₹350) [T]!' },
+    { id: 'dxb_camp', name: 'Al Qudra Bedouin Desert Safari Camp', area: 'Al Qudra · Bedouin Majlis Camp', x: 415, z: 215, spawnX: 415, spawnZ: 228, color: '#FACC15', desc: 'Drink Arabic Qahwa (+60 HP/+50 Armor) & launch the 6-Ring Desert Dune Rally (+₹650) [T]!' },
+    { id: 'dxb_dunes', name: 'Al Qudra Arabian Desert Dunes', area: 'Al Qudra Desert Safari Dunes', x: 430, z: 180, spawnX: 390, spawnZ: 255, color: '#F97316', desc: 'Vast golden rolling desert dunes along Al Qudra Highway — push supercars & buggies off-road!' }
   ];
 
   K.DUBAI_SPAWN_POINTS = {
-    'DXB Terminal 3': { x: 218, z: -210 },
-    'Burj Khalifa': { x: 52, z: 4 },
-    'Palm Jumeirah': { x: -272, z: -10 },
-    'Dubai Marina': { x: -105, z: 175 },
-    'Deira Gold Souk': { x: 210, z: -40 },
-    'Museum of the Future': { x: -12, z: -128 }
+    'DXB Terminal 3': { x: 245, z: -235 },
+    'Burj Khalifa': { x: 54, z: 4 },
+    'Dubai Mall': { x: 135, z: 18 },
+    'Burj Al Arab': { x: -252, z: -185 },
+    'Dubai Frame': { x: 125, z: -318 },
+    'Museum of the Future': { x: -14, z: -128 },
+    'Palm Jumeirah': { x: -378, z: -10 },
+    'Dubai Marina': { x: -105, z: 210 },
+    'Deira Gold Souk': { x: 234, z: -40 },
+    'Marina Zipline': { x: -92, z: 152 },
+    'Al Qudra Safari Camp': { x: 415, z: 228 }
   };
 })(window.KALUPUR);

@@ -66,6 +66,43 @@ window.KALUPUR = window.KALUPUR || {};
       this.aabbs.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, maxY });
     },
 
+    // Doorway Vehicle Stopper: Blocks cars/buses/F1/rixas from driving into walkable interiors while letting players & NPCs walk straight through!
+    addVehicleOnlyBox(cx, cz, w, d, maxY = 4.6) {
+      this.aabbs.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, maxY, vehicleOnly: true });
+    },
+
+    // Fast 3D Segment vs Solid Wall AABB Check (Prevents boarding vehicles through solid walls/glass!)
+    hasLineOfSight(x1, y1, z1, x2, y2, z2) {
+      const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
+      for (let i = 0; i < this.aabbs.length; i++) {
+        const b = this.aabbs[i];
+        if (b.vehicleOnly) continue;
+        const maxY = b.maxY !== undefined ? b.maxY : 13.4;
+        const minY = -2.0;
+        let tmin = 0, tmax = 1;
+        const axes = [
+          [x1, dx, b.minX, b.maxX],
+          [y1, dy, minY, maxY],
+          [z1, dz, b.minZ, b.maxZ]
+        ];
+        let hit = true;
+        for (let a = 0; a < 3; a++) {
+          const [o, d, lo, hi] = axes[a];
+          if (Math.abs(d) < 1e-6) {
+            if (o < lo || o > hi) { hit = false; break; }
+          } else {
+            let t1 = (lo - o) / d, t2 = (hi - o) / d;
+            if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+            tmin = Math.max(tmin, t1);
+            tmax = Math.min(tmax, t2);
+            if (tmin > tmax) { hit = false; break; }
+          }
+        }
+        if (hit && tmin >= 0 && tmin <= 1) return false;
+      }
+      return true;
+    },
+
     addStaticCircle(x, z, r, maxY = 13.4) {
       this.staticCircles.push({ x, z, r, maxY });
     },
@@ -102,7 +139,7 @@ window.KALUPUR = window.KALUPUR || {};
       return false;
     },
 
-    resolveCircleWorld(pos, r, vel, yOverride) {
+    resolveCircleWorld(pos, r, vel, yOverride, isVehicle = false) {
       let hit = false;
       const entY = typeof yOverride === 'number' ? yOverride : (typeof pos.y === 'number' ? pos.y : 0);
       if (entY < -2.6) {
@@ -111,6 +148,7 @@ window.KALUPUR = window.KALUPUR || {};
       }
       for (let i = 0; i < this.aabbs.length; i++) {
         const b = this.aabbs[i];
+        if (b.vehicleOnly && !isVehicle) continue;
         if (entY > (b.maxY !== undefined ? b.maxY : 13.4)) continue;
         const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
         const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
@@ -185,12 +223,13 @@ window.KALUPUR = window.KALUPUR || {};
       return hit;
     },
 
-    isSpotClear(x, z, r, y = 0) {
+    isSpotClear(x, z, r, y = 0, isVehicle = false) {
       if (y < -2.6) {
         return this.pointInPolygon(x, z, this.activePolygon || K.KALUPUR_POLYGON);
       }
       for (let i = 0; i < this.aabbs.length; i++) {
         const b = this.aabbs[i];
+        if (b.vehicleOnly && !isVehicle) continue;
         if (y > (b.maxY !== undefined ? b.maxY : 13.4)) continue;
         const cx = Math.max(b.minX, Math.min(x, b.maxX));
         const cz = Math.max(b.minZ, Math.min(z, b.maxZ));
@@ -277,7 +316,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     damageVehicle(v, amount, reason = 'Vehicle collision') {
-      if (!v || v.isTrain || v.isWatercraft || v.isHelicopter) return;
+      if (!v || v.isTrain || v.isWatercraft || v.isHelicopter || v.isAmbulance) return;
       if (v === (K.Player && K.Player.currentVehicle) && K.Cheats && K.Cheats.godMode) return;
       const now = performance.now();
       if (v._lastDmgMs && (now - v._lastDmgMs) < 260) return;
@@ -313,7 +352,7 @@ window.KALUPUR = window.KALUPUR || {};
       v.flatTires = false;
     },
 
-    stepSubsteps(dt, allVehicles, allHumans, cat) {
+    stepSubsteps(dt, allVehicles, allHumans) {
       const steps = K.Perf ? K.Perf.getPhysicsSubsteps(K.Player ? K.Player.speed : 0) : 3;
       const subDt = dt / steps;
       const Player = K.Player;
@@ -330,7 +369,7 @@ window.KALUPUR = window.KALUPUR || {};
             const hc = circles[c];
             const beforeX = hc.x, beforeZ = hc.z;
             const posTmp = { x: hc.x, z: hc.z };
-            const hitWorld = this.resolveCircleWorld(posTmp, hc.r, v.vel, v.position.y || 0);
+            const hitWorld = this.resolveCircleWorld(posTmp, hc.r, v.vel, v.position.y || 0, true);
             const hitRf = (K.World && K.World.activeCity === 'dubai') ? (K.Dubai ? K.Dubai.constrainEntity(posTmp, hc.r, v.vel, v.position.y || 0, true) : false) : (K.Riverfront ? K.Riverfront.constrainEntity(posTmp, hc.r, v.vel, v.position.y || 0, true) : false);
             if (hitWorld || hitRf) {
               v.position.x += posTmp.x - beforeX;
@@ -420,18 +459,23 @@ window.KALUPUR = window.KALUPUR || {};
                 const d = Math.sqrt(dSq) || 0.001;
                 const nx = dx / d, nz = dz / d, pen = minD - d;
                 hum.pos.x += nx * pen; hum.pos.z += nz * pen;
-                if (!hum.isPlayer && vSpd > 5.8 && hum.knockdownTimer <= 0) {
-                  hum.knockdownTimer = 5.5;
-                  hum.vel.x = v.vel.x * 1.15 + nx * 6.0;
-                  hum.vel.z = v.vel.z * 1.15 + nz * 6.0;
-                  hum.vy = Math.min(8.2, 3.0 + vSpd * 0.16);
-                  hum.tumbleSpeed = (Math.random() > 0.5 ? 1 : -1) * 9.5;
-                  this.spawnBloodSplatter(hum.pos.x, hum.pos.y, hum.pos.z, v.vel.x, v.vel.z);
-                  this.spawnCashDrop(hum.pos.x + nx * 0.8, hum.pos.z + nz * 0.8, 35 + Math.floor(Math.random() * 45));
+                if (!hum.isPlayer && !hum.isDead && !v.isAmbulance && vSpd > 5.8 && hum.knockdownTimer <= 0) {
+                  const hitDmg = vSpd > 13.0 ? 120 : Math.round(vSpd * 6.5);
+                  const dirLen = Math.hypot(v.vel.x + nx * 4, v.vel.z + nz * 4) || 1;
+                  const hdx = (v.vel.x + nx * 4) / dirLen, hdz = (v.vel.z + nz * 4) / dirLen;
+                  const fMag = Math.min(24, vSpd * 1.15 + 5.0);
+                  if (hum.isOfficer && PoliceSystem && PoliceSystem.damageOfficer) {
+                    PoliceSystem.damageOfficer(hum, hitDmg, new THREE.Vector3(hdx, 0, hdz), fMag, vSpd > 14);
+                  } else if (NPCs && NPCs.applyDamage) {
+                    NPCs.applyDamage(hum, hitDmg, hdx, hdz, fMag, Math.min(8.0, 3.0 + vSpd * 0.16), 9.5, {
+                      lethal: vSpd > 13.0,
+                      cash: 35 + Math.floor(Math.random() * 45)
+                    });
+                  }
                   AudioFX.crash(0.9);
                   if (v === Player.currentVehicle) {
                     this.triggerShake(0.48);
-                    PoliceSystem.reportCrime(1);
+                    PoliceSystem.reportCrime(vSpd > 13.0 ? 2 : 1);
                     NPCs.panicNearby(hum.pos, 18);
                   }
                 } else if (hum.isPlayer && vSpd > 7.0) {
@@ -464,9 +508,7 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
 
-        if (cat && !Player.currentVehicle) {
-          this.resolveCircleWorld(cat.position, 0.34, null);
-        }
+
 
         for (let p = 0; p < this.props.length; p++) {
           const pr = this.props[p];

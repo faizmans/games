@@ -56,71 +56,92 @@ window.KALUPUR = window.KALUPUR || {};
 
   // Photorealistic Old City Ahmedabad Architectural Facade (Plaster grain, cornices, recessed sky-lit glass & shutters)
   function createOldCityBuildingTexture(wallHex, shutterHex, winHex) {
-    const key = `bldg:${wallHex}|${shutterHex}|${winHex}`;
-    return makeCanvasTexture(256, 512, (ctx, W, H) => {
-      ctx.fillStyle = wallHex;
+    const key = `bldg_v33:${wallHex}|${shutterHex}|${winHex}`;
+    return makeCanvasTexture(512, 512, (ctx, W, H) => {
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, wallHex);
+      bg.addColorStop(0.75, wallHex);
+      bg.addColorStop(1, '#262320');
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      // Subtle aged plaster & stucco texture grain
-      for (let i = 0; i < 650; i++) {
-        ctx.fillStyle = (i % 2 === 0) ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.05)';
-        ctx.fillRect((i * 53) % W, (i * 97) % H, 5, 3);
+      for (let i = 0; i < 1600; i++) {
+        ctx.fillStyle = (i % 3 === 0) ? 'rgba(255,255,255,0.028)' : 'rgba(0,0,0,0.045)';
+        ctx.fillRect((i * 79) % W, (i * 113) % H, 6, 3);
+      }
+      for (let sx = 18; sx < W; sx += 58) {
+        ctx.fillStyle = 'rgba(0,0,0,0.06)';
+        ctx.fillRect(sx, 0, 14, H - 120);
       }
 
-      // Floor slab ledges & shadow drips
-      for (let y = 0; y < H - 120; y += 64) {
-        ctx.fillStyle = 'rgba(255,255,255,0.09)';
-        ctx.fillRect(0, y, W, 3);
-        ctx.fillStyle = 'rgba(0,0,0,0.24)';
-        ctx.fillRect(0, y + 3, W, 5);
+      for (let y = 0; y < H - 120; y += 78) {
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        ctx.fillRect(0, y, W, 4);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(0, y + 4, W, 7);
       }
 
-      // Recessed Multi-Pane Architectural Windows with Sill Shadows & Reflections
-      for (let y = 18; y < H - 135; y += 64) {
-        for (let x = 16; x < W - 18; x += 44) {
-          // Outer recessed shadow
-          ctx.fillStyle = 'rgba(0,0,0,0.42)';
-          ctx.fillRect(x - 2, y - 2, 30, 36);
+      for (let y = 18; y < H - 135; y += 78) {
+        for (let x = 24; x < W - 36; x += 82) {
+          ctx.fillStyle = 'rgba(0,0,0,0.46)';
+          ctx.fillRect(x - 4, y - 3, 56, 48);
 
-          const lit = ((x + y) * 7) % 10 > 3;
-          const wg = ctx.createLinearGradient(x, y, x, y + 30);
+          const lit = ((x * 3 + y * 5) % 11) > 4;
+          const wg = ctx.createLinearGradient(x, y, x, y + 42);
           if (lit) {
             wg.addColorStop(0, winHex);
-            wg.addColorStop(1, '#B45309');
+            wg.addColorStop(0.65, '#D97706');
+            wg.addColorStop(1, '#78350F');
           } else {
-            wg.addColorStop(0, '#1E293B');
-            wg.addColorStop(1, '#0F172A');
+            wg.addColorStop(0, '#27364F');
+            wg.addColorStop(0.5, '#151E2E');
+            wg.addColorStop(1, '#090D16');
           }
           ctx.fillStyle = wg;
-          ctx.fillRect(x, y, 26, 30);
+          ctx.fillRect(x, y, 48, 42);
 
-          // Diagonal glass reflection highlight
-          ctx.fillStyle = 'rgba(255,255,255,0.16)';
-          ctx.beginPath();
-          ctx.moveTo(x + 2, y + 2); ctx.lineTo(x + 15, y + 2);
-          ctx.lineTo(x + 2, y + 18); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = lit ? 'rgba(120, 53, 15, 0.22)' : 'rgba(255, 255, 255, 0.06)';
+          for (let by = y + 4; by < y + 18; by += 4) ctx.fillRect(x + 2, by, 44, 1.5);
 
-          // Mullion crossbars & concrete sill
-          ctx.strokeStyle = '#1F2430'; ctx.lineWidth = 2;
-          ctx.strokeRect(x, y, 26, 30);
-          ctx.beginPath(); ctx.moveTo(x + 13, y); ctx.lineTo(x + 13, y + 30); ctx.stroke();
           ctx.fillStyle = 'rgba(255,255,255,0.18)';
-          ctx.fillRect(x - 3, y + 31, 32, 4);
+          ctx.beginPath();
+          ctx.moveTo(x + 3, y + 3); ctx.lineTo(x + 28, y + 3);
+          ctx.lineTo(x + 3, y + 26); ctx.closePath(); ctx.fill();
+
+          ctx.strokeStyle = '#18181B'; ctx.lineWidth = 3;
+          ctx.strokeRect(x, y, 48, 42);
+          ctx.beginPath();
+          ctx.moveTo(x + 24, y); ctx.lineTo(x + 24, y + 42);
+          ctx.moveTo(x, y + 21); ctx.lineTo(x + 48, y + 21);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(235, 224, 208, 0.45)';
+          ctx.fillRect(x - 6, y + 43, 60, 5);
+          ctx.fillStyle = 'rgba(0,0,0,0.32)';
+          ctx.fillRect(x - 5, y + 48, 58, 4);
         }
       }
 
-      // Ground-floor corrugated steel shop shutter with realistic metallic ribs
-      const sg = ctx.createLinearGradient(0, H - 118, 0, H);
-      sg.addColorStop(0, shutterHex);
-      sg.addColorStop(1, '#111318');
-      ctx.fillStyle = sg;
-      ctx.fillRect(10, H - 118, W - 20, 118);
-      for (let sy = H - 112; sy < H; sy += 9) {
-        ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(10, sy, W - 20, 2);
-        ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.fillRect(10, sy + 3, W - 20, 3);
-      }
-      ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 4;
-      ctx.strokeRect(10, H - 118, W - 20, 118);
+      ctx.fillStyle = '#292524';
+      ctx.fillRect(0, H - 124, W, 124);
+      [18, 266].forEach((sx) => {
+        const sw = 228;
+        const sg = ctx.createLinearGradient(0, H - 114, 0, H);
+        sg.addColorStop(0, shutterHex);
+        sg.addColorStop(1, '#111318');
+        ctx.fillStyle = sg;
+        ctx.fillRect(sx, H - 114, sw, 108);
+        for (let sy = H - 108; sy < H - 8; sy += 8) {
+          ctx.fillStyle = 'rgba(0,0,0,0.36)'; ctx.fillRect(sx, sy, sw, 3);
+          ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.fillRect(sx, sy + 3, sw, 1);
+        }
+        ctx.fillStyle = '#09090B'; ctx.fillRect(sx, H - 14, sw, 8);
+        ctx.fillStyle = '#CBD5E1';
+        ctx.fillRect(sx + 48, H - 20, 26, 5);
+        ctx.fillRect(sx + sw - 74, H - 20, 26, 5);
+        ctx.strokeStyle = '#09090B'; ctx.lineWidth = 4;
+        ctx.strokeRect(sx, H - 114, sw, 108);
+      });
     }, key);
   }
 

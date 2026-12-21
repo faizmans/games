@@ -42,10 +42,17 @@ window.KALUPUR = window.KALUPUR || {};
       badge: 'GOD MODE'
     },
     {
+      code: 'UZUMYMW',
+      aliases: ['GUNS', 'ALLGUNS', 'ARMORY', 'WEAPONS'],
+      name: 'Unlock Full Tactical Armory',
+      desc: 'Unlocks all 8 Firearms (Pistol, Deagle, Shotgun, MP5, M4A1, AK-47, M249 LMG & Sniper) with max ammo!',
+      badge: 'ALL GUNS'
+    },
+    {
       code: 'TESTALL',
       aliases: ['SELFTEST', 'DIAG'],
       name: 'Run Full Game Diagnostics',
-      desc: 'Runs live automated self-tests across all 34 namespaces, ZYRAC branding, physics & UI.',
+      desc: 'Runs live automated self-tests across all 35 namespaces, weapons, police & UI.',
       badge: 'SELF-TEST'
     }
   ];
@@ -137,6 +144,12 @@ window.KALUPUR = window.KALUPUR || {};
         this.syncUI();
         K.UI.saveGame();
         this.showBanner('CHEAT ACTIVATED · HESOYAM', 'Full Health, Full Armor, Vehicle Fixed & +₹2,500!');
+        return true;
+      }
+
+      if (found.code === 'UZUMYMW') {
+        if (K.Weapons && K.Weapons.unlockAllWeapons) K.Weapons.unlockAllWeapons();
+        this.showBanner('CHEAT ACTIVATED · UZUMYMW', 'All 8 Firearms Unlocked (Pistol, Deagle, Shotgun, MP5, M4A1, AK-47, M249, Sniper) + Max Ammo!');
         return true;
       }
 

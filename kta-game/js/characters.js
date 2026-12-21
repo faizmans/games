@@ -299,7 +299,7 @@ window.KALUPUR = window.KALUPUR || {};
     vehicles: [], spawnedVehicles: [], MAX_SPAWNED_VEHICLES: 5, currentVehicle: null,
     position: new THREE.Vector3(-14, 0, -54), vel: new THREE.Vector3(),
     vy: 0, r: 0.36, isPlayer: true, inVehicle: false, rotationY: 0,
-    isGrounded: true, isSwimming: false, isMoving: false, speed: 0, walkCycle: 0, prevWalkSin: 0, gaitBlend: 0, turnRate: 0, landingSquash: 0, groundSlope: 0, groundSurface: 'ground', punchCooldown: 0,
+    isGrounded: true, isSwimming: false, isMoving: false, speed: 0, walkCycle: 0, prevWalkSin: 0, gaitBlend: 0, turnRate: 0, landingSquash: 0, groundSlope: 0, groundSurface: 'ground', punchCooldown: 0, staggerTimer: 0,
     cash: 500,
 
     init(scene, profile) {
@@ -335,6 +335,7 @@ window.KALUPUR = window.KALUPUR || {};
       batGrp.visible = !!(K.Combat && K.Combat.activeGadget === 'bat');
       this.rig.rightArm.elbow.add(batGrp);
       this.cricketBat = batGrp;
+      if (K.Weapons && K.Weapons.attachModelsToRig) K.Weapons.attachModelsToRig(this.rig);
       this.rig.root.position.copy(this.position);
       if (this.usingGLB && this.glbModel && !(K.Superheroes && K.Superheroes.getActiveHero())) {
         this.rig.body.visible = false;
@@ -409,6 +410,13 @@ window.KALUPUR = window.KALUPUR || {};
           hullCircles: [{ x: 0, z: 0.88, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.88, r: 0.88 }],
           driverSeat: new THREE.Vector3(0, 0.44, 0.24), catSeat: new THREE.Vector3(0, 0.84, -0.56),
           friendSeats: [new THREE.Vector3(-0.34, 0.42, -0.52), new THREE.Vector3(0.34, 0.42, -0.52)]
+        },
+        {
+          type: 'F1 Car', label: 'Red Bull RB22 #3 (2026)', x: -22.5, z: -56.5, rotationY: 0.72, color: 0x0E296B, maxSpeed: 74, accel: 58, mass: 770,
+          ersBattery: 100, f1Gear: 1, f1AeroMode: 'CORNER',
+          hullCircles: [{ x: 0, z: 1.60, r: 0.92 }, { x: 0, z: 0, r: 0.98 }, { x: 0, z: -1.60, r: 0.98 }],
+          driverSeat: new THREE.Vector3(0, 0.34, -0.05),
+          friendSeats: [new THREE.Vector3(0, 0.44, -0.65), new THREE.Vector3(0, 0.44, -0.95)]
         },
         {
           type: 'Scooter', label: 'Kalupur Scooter', x: -19.2, z: -55.0, rotationY: -0.35, color: 0xE5E7EB, maxSpeed: 22, accel: 19, mass: 165,
@@ -524,8 +532,8 @@ window.KALUPUR = window.KALUPUR || {};
         K.UI.showToast('Take the Metro escalator up to street level to spawn road vehicles!');
         return;
       }
-      if (K.Zyrac && K.Zyrac.isInsideStudio(this.position)) {
-        K.UI.showToast('Step outside ZYRAC Studio doors to spawn a road vehicle!');
+      if ((K.Zyrac && K.Zyrac.isInsideStudio(this.position)) || (K.SameerTrading && K.SameerTrading.isInsideShop(this.position)) || (K.MFClinic && K.MFClinic.isInsideClinic(this.position))) {
+        K.UI.showToast('Step outside onto the street to spawn a road vehicle!');
         return;
       }
 
@@ -545,6 +553,14 @@ window.KALUPUR = window.KALUPUR || {};
         'Auto-Rickshaw': { type: 'Auto-Rickshaw', label: 'Amdavad Rixa', color: 0xEAB308, maxSpeed: 21, accel: 18, mass: 380, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: new THREE.Vector3(0, 0.44, 0.24), catSeat: new THREE.Vector3(0, 0.84, -0.56), friendSeats: [new THREE.Vector3(-0.34, 0.42, -0.52), new THREE.Vector3(0.34, 0.42, -0.52)] },
         'Sports Car': { type: 'Sports Car', label: 'Amdavad GT Coupe', color: 0xF43F5E, maxSpeed: 36, accel: 29, mass: 1150, hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }], driverSeat: new THREE.Vector3(-0.46, 0.56, -0.05), catSeat: new THREE.Vector3(0.46, 0.62, 0.42), friendSeats: [new THREE.Vector3(0.46, 0.56, -0.05), new THREE.Vector3(0, 0.56, -0.85)] },
         'Superbike': { type: 'Superbike', label: 'Kalupur Hayabusa GT', color: 0xE29B47, maxSpeed: 40, accel: 34, mass: 220, hullCircles: [{ x: 0, z: 0.65, r: 0.50 }, { x: 0, z: -0.65, r: 0.50 }], driverSeat: new THREE.Vector3(0, 0.88, -0.15), catSeat: new THREE.Vector3(0, 1.08, 0.34), friendSeats: [new THREE.Vector3(0, 0.96, -0.68), new THREE.Vector3(0, 0.96, -0.82)] },
+        'F1 Car': { type: 'F1 Car', label: 'Red Bull RB22 #3 (2026)', color: 0x0E296B, maxSpeed: 74, accel: 58, mass: 770, ersBattery: 100, f1Gear: 1, f1AeroMode: 'CORNER', hullCircles: [{ x: 0, z: 1.60, r: 0.92 }, { x: 0, z: 0, r: 0.98 }, { x: 0, z: -1.60, r: 0.98 }], driverSeat: new THREE.Vector3(0, 0.34, -0.05), friendSeats: [new THREE.Vector3(0, 0.44, -0.65), new THREE.Vector3(0, 0.44, -0.95)] },
+        'Porsche 911': { type: 'Porsche 911', label: 'Porsche 911 GT3 RS', color: 0xDC2626, maxSpeed: 54, accel: 46, mass: 1450, hullCircles: [{ x: 0, z: 1.42, r: 1.02 }, { x: 0, z: 0, r: 1.06 }, { x: 0, z: -1.42, r: 1.06 }], driverSeat: new THREE.Vector3(-0.44, 0.50, -0.08), friendSeats: [new THREE.Vector3(0.44, 0.50, -0.08)] },
+        'Lamborghini': { type: 'Lamborghini', label: 'Lamborghini Aventador SVJ', color: 0x84CC16, maxSpeed: 60, accel: 50, mass: 1525, hullCircles: [{ x: 0, z: 1.50, r: 1.08 }, { x: 0, z: 0, r: 1.12 }, { x: 0, z: -1.50, r: 1.10 }], driverSeat: new THREE.Vector3(-0.46, 0.44, -0.05), friendSeats: [new THREE.Vector3(0.46, 0.44, -0.05)] },
+        'Ferrari': { type: 'Ferrari', label: 'Ferrari SF90 Stradale', color: 0xD40000, maxSpeed: 58, accel: 52, mass: 1570, hullCircles: [{ x: 0, z: 1.48, r: 1.06 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.48, r: 1.06 }], driverSeat: new THREE.Vector3(-0.45, 0.46, -0.06), friendSeats: [new THREE.Vector3(0.45, 0.46, -0.06)] },
+        'Bugatti': { type: 'Bugatti', label: 'Bugatti Chiron Super Sport', color: 0x1D4ED8, maxSpeed: 69, accel: 56, mass: 1995, hullCircles: [{ x: 0, z: 1.55, r: 1.10 }, { x: 0, z: 0, r: 1.14 }, { x: 0, z: -1.55, r: 1.12 }], driverSeat: new THREE.Vector3(-0.46, 0.48, -0.06), friendSeats: [new THREE.Vector3(0.46, 0.48, -0.06)] },
+        'McLaren': { type: 'McLaren', label: 'McLaren 720S', color: 0xF97316, maxSpeed: 57, accel: 49, mass: 1419, hullCircles: [{ x: 0, z: 1.46, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.46, r: 1.06 }], driverSeat: new THREE.Vector3(-0.44, 0.45, -0.06), friendSeats: [new THREE.Vector3(0.44, 0.45, -0.06)] },
+        'Rolls-Royce': { type: 'Rolls-Royce', label: 'Rolls-Royce Cullinan VIP', color: 0x111217, maxSpeed: 42, accel: 33, mass: 2660, hullCircles: [{ x: 0, z: 1.65, r: 1.16 }, { x: 0, z: 0, r: 1.18 }, { x: 0, z: -1.65, r: 1.16 }], driverSeat: new THREE.Vector3(-0.50, 0.96, -0.05), friendSeats: [new THREE.Vector3(0.50, 0.96, -0.05), new THREE.Vector3(0, 0.96, -1.05)] },
+        'Dubai Sky-Taxi': { type: 'Dubai Sky-Taxi', label: 'Dubai eVTOL Flying Sky-Taxi', color: 0xF8FAFC, isHelicopter: true, isEvtol: true, maxSpeed: 54, accel: 36, mass: 1150, hullCircles: [{ x: 0, z: 0, r: 2.2 }], driverSeat: new THREE.Vector3(0, 1.02, 0.45), friendSeats: [new THREE.Vector3(-0.48, 1.02, -0.55), new THREE.Vector3(0.48, 1.02, -0.55)] },
         'Hypercar': { type: 'Hypercar', label: 'Amdavad Apex V12', color: 0xE29B47, maxSpeed: 45, accel: 38, mass: 1240, hullCircles: [{ x: 0, z: 1.45, r: 1.08 }, { x: 0, z: 0, r: 1.12 }, { x: 0, z: -1.45, r: 1.08 }], driverSeat: new THREE.Vector3(-0.46, 0.48, -0.05), catSeat: new THREE.Vector3(0.46, 0.56, 0.45), friendSeats: [new THREE.Vector3(0.46, 0.48, -0.05), new THREE.Vector3(0, 0.48, -0.85)] },
         'Mini Tempo': { type: 'Mini Tempo', label: 'City Cargo Tempo', color: 0x2563EB, maxSpeed: 20, accel: 16, mass: 950, hullCircles: [{ x: 0, z: 1.25, r: 0.98 }, { x: 0, z: 0, r: 1.02 }, { x: 0, z: -1.25, r: 1.02 }], driverSeat: new THREE.Vector3(-0.42, 0.86, 0.95), catSeat: new THREE.Vector3(0.42, 0.86, 1.05), friendSeats: [new THREE.Vector3(0.42, 0.86, 0.82), new THREE.Vector3(-0.35, 0.86, -0.65)] },
         'AMTS Bus': { type: 'AMTS Bus', label: 'AMTS City Bus', color: 0xDC2626, maxSpeed: 22, accel: 14, mass: 3600, hullCircles: [{ x: 0, z: 2.1, r: 1.25 }, { x: 0, z: 0, r: 1.25 }, { x: 0, z: -2.1, r: 1.25 }], driverSeat: new THREE.Vector3(-0.55, 1.35, 2.6), catSeat: new THREE.Vector3(0.55, 1.42, 2.5), friendSeats: [new THREE.Vector3(0.55, 1.35, 1.2), new THREE.Vector3(-0.55, 1.35, 0.2)] },
@@ -560,7 +576,15 @@ window.KALUPUR = window.KALUPUR || {};
       let vObj;
       const activeCity = K.World ? K.World.activeCity : 'ahmedabad';
       const activeRoot = (K.World && K.World.getActiveRoot) ? K.World.getActiveRoot() : this.scene;
-      if (typeKey === 'Riverfront Buggy') {
+      if (typeKey === 'Dubai Sky-Taxi' && K.DubaiLife && K.DubaiLife.buildEvtolSkyTaxiMesh) {
+        const mesh = K.DubaiLife.buildEvtolSkyTaxiMesh();
+        mesh.position.set(tmp.x, gInfo.y, tmp.z);
+        mesh.rotation.y = yaw;
+        activeRoot.add(mesh);
+        vObj = { ...spec, city: activeCity, mesh, position: new THREE.Vector3(tmp.x, gInfo.y, tmp.z), vel: new THREE.Vector3(), vy: 0, suspY: 0, suspVel: 0, rotationY: yaw, pitch: 0, roll: 0, steerAngle: 0, isDrifting: false, flatTires: false, lightsOn: true, ...mesh.userData };
+        this.vehicles.push(vObj);
+        if (K.DubaiLife.evtolList) K.DubaiLife.evtolList.push(vObj);
+      } else if (typeKey === 'Riverfront Buggy') {
         const mesh = K.Vehicles.buildRiverfrontBuggyMesh(spec.color);
         mesh.position.set(tmp.x, gInfo.y, tmp.z);
         mesh.rotation.y = yaw;
@@ -588,14 +612,29 @@ window.KALUPUR = window.KALUPUR || {};
       const all = this.getAllDrivableVehicles();
       for (let i = 0; i < all.length; i++) {
         const v = all[i];
+        // Never allow hijacking destroyed 0% HP wrecked traffic cars!
+        if (v.isTraffic && (v.wrecked || (typeof v.hp === 'number' && v.hp <= 0))) continue;
         // Prevent accidentally boarding Underground Metro from street level or Rooftop Heli from inside HQ!
         if (Math.abs((this.position.y || 0) - (v.position.y || 0)) > 4.5) continue;
         const limit = v.isAtalExpress ? 8.5 : v.isMetro ? 15.5 : v.isTrain ? 14.5 : (v.isHelicopter ? 6.2 : v.isCruise ? 10.5 : v.isWatercraft ? Math.max(dMin, 6.5) : (v.type === 'AMTS Bus' ? Math.max(dMin, 5.6) : dMin));
-        const d = (v.isTrain || v.isWatercraft)
+        let d = (v.isTrain || v.isWatercraft)
           ? Math.hypot(this.position.x - v.position.x, this.position.z - v.position.z)
           : this.position.distanceTo(v.position);
+        // Allow boarding the Border Express Train from the locomotive OR any of its 4 articulated coaches!
+        if (v.isLoopTrain && v.coaches && v.coaches.length) {
+          for (let ci = 0; ci < v.coaches.length; ci++) {
+            const cd = Math.hypot(this.position.x - v.coaches[ci].position.x, this.position.z - v.coaches[ci].position.z);
+            if (cd < d) d = cd;
+          }
+        }
         if (d < limit) {
           if (v.isTrain) return v;
+          // Prevent boarding vehicles straight through solid building walls/glass!
+          if (!v.isWatercraft && K.Physics && K.Physics.hasLineOfSight) {
+            if (!K.Physics.hasLineOfSight(this.position.x, (this.position.y || 0) + 1.0, this.position.z, v.position.x, (v.position.y || 0) + 1.0, v.position.z)) {
+              continue;
+            }
+          }
           dMin = d; best = v;
         }
       }
@@ -642,8 +681,27 @@ window.KALUPUR = window.KALUPUR || {};
         } else if (v.isAtalExpress) {
           const outAng = K.Kankaria ? K.Kankaria.trainAngle : 0;
           safePos = new THREE.Vector3(274 + Math.cos(outAng) * 98.2, 0.14, 312 + Math.sin(outAng) * 98.2);
+        } else if (v.isLoopTrain) {
+          // Step safely off the Border Express Train ANYWHERE along the 3.11 km map border!
+          const rightX = Math.cos(v.rotationY), rightZ = -Math.sin(v.rotationY);
+          const exitOffsets = [
+            new THREE.Vector3(-rightX * 3.6, 0, -rightZ * 3.6), // Inner city side (Platform 1 / Halt side!)
+            new THREE.Vector3(rightX * 3.6, 0, rightZ * 3.6),   // Outer side
+            new THREE.Vector3(-rightX * 5.2, 0, -rightZ * 5.2)
+          ];
+          for (let ei = 0; ei < exitOffsets.length; ei++) {
+            const cand = v.position.clone().add(exitOffsets[ei]);
+            if (!K.Physics.isSpotClear(cand.x, cand.z, 0.55, v.position.y)) continue;
+            const cg = K.Riverfront ? K.Riverfront.getGroundInfo(cand.x, cand.z, v.position.y + 0.5) : { y: 0.125 };
+            const cw = K.Flood ? K.Flood.getWaveHeight(cand.x, cand.z) : -99;
+            if (cw < cg.y + 0.65 && Math.abs(cg.y - v.position.y) < 2.2) {
+              cand.y = cg.y;
+              safePos = cand;
+              break;
+            }
+          }
+          if (!safePos) safePos = new THREE.Vector3(v.position.x - rightX * 2.8, v.position.y, v.position.z - rightZ * 2.8);
         } else if (v.isTrain) {
-          // Step safely back onto Ahmedabad Junction Platform 1
           safePos = new THREE.Vector3(210.5, 0, Math.max(-50, Math.min(110, v.position.z)));
         } else {
           const baseG = K.Riverfront ? K.Riverfront.getGroundInfo(v.position.x, v.position.z, v.position.y + 0.4) : { y: v.position.y };
@@ -678,6 +736,8 @@ window.KALUPUR = window.KALUPUR || {};
         this.vel.set(0, 0, 0);
         this.rig.root.position.copy(this.position);
         K.AudioFX.stopEngine();
+        if (K.UI && K.UI.touchInput) K.UI.touchInput.fire = false;
+        if (K.Weapons) { K.Weapons.syncHeldMeshes(); K.Weapons.syncHUD(); }
         K.UI.syncMobileControlMode();
         return { action: 'exit', vehicle: v };
       } else {
@@ -715,13 +775,22 @@ window.KALUPUR = window.KALUPUR || {};
         this.rig.setSeated(true);
         K.AudioFX.startEngine(near.type);
         if (near.isTrain) K.AudioFX.trainHorn();
+        if (K.UI && K.UI.touchInput) K.UI.touchInput.fire = false;
+        if (K.Weapons) { K.Weapons.reloadTimer = 0; K.Weapons.syncHeldMeshes(); K.Weapons.syncHUD(); }
         K.UI.syncMobileControlMode();
         return { action: 'enter', vehicle: near };
       }
     },
 
-    punchNearestLocal() {
-      if (this.currentVehicle || (K.Combat && K.Combat.droneActive) || this.punchCooldown > 0) return false;
+    punchNearestLocal(cameraYaw, cameraPitch) {
+      if (this.currentVehicle || this.isSwimming || (K.Combat && K.Combat.droneActive) || (K.Aviation && K.Aviation.skydiving)) return false;
+      if (K.Weapons && K.Weapons.isGunEquipped()) {
+        return K.Weapons.triggerFire(
+          typeof cameraYaw === 'number' ? cameraYaw : (this.rotationY + Math.PI),
+          cameraPitch
+        );
+      }
+      if (this.punchCooldown > 0) return false;
       const isBat = !!(K.Combat && K.Combat.activeGadget === 'bat');
       this.punchCooldown = isBat ? 0.42 : 0.48;
       this.rig.rightArm.shoulder.rotation.x = isBat ? -2.25 : -1.75;
@@ -739,15 +808,25 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
 
-      const punchPool = (K.World && K.World.isDubai() && K.Dubai) ? (K.Dubai.citizens || []) : K.NPCs.list.concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []);
+      // Also let player fight back against on-foot KTR Patrol Danda Officers!
+      if (K.PoliceSystem && K.PoliceSystem.officers) {
+        K.PoliceSystem.officers.forEach((off) => {
+          if (off.knockdownTimer <= 0 && off.pos.distanceTo(this.position) < reach) {
+            const force = isBat ? 12.5 : 8.5;
+            K.PoliceSystem.damageOfficer(off, isBat ? 48 : 28, new THREE.Vector3(pushX, 0, pushZ), force, false);
+            if (!isBat) K.AudioFX.crash(0.65);
+            hitAny = true;
+          }
+        });
+      }
+      const punchPool = (K.World && K.World.isDubai() && K.Dubai) ? (K.Dubai.citizens || []) : K.NPCs.list.concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []).concat(K.SameerTrading ? K.SameerTrading.shoppers : []);
       punchPool.forEach((n) => {
-        if (!n.inVehicle && n.knockdownTimer <= 0 && n.pos.distanceTo(this.position) < reach) {
+        if (!n.inVehicle && !n.isDead && n.knockdownTimer <= 0 && n.pos.distanceTo(this.position) < reach) {
           const force = isBat ? 12.5 : 7.8;
-          n.knockdownTimer = isBat ? 6.0 : 4.5;
-          n.vel.set(pushX * force, 0, pushZ * force);
-          n.vy = isBat ? 5.8 : 4.0; n.tumbleSpeed = isBat ? 12.5 : 8.2;
-          K.Physics.spawnBloodSplatter(n.pos.x, n.pos.y, n.pos.z, pushX * force, pushZ * force);
-          K.Physics.spawnCashDrop(n.pos.x + pushX * 0.6, n.pos.z + pushZ * 0.6, (isBat ? 45 : 25) + Math.floor(Math.random() * 40));
+          const dmg = isBat ? 65 : 28;
+          K.NPCs.applyDamage(n, dmg, pushX, pushZ, force, isBat ? 5.6 : 3.8, isBat ? 12.0 : 7.8, {
+            cash: (isBat ? 45 : 25) + Math.floor(Math.random() * 40)
+          });
           if (!isBat) K.AudioFX.crash(0.65);
           K.PoliceSystem.reportCrime(1);
           K.NPCs.panicNearby(n.pos, 16); if (K.Crowds) K.Crowds.panicNearby(n.pos, 18);
@@ -788,11 +867,13 @@ window.KALUPUR = window.KALUPUR || {};
 
     update(dt, keys, cameraYaw, touchInput) {
       if ((K.Combat && K.Combat.droneActive) || (K.Multiplayer && K.Multiplayer.ridingAsPassenger)) return;
+      if (K.DubaiLife && K.DubaiLife.ziplineActive) return;
       if (K.Aviation && K.Aviation.skydiving) {
         K.Aviation.updateSkydive(dt, performance.now() * 0.001, keys, cameraYaw, touchInput);
         return;
       }
       if (this.punchCooldown > 0) this.punchCooldown = Math.max(0, this.punchCooldown - dt);
+      if (this.staggerTimer > 0) this.staggerTimer = Math.max(0, this.staggerTimer - dt);
 
       const activeCity = K.World ? K.World.activeCity : 'ahmedabad';
       for (let i = 0; i < this.vehicles.length; i++) {
@@ -896,21 +977,56 @@ window.KALUPUR = window.KALUPUR || {};
             K.AudioFX.updateEngine(this.speed / v.maxSpeed, gas || brakeOrRev, boost > 1);
             return;
           }
-          if (gas) v.vel.z -= v.accel * boost * dt;       // Drive North along rail yard
-          else if (brakeOrRev) v.vel.z += v.accel * 1.15 * dt; // Brake / Reverse South
-          else v.vel.z *= Math.pow(0.55, dt);
-
-          if (handbrake) v.vel.z *= Math.pow(0.15, dt);
+          // FULL 360° MAP-BORDER CLOSED LOOP EXPRESS RAIL PHYSICS!
+          let rSpd = v.railSpeed || 0;
+          if (gas) {
+            rSpd += v.accel * boost * dt;
+          } else if (brakeOrRev) {
+            if (rSpd > 0.8) rSpd -= v.accel * 1.75 * dt;
+            else rSpd -= v.accel * 0.95 * dt;
+          } else {
+            rSpd *= Math.pow(0.62, dt);
+          }
+          if (handbrake) {
+            rSpd *= Math.pow(0.08, dt);
+            if (Math.abs(rSpd) > 6 && Math.random() < 0.55) {
+              K.Physics.spawnDust(v.position.x, v.position.y + 0.25, v.position.z, 0xFACC15);
+            }
+          }
           const maxSpd = v.maxSpeed * boost;
-          v.vel.z = Math.max(-maxSpd, Math.min(maxSpd * 0.65, v.vel.z));
-          v.position.z += v.vel.z * dt;
-          if (v.position.z < -178) { v.position.z = -178; v.vel.z = 0; }
-          if (v.position.z > 165) { v.position.z = 165; v.vel.z = 0; }
-          v.mesh.position.copy(v.position);
+          rSpd = Math.max(-maxSpd * 0.62, Math.min(maxSpd, rSpd));
+          v.railSpeed = Math.abs(rSpd) < 0.04 && !gas && !brakeOrRev ? 0 : rSpd;
 
-          this.position.set(v.position.x, v.position.y, v.position.z);
-          this.rotationY = Math.PI;
-          this.speed = Math.abs(v.vel.z);
+          if (K.Map && K.Map.positionExpressTrain && K.Map.railLoop) {
+            K.Map.positionExpressTrain((v.railS || 0) + v.railSpeed * dt);
+            const fx = Math.sin(v.rotationY), fz = Math.cos(v.rotationY);
+            v.vel.set(fx * v.railSpeed, 0, fz * v.railSpeed);
+
+            // Real Train Momentum: sweep obstructing cars cleanly off the border tracks!
+            if (Math.abs(v.railSpeed) > 4.5) {
+              const noseX = v.position.x + fx * (v.railSpeed >= 0 ? 7.6 : -7.6);
+              const noseZ = v.position.z + fz * (v.railSpeed >= 0 ? 7.6 : -7.6);
+              const sweepVehs = this.getActiveCityVehicles().concat(K.Traffic ? K.Traffic.vehicles : []).concat(K.PoliceSystem ? K.PoliceSystem.cruisers : []);
+              for (let si = 0; si < sweepVehs.length; si++) {
+                const ov = sweepVehs[si];
+                if (ov === v || ov.isTrain) continue;
+                const dx = ov.position.x - noseX, dz = ov.position.z - noseZ;
+                const d = Math.hypot(dx, dz);
+                if (d < 3.6 && Math.abs((ov.position.y || 0) - v.position.y) < 2.5) {
+                  const nx = dx / (d || 1), nz = dz / (d || 1);
+                  ov.vel.x += nx * 18 + fx * v.railSpeed * 0.6;
+                  ov.vel.z += nz * 18 + fz * v.railSpeed * 0.6;
+                  ov.vy = Math.max(ov.vy || 0, 5.5);
+                  if (K.Physics && K.Physics.damageVehicle) K.Physics.damageVehicle(ov, 30, 'Struck by Border Express Train');
+                  if (K.AudioFX) K.AudioFX.crash(0.95);
+                }
+              }
+            }
+          }
+
+          this.position.copy(v.position);
+          this.rotationY = v.railSpeed < -0.5 ? (v.rotationY + Math.PI) : v.rotationY;
+          this.speed = Math.abs(v.railSpeed);
           this.isMoving = this.speed > 0.3;
           K.AudioFX.updateEngine(this.speed / v.maxSpeed, gas || brakeOrRev, boost > 1);
           return;
@@ -932,21 +1048,50 @@ window.KALUPUR = window.KALUPUR || {};
         let latVel = v.vel.x * rightX + v.vel.z * rightZ;
 
         if (typeof v.hp !== 'number') v.hp = 100;
+        const isF1Car = v.type === 'F1 Car';
+        const isMaxDriver = !!(K.Superheroes && K.Superheroes.activeHeroId === 'max_verstappen');
         const dmgMult = v.hp <= 0 ? 0.16 : (v.hp <= 35 ? 0.72 : (v.hp <= 65 ? 0.90 : 1.0));
         const flatMult = (v.flatTires ? 0.52 : 1.0) * dmgMult;
-        const effBoost = v.hp <= 0 ? 1.0 : boost;
+
+        // Real 2026 Formula 1 350kW ERS Battery, Kinetic Braking Regen & Active Aero (Straight vs Corner Mode)!
+        let effBoost = v.hp <= 0 ? 1.0 : boost;
+        if (isF1Car) {
+          if (typeof v.ersBattery !== 'number') v.ersBattery = 100;
+          const wantErs = boost > 1.05 && gas && v.ersBattery > 1 && v.hp > 0;
+          if (wantErs) {
+            v.ersBattery = Math.max(0, v.ersBattery - dt * (isMaxDriver ? 15.0 : 18.5));
+            effBoost = 1.26; // Straight Mode + 350kW MGU-K Override (~335 km/h!)
+          } else {
+            effBoost = 1.0;
+          }
+          // Straight Mode (X-Mode) flattens front & rear wing flaps on high-speed straights; Corner Mode (Z-Mode) snaps flaps shut!
+          const straightAero = !brakeOrRev && !handbrake && (wantErs || (fwdVel > 36 && Math.abs(v.steerAngle || 0) < 0.12));
+          v.f1AeroMode = straightAero ? 'STRAIGHT' : 'CORNER';
+          v.f1Harvesting = false;
+        }
+
         let braking = false;
         if (gas) {
           fwdVel += v.accel * effBoost * flatMult * dt;
         } else if (brakeOrRev) {
           if (fwdVel > 0.7) {
-            fwdVel -= v.accel * 1.9 * wMode.brakeMult * dt;
+            // F1 Carbon-Ceramic Brakes stop ~2.5x sharper & harvest kinetic energy back into ERS battery!
+            const brakePower = isF1Car ? 2.55 : 1.9;
+            fwdVel -= v.accel * brakePower * wMode.brakeMult * dt;
             braking = true;
+            if (isF1Car) {
+              v.ersBattery = Math.min(100, (v.ersBattery || 0) + dt * (isMaxDriver ? 36 : 28));
+              v.f1Harvesting = true;
+            }
           } else {
             fwdVel -= v.accel * 0.62 * dmgMult * dt;
           }
         } else {
           fwdVel *= Math.pow(0.24, dt);
+          if (isF1Car && fwdVel > 8) {
+            v.ersBattery = Math.min(100, (v.ersBattery || 0) + dt * (isMaxDriver ? 14 : 10));
+            v.f1Harvesting = true;
+          }
         }
 
         if (handbrake) {
@@ -959,24 +1104,59 @@ window.KALUPUR = window.KALUPUR || {};
 
         // Surface-Aware Pacejka-Inspired Tire Traction (Asphalt vs Wet vs Stone vs Go-Kart Slicks!)
         const curG = K.Riverfront ? K.Riverfront.getGroundInfo(v.position.x, v.position.z, v.position.y) : { surface: 'ground' };
+        const isF1 = v.type === 'F1 Car';
         const isKart = v.type === 'Go-Kart';
-        const isBuggy = v.type === 'Desert Buggy' || v.type === 'Luxury SUV';
+        const isExotic = v.type === 'Porsche 911' || v.type === 'Lamborghini' || v.type === 'Ferrari' || v.type === 'Bugatti' || v.type === 'McLaren';
+        const isBuggy = v.type === 'Desert Buggy' || v.type === 'Luxury SUV' || v.type === 'Rolls-Royce';
         const isHeavy = v.type === 'AMTS Bus' || v.type === 'Mini Tempo';
         const onSand = curG.surface === 'sand';
         const onDubaiTarmac = curG.surface === 'dubai_tarmac';
         if (onSand && !isBuggy && Math.abs(fwdVel) > 6) {
-          fwdVel *= Math.pow(0.86, dt); // Gentle deep-sand rolling drag for street cars; Desert Buggy & SUV power right through!
+          fwdVel *= Math.pow(0.86, dt);
         }
         if (onSand && Math.abs(fwdVel) > 3.5 && Math.random() < 0.45) {
           K.Physics.spawnDust(v.position.x - fwdX * 1.25, v.position.y + 0.24, v.position.z - fwdZ * 1.25, 0xE2B87A);
         }
-        const surfGripMod = isKart ? -0.08
+        // True Speed-Squared (v^2) F1 Aerodynamic Downforce + Max Verstappen Apex Precision!
+        const f1DownforceBonus = isF1
+          ? -Math.min(0.14, (fwdVel * fwdVel) * 0.000042) * (v.f1AeroMode === 'CORNER' ? 1.15 : 0.65)
+          : 0;
+        const maxApexBonus = isMaxDriver ? -0.04 : 0;
+        const surfGripMod = isF1 ? (-0.12 + f1DownforceBonus)
+          : isKart ? -0.08
           : onDubaiTarmac ? -0.035
           : onSand ? (isBuggy ? 0.02 : 0.085)
           : (curG.surface === 'atal_bridge' || curG.surface === 'lower_promenade') ? 0.03 : 0;
         const slipRatio = Math.min(1, Math.abs(latVel) / Math.max(4.0, Math.abs(fwdVel) + 2.0));
-        const baseGrip = handbrake ? 0.915 : (isHeavy ? 0.81 : 0.765);
-        const lateralGrip = Math.max(0.64, Math.min(0.96, baseGrip + wMode.gripAdd + surfGripMod + slipRatio * 0.03));
+        const baseGrip = handbrake ? 0.915 : (isF1 ? 0.66 : isExotic ? 0.71 : isHeavy ? 0.81 : 0.765);
+        const lateralGrip = Math.max(0.48, Math.min(0.96, baseGrip + wMode.gripAdd + surfGripMod + maxApexBonus + slipRatio * 0.03));
+
+        // Real 8-Speed Sequential F1 Gear Computation + Physical Active-Aero Wing Flap Actuation!
+        if (isF1) {
+          const absKmh = Math.abs(fwdVel) * 3.6;
+          if (fwdVel < -0.5) v.f1Gear = 'R';
+          else if (absKmh < 3) v.f1Gear = 'N';
+          else if (absKmh < 65) v.f1Gear = 1;
+          else if (absKmh < 105) v.f1Gear = 2;
+          else if (absKmh < 145) v.f1Gear = 3;
+          else if (absKmh < 185) v.f1Gear = 4;
+          else if (absKmh < 225) v.f1Gear = 5;
+          else if (absKmh < 265) v.f1Gear = 6;
+          else if (absKmh < 300) v.f1Gear = 7;
+          else v.f1Gear = 8;
+
+          if (v.mesh && v.mesh.userData && v.mesh.userData.aeroFlaps) {
+            const fl = v.mesh.userData.aeroFlaps;
+            const tgtFront = v.f1AeroMode === 'STRAIGHT' ? 0.02 : -0.22;
+            const tgtRear = v.f1AeroMode === 'STRAIGHT' ? 0.04 : -0.34;
+            fl.front.rotation.x += (tgtFront - fl.front.rotation.x) * Math.min(1, dt * 14);
+            fl.rear.rotation.x += (tgtRear - fl.rear.rotation.x) * Math.min(1, dt * 14);
+          }
+          if (v.mesh && v.mesh.userData && v.mesh.userData.rainLight) {
+            const flashOn = v.f1Harvesting && Math.sin(performance.now() * 0.024) > 0;
+            v.mesh.userData.rainLight.material.color.setHex((braking || flashOn) ? 0xFF2A2A : 0x5A0A0A);
+          }
+        }
         latVel *= Math.pow(lateralGrip, dt * 60);
 
         v.isDrifting = (handbrake || wMode.rainRate > 0.8) && Math.abs(fwdVel) > 7.5 && (left || right);
@@ -1013,7 +1193,7 @@ window.KALUPUR = window.KALUPUR || {};
           const lowSpdBoost = Math.min(1, Math.abs(fwdVel) / 4.5);
           const highSpdDamp = 1 - Math.min(0.32, Math.abs(fwdVel) / 65);
           const isRixaVeh = (v.type === 'Auto-Rickshaw' || v.type === 'KTR Turbo Rixa');
-          const wbAgility = v.type === 'AMTS Bus' ? 0.76 : (v.type === 'KTR Turbo Rixa' ? 1.34 : v.type === 'Auto-Rickshaw' ? 1.28 : (v.type === 'Go-Kart' || v.type === 'Scooter' ? 1.22 : 1.0));
+          const wbAgility = v.type === 'AMTS Bus' ? 0.76 : (v.type === 'KTR Turbo Rixa' ? 1.34 : v.type === 'F1 Car' ? 1.30 : v.type === 'Auto-Rickshaw' ? 1.28 : (v.type === 'Go-Kart' || v.type === 'Scooter' ? 1.22 : 1.0));
           const turnRate = (handbrake ? 2.65 : 2.15) * wbAgility * v.steerAngle * lowSpdBoost * highSpdDamp * dir;
           v.rotationY += turnRate * dt;
         }
@@ -1033,7 +1213,7 @@ window.KALUPUR = window.KALUPUR || {};
         // Real Spring-Damper Weight-Transfer Pitch (Rear Squat on Gas, Nose-Dive on Brakes!) & Centripetal Body Roll!
         const tgtDynPitch = Math.max(-0.085, Math.min(0.095, -longAccel * (v.type === 'AMTS Bus' ? 0.0042 : 0.0030)));
         const latG = v.steerAngle * Math.min(1.6, Math.abs(fwdVel) * 0.065) * (fwdVel >= 0 ? 1 : -1);
-        const rollGain = (v.type === 'Superbike' || v.type === 'Scooter') ? -0.34 : (v.type === 'Auto-Rickshaw' ? 0.165 : v.type === 'AMTS Bus' ? 0.14 : v.type === 'KTR Turbo Rixa' ? 0.115 : 0.082);
+        const rollGain = (v.type === 'Superbike' || v.type === 'Scooter') ? -0.34 : (v.type === 'F1 Car' ? 0.022 : isExotic ? 0.048 : v.type === 'Auto-Rickshaw' ? 0.165 : v.type === 'AMTS Bus' ? 0.14 : v.type === 'KTR Turbo Rixa' ? 0.115 : 0.082);
         const tgtDynRoll = Math.max(-0.42, Math.min(0.42, latG * rollGain));
 
         v.pitchVel = (v.pitchVel || 0) + ((tgtDynPitch - (v.dynPitch || 0)) * 56 - (v.pitchVel || 0) * 9.5) * dt;
@@ -1145,8 +1325,8 @@ window.KALUPUR = window.KALUPUR || {};
             ud.charmPivot.rotation.z = v.charmSwing + Math.sin(performance.now() * 0.004) * 0.04;
           }
         }
-        if (v.type === 'KTR Turbo Rixa' && boost > 1.05 && gas && Math.random() < 0.55) {
-          K.Physics.spawnDust(v.position.x - nFwdX * 1.45, v.position.y + 0.30, v.position.z - nFwdZ * 1.45, 0x38BDF8);
+        if ((v.type === 'KTR Turbo Rixa' || v.type === 'F1 Car') && boost > 1.05 && gas && Math.random() < 0.6) {
+          K.Physics.spawnDust(v.position.x - nFwdX * (v.type === 'F1 Car' ? 2.25 : 1.45), v.position.y + 0.26, v.position.z - nFwdZ * (v.type === 'F1 Car' ? 2.25 : 1.45), v.type === 'F1 Car' ? 0xFACC15 : 0x38BDF8);
         }
         v.brakeLights.forEach((bl) => bl.material.color.setHex(braking ? 0xFF2222 : 0x7F1D1D));
 
@@ -1201,9 +1381,12 @@ window.KALUPUR = window.KALUPUR || {};
       const hero = K.Superheroes ? K.Superheroes.getActiveHero() : null;
       const flying = !!(K.Superheroes && K.Superheroes.isFlying);
       const spdMult = (hero ? hero.speedMult : 1.0) * (K.Anime ? K.Anime.getSpeedBonus(hero) : 1.0);
-      const baseSpd = flying ? 18.5 : (sprinting ? 5.9 : 3.5);
+      const staggerMult = (this.staggerTimer > 0 && !flying) ? 0.52 : 1.0;
+      const inAirOrSwim = flying || this.isSwimming || !!(K.Aviation && K.Aviation.skydiving);
+      const gunWeight = (inAirOrSwim || !K.Weapons) ? 1.0 : K.Weapons.getCarrySpeedMult();
+      const baseSpd = (flying ? 18.5 : (sprinting ? 5.9 : 3.5)) * gunWeight;
       const slopePace = flying ? 1.0 : Math.max(0.76, Math.min(1.14, 1.0 - (this.groundSlope || 0) * 0.65));
-      const targetSpd = baseSpd * spdMult * slopePace * mag;
+      const targetSpd = baseSpd * spdMult * slopePace * staggerMult * mag;
 
       // Support Street View Click/Tap-to-Walk Autopilot if active!
       if (mag <= 0.08 && K.StreetView && K.StreetView.active && K.StreetView.moveTarget) {
@@ -1278,6 +1461,10 @@ window.KALUPUR = window.KALUPUR || {};
       const inDeepWater = waterDepthHere > 1.05 && this.position.y <= waveY - 0.55;
       const wasSwimming = this.isSwimming;
       this.isSwimming = inDeepWater && !(K.Superheroes && K.Superheroes.isFlying);
+      if (wasSwimming !== this.isSwimming) {
+        if (this.isSwimming && K.UI && K.UI.touchInput) K.UI.touchInput.fire = false;
+        if (K.Weapons) { K.Weapons.syncHeldMeshes(); K.Weapons.syncHUD(); }
+      }
 
       // Big splash when jumping off Atal Bridge into Sabarmati River!
       if (!wasSwimming && this.isSwimming && this.vy < -4.5 && K.Flood) {
@@ -1406,6 +1593,7 @@ window.KALUPUR = window.KALUPUR || {};
         this.rig.body.rotation.x = 0;
       }
 
+      const gunOut = !!(K.Weapons && K.Weapons.isGunEquipped());
       applyRealisticGait(this.rig, this.walkCycle, this.speed, t, {
         blend: this.gaitBlend,
         turnRate: this.turnRate,
@@ -1413,270 +1601,15 @@ window.KALUPUR = window.KALUPUR || {};
         landingSquash: this.landingSquash,
         grounded: this.isGrounded,
         vy: this.vy,
-        skipRightArm: this.punchCooldown > 0
+        skipRightArm: this.punchCooldown > 0 || gunOut
       });
-    }
-  };
-
-  /* =====================================================================
-     ARTICULATED 3D CAT COMPANION (MILO)
-     ===================================================================== */
-  const COAT_PALETTES = {
-    Ginger: { body: 0xD97724, belly: 0xF5D0A9, stripe: 0x9A3412 },
-    Tuxedo: { body: 0x18181B, belly: 0xF3F4F6, stripe: 0xF3F4F6 },
-    White: { body: 0xF3F4F6, belly: 0xE5E7EB, stripe: 0xFDA4AF },
-    Black: { body: 0x121318, belly: 0x1F2430, stripe: 0x374151 },
-    Calico: { body: 0xF3F4F6, belly: 0xD97724, stripe: 0x18181B }
-  };
-
-  function makeCatLabel(name) {
-    const tex = K.Textures.makeCanvasTexture(256, 56, (ctx, W, H) => {
-      ctx.fillStyle = 'rgba(14, 15, 19, 0.84)'; ctx.beginPath(); ctx.roundRect(16, 8, 224, 40, 12); ctx.fill();
-      ctx.strokeStyle = 'rgba(226, 155, 71, 0.65)'; ctx.lineWidth = 2.5; ctx.stroke();
-      ctx.fillStyle = '#FDE68A'; ctx.font = '600 22px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(name, W / 2, H / 2);
-    });
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-    sp.scale.set(1.55, 0.36, 1);
-    return sp;
-  }
-
-  const Cat = {
-    mesh: null, parts: {}, hearts: [], bowlMesh: null, bowlTimer: 0,
-    ballMesh: null, ballPos: null, ballVel: new THREE.Vector3(), fetchingBall: false,
-    scene: null, position: new THREE.Vector3(-12.5, 0, -52.5),
-    rotationY: 0, bondXP: 25, level: 1, mood: 'Following', trotCycle: 0,
-
-    init(scene, profile) { this.scene = scene; this.buildCat(scene, profile); },
-
-    buildCat(scene, profile) {
-      if (this.mesh) scene.remove(this.mesh);
-      const pal = COAT_PALETTES[profile.catCoat] || COAT_PALETTES.Ginger;
-      const g = new THREE.Group();
-      const furMat = new THREE.MeshStandardMaterial({ color: pal.body, roughness: 0.78 });
-      const bellyMat = new THREE.MeshStandardMaterial({ color: pal.belly, roughness: 0.8 });
-      const stripeMat = new THREE.MeshStandardMaterial({ color: pal.stripe, roughness: 0.75 });
-      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xFDA4AF, roughness: 0.6 });
-      const collarMat = new THREE.MeshStandardMaterial({ color: profile.catCollar || '#E29B47', emissive: profile.catCollar || '#E29B47', emissiveIntensity: 0.35 });
-
-      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), furMat);
-      torso.scale.set(0.85, 0.88, 1.85); torso.position.set(0, 0.28, 0); torso.castShadow = true; g.add(torso);
-      const chest = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), bellyMat);
-      chest.scale.set(0.85, 0.9, 1.1); chest.position.set(0, 0.27, 0.16); g.add(chest);
-
-      const headGrp = new THREE.Group(); headGrp.position.set(0, 0.42, 0.28);
-      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 12), furMat);
-      skull.scale.set(1.06, 0.96, 1.0); skull.castShadow = true; headGrp.add(skull);
-      const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), bellyMat);
-      muzzle.scale.set(1.1, 0.82, 0.95); muzzle.position.set(0, -0.025, 0.11); headGrp.add(muzzle);
-      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), pinkMat);
-      nose.position.set(0, -0.01, 0.17); headGrp.add(nose);
-
-      [-1, 1].forEach((side) => {
-        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.11, 4), stripeMat);
-        ear.position.set(side * 0.075, 0.13, 0); ear.rotation.z = -side * 0.22; headGrp.add(ear);
-        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.07, 4), pinkMat);
-        inner.position.set(side * 0.073, 0.125, 0.015); inner.rotation.z = -side * 0.22; headGrp.add(inner);
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), new THREE.MeshBasicMaterial({ color: 0x4ADE80 }));
-        eye.position.set(side * 0.055, 0.025, 0.115);
-        const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.026, 0.01), new THREE.MeshBasicMaterial({ color: 0x090A0F }));
-        pupil.position.set(side * 0.055, 0.025, 0.136);
-        headGrp.add(eye, pupil);
-        for (let w = -1; w <= 1; w += 2) {
-          const whisk = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.14, 4), new THREE.MeshBasicMaterial({ color: 0xE5E7EB }));
-          whisk.rotation.z = Math.PI / 2; whisk.rotation.y = side * w * 0.18;
-          whisk.position.set(side * 0.11, -0.02 + w * 0.012, 0.12); headGrp.add(whisk);
-        }
-      });
-      g.add(headGrp);
-
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.018, 8, 16), collarMat);
-      collar.rotation.x = Math.PI / 2; collar.position.set(0, 0.34, 0.20);
-      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), new THREE.MeshStandardMaterial({ color: 0xFACC15, metalness: 0.85, roughness: 0.2 }));
-      bell.position.set(0, 0.30, 0.31); g.add(collar, bell);
-
-      const legs = [[-0.085, 0.20, 0.16], [0.085, 0.20, 0.16], [-0.085, 0.20, -0.18], [0.085, 0.20, -0.18]].map((p) => {
-        const pivot = new THREE.Group(); pivot.position.set(p[0], p[1], p[2]);
-        const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.18, 8), furMat); limb.position.y = -0.09; limb.castShadow = true;
-        const paw = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), bellyMat); paw.position.set(0, -0.18, 0.015);
-        pivot.add(limb, paw); g.add(pivot); return pivot;
-      });
-
-      const tailSegs = [];
-      let parentObj = g;
-      for (let s = 0; s < 4; s++) {
-        const segPivot = new THREE.Group();
-        segPivot.position.set(0, s === 0 ? 0.32 : 0.11, s === 0 ? -0.26 : 0);
-        const segMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.024 - s * 0.003, 0.028 - s * 0.003, 0.12, 8), stripeMat);
-        segMesh.position.y = 0.06; segPivot.add(segMesh); parentObj.add(segPivot);
-        tailSegs.push(segPivot); parentObj = segPivot;
+      if (gunOut && this.rig && this.rig.rightArm) {
+        const kick = K.Weapons ? (K.Weapons.recoilAnim || 0) : 0;
+        const elev = K.Weapons ? (K.Weapons.aimPitchAngle || 0) : 0;
+        this.rig.rightArm.shoulder.rotation.x = Math.max(-2.65, Math.min(-0.45, -1.48 - elev - kick));
+        this.rig.rightArm.shoulder.rotation.z = 0.06;
+        this.rig.rightArm.elbow.rotation.x = -0.14;
       }
-
-      const tag = makeCatLabel(profile.catName || 'Milo');
-      tag.position.set(0, 0.84, 0.1); g.add(tag);
-      g.position.copy(this.position); this.mesh = g;
-      this.parts = { torso, headGrp, legs, tailSegs };
-      scene.add(g);
-    },
-
-    spawnHearts() {
-      const tex = K.Textures.makeCanvasTexture(64, 64, (ctx) => {
-        ctx.font = '40px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('❤️', 32, 32);
-      });
-      for (let i = 0; i < 5; i++) {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-        sp.scale.set(0.42, 0.42, 1);
-        sp.position.set(this.position.x + (Math.random() - 0.5) * 0.8, this.position.y + 0.72 + Math.random() * 0.3, this.position.z + (Math.random() - 0.5) * 0.8);
-        this.scene.add(sp);
-        this.hearts.push({ sprite: sp, life: 1.1, vy: 1.1 + Math.random() * 0.5 });
-      }
-    },
-
-    pet() { K.AudioFX.meow('purr'); this.spawnHearts(); this.addBond(20); this.mood = 'Purring'; },
-
-    feed() {
-      K.AudioFX.meow('eat'); this.spawnHearts(); this.addBond(30); this.mood = 'Enjoying milk';
-      if (this.bowlMesh) { if (K.Perf) K.Perf.disposeObject(this.bowlMesh); else this.scene.remove(this.bowlMesh); }
-      const bowl = new THREE.Group();
-      bowl.add(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0xD95D39, roughness: 0.5 })));
-      bowl.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.085, 12), new THREE.MeshBasicMaterial({ color: 0xFFFFFF })));
-      bowl.position.set(this.position.x + 0.32, (this.position.y || 0) + 0.06, this.position.z + 0.22);
-      this.scene.add(bowl); this.bowlMesh = bowl; this.bowlTimer = 6.5;
-    },
-
-    throwBall(player) {
-      if (player.currentVehicle) { K.UI.showToast('Exit your vehicle first to play fetch!'); return; }
-      if (!this.ballMesh) {
-        this.ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), new THREE.MeshStandardMaterial({ color: 0xEF4444, roughness: 0.35 }));
-        this.ballMesh.castShadow = true; this.scene.add(this.ballMesh);
-      }
-      const fx = Math.sin(player.rotationY), fz = Math.cos(player.rotationY);
-      this.ballPos = new THREE.Vector3(player.position.x + fx * 0.8, 1.1, player.position.z + fz * 0.8);
-      this.ballVel.set(fx * 11.5, 4.8, fz * 11.5);
-      this.fetchingBall = true; this.mood = 'Chasing ball!';
-      K.UI.showToast('Threw fetch ball for your cat!');
-    },
-
-    addBond(pts) {
-      this.bondXP += pts;
-      while (this.bondXP >= 100) { this.bondXP -= 100; this.level = Math.min(10, this.level + 1); }
-    },
-
-    callToPlayer(pPos) {
-      this.fetchingBall = false;
-      if (this.ballMesh) {
-        if (K.Perf) K.Perf.disposeObject(this.ballMesh); else this.scene.remove(this.ballMesh);
-        this.ballMesh = null; this.ballPos = null;
-      }
-      if (this.bowlMesh) {
-        if (K.Perf) K.Perf.disposeObject(this.bowlMesh); else this.scene.remove(this.bowlMesh);
-        this.bowlMesh = null; this.bowlTimer = 0;
-      }
-      this.position.set(pPos.x + 1.3, pPos.y || 0, pPos.z + 1.0);
-      this.mesh.position.copy(this.position);
-      K.AudioFX.meow('purr');
-    },
-
-    update(dt, t, player) {
-      for (let i = this.hearts.length - 1; i >= 0; i--) {
-        const h = this.hearts[i]; h.life -= dt; h.sprite.position.y += h.vy * dt; h.sprite.material.opacity = Math.max(0, h.life);
-        if (h.life <= 0) { if (K.Perf) K.Perf.disposeObject(h.sprite); else this.scene.remove(h.sprite); this.hearts.splice(i, 1); }
-      }
-      if (this.bowlTimer > 0) {
-        this.bowlTimer -= dt;
-        if (this.bowlTimer <= 0 && this.bowlMesh) { if (K.Perf) K.Perf.disposeObject(this.bowlMesh); else this.scene.remove(this.bowlMesh); this.bowlMesh = null; }
-      }
-      if (this.ballMesh && this.ballPos) {
-        if (this.ballPos.y > 0.24 || Math.abs(this.ballVel.y) > 0.1) {
-          this.ballVel.y -= 18 * dt; this.ballPos.addScaledVector(this.ballVel, dt);
-          if (this.ballPos.y <= 0.24) { this.ballPos.y = 0.24; this.ballVel.y = -this.ballVel.y * 0.45; this.ballVel.x *= 0.65; this.ballVel.z *= 0.65; }
-        } else {
-          this.ballVel.multiplyScalar(Math.pow(0.15, dt)); this.ballPos.addScaledVector(this.ballVel, dt);
-        }
-        K.Physics.resolveCircleWorld(this.ballPos, 0.14, this.ballVel);
-        this.ballMesh.position.copy(this.ballPos);
-      }
-
-      if (this.parts.tailSegs) {
-        this.parts.tailSegs.forEach((seg, idx) => {
-          seg.rotation.z = Math.sin(t * 4.5 - idx * 0.65) * 0.24;
-          seg.rotation.x = idx === 0 ? -0.45 : 0.12;
-        });
-      }
-
-      if (player.currentVehicle) {
-        this.fetchingBall = false;
-        const v = player.currentVehicle;
-        const seatWorld = v.catSeat.clone().applyQuaternion(v.mesh.quaternion);
-        this.position.copy(v.mesh.position).add(seatWorld);
-        this.mesh.position.copy(this.position);
-        this.mesh.quaternion.copy(v.mesh.quaternion);
-        this.parts.torso.rotation.x = -0.35; this.parts.torso.position.y = 0.34;
-        this.parts.headGrp.position.set(0, 0.50, 0.22);
-        this.parts.legs.forEach((l) => (l.rotation.x = 0));
-        this.mood = 'Riding along';
-        return;
-      }
-
-      if (this.fetchingBall && this.ballPos) {
-        const dx = this.ballPos.x - this.position.x, dz = this.ballPos.z - this.position.z, d = Math.hypot(dx, dz);
-        if (d < 0.55) {
-          this.fetchingBall = false;
-          if (K.Perf) K.Perf.disposeObject(this.ballMesh); else this.scene.remove(this.ballMesh);
-          this.ballMesh = null; this.ballPos = null;
-          this.spawnHearts(); this.addBond(15); K.AudioFX.meow('purr'); K.UI.showToast('Your cat brought the ball back!');
-        } else {
-          this.position.x += (dx / d) * 7.8 * dt; this.position.z += (dz / d) * 7.8 * dt;
-          const fg = K.Riverfront ? K.Riverfront.getGroundInfo(this.position.x, this.position.z, (player.position.y || 0) + 0.5) : { y: 0.125 };
-          this.position.y = fg.y;
-          this.rotationY = Math.atan2(dx, dz); this.trotCycle += dt * 18;
-          const sw = Math.sin(this.trotCycle) * 0.65;
-          this.parts.legs[0].rotation.x = sw; this.parts.legs[1].rotation.x = -sw;
-          this.parts.legs[2].rotation.x = -sw; this.parts.legs[3].rotation.x = sw;
-          this.mesh.position.copy(this.position); this.mesh.rotation.set(0, this.rotationY, 0);
-          return;
-        }
-      }
-
-      const off = new THREE.Vector3(
-        -Math.sin(player.rotationY) * 1.45 + Math.cos(player.rotationY) * 0.85, 0,
-        -Math.cos(player.rotationY) * 1.45 - Math.sin(player.rotationY) * 0.85
-      );
-      const target = player.position.clone().add(off);
-      const dx = target.x - this.position.x, dz = target.z - this.position.z, dist = Math.hypot(dx, dz);
-
-      if (dist > 26) {
-        this.position.set(target.x, player.position.y || 0, target.z);
-      } else if (dist > 0.45) {
-        const spd = Math.min(8.5, 3.2 + dist * 1.8);
-        this.position.x += (dx / dist) * spd * dt; this.position.z += (dz / dist) * spd * dt;
-        this.rotationY = Math.atan2(dx, dz); this.trotCycle += dt * (spd * 2.8);
-        const sw = Math.sin(this.trotCycle) * 0.55;
-        this.parts.legs[0].rotation.x = sw; this.parts.legs[1].rotation.x = -sw;
-        this.parts.legs[2].rotation.x = -sw; this.parts.legs[3].rotation.x = sw;
-        this.parts.torso.rotation.x = 0; this.parts.torso.position.y = 0.28 + Math.abs(Math.sin(this.trotCycle)) * 0.04;
-        this.parts.headGrp.position.set(0, 0.42, 0.28);
-        this.mood = 'Following';
-      } else {
-        this.parts.legs.forEach((l) => (l.rotation.x = 0));
-        this.parts.torso.rotation.x = -0.38; this.parts.torso.position.y = 0.34;
-        this.parts.headGrp.position.set(0, 0.51, 0.22);
-        this.mood = 'Sitting beside you';
-      }
-
-      const cGround = K.Riverfront ? K.Riverfront.getGroundInfo(this.position.x, this.position.z, player.position.y) : { y: 0 };
-      const cWaveY = K.Flood ? K.Flood.getWaveHeight(this.position.x, this.position.z) : -99;
-      if (cWaveY > cGround.y + 0.35 && cGround.surface !== 'atal_bridge' && cGround.surface !== 'road_bridge') {
-        this.position.y = Math.max(cGround.y, cWaveY - 0.28);
-        this.mood = 'Doggy-paddling!';
-        const pSw = Math.sin(t * 11) * 0.55;
-        this.parts.legs[0].rotation.x = pSw; this.parts.legs[1].rotation.x = -pSw;
-        this.parts.legs[2].rotation.x = -pSw; this.parts.legs[3].rotation.x = pSw;
-      } else {
-        this.position.y = cGround.y;
-      }
-      this.mesh.position.copy(this.position);
-      this.mesh.rotation.set(0, this.rotationY, 0);
     }
   };
 
@@ -1687,10 +1620,10 @@ window.KALUPUR = window.KALUPUR || {};
     {
       id: 'raju', name: 'Raju Kaka', role: 'Chai & Maskabun Stall', area: 'Kalupur Tower',
       x: -13, z: -59, skin: '#b57445', shirt: '#E29B47', pants: '#1E293B',
-      greeting: 'Kem cho bhai! Kalupur Tower ni garma-garam adrak chai ane maskabun ready che. Tamari cat ne pan thodu doodh aapiye?',
+      greeting: 'Kem cho bhai! Kalupur Tower ni garma-garam adrak chai ane maskabun ready che. Aaje saanje mast mosam che ne?',
       ambientLines: ['Garma-garam chai!', 'Kalupur ni asli maja!', 'Maskabun fresh che bhai!'],
       choices: [
-        { text: 'Ek cutting chai aur cat ke liye milk bowl laga do!', pts: 60, reply: 'Done bhai! Ab se tum aur tumhari cat hamare VIP guest ho.' },
+        { text: 'Ek cutting adrak chai aur maskabun laga do!', pts: 60, reply: 'Done bhai! Ab se tum hamare Kalupur ke VIP guest ho.' },
         { text: 'Kalupur Tower ke paas aapki chai sabse best hai!', pts: 45, reply: 'Shukriya dost! Roz aate rehna.' },
         { text: 'Bas chakkar lagane aaya tha.', pts: 20, reply: 'Koi nahi, jab mann kare aa jana!' }
       ]
@@ -1698,7 +1631,7 @@ window.KALUPUR = window.KALUPUR || {};
     {
       id: 'priyankaben', name: 'Priyankaben', role: 'Temple Heritage Guide', area: 'Swaminarayan Mandir',
       x: -144, z: -64, skin: '#d99b66', shirt: '#D95D39', pants: '#7C2D12',
-      greeting: 'Jai Swaminarayan! 1822 mein bane is mandir ki lakdi ki nakshikaam dekhi aapne? Aapki cat toh badi shaant hai.',
+      greeting: 'Jai Swaminarayan! 1822 mein bane is mandir ki lakdi ki nakshikaam dekhi aapne? Subah ke time yahan bahut sukoon milta hai.',
       ambientLines: ['Aa nakshikaam 200 varsh juni che.', 'Mandir nu aangan ketlu shant che.'],
       choices: [
         { text: 'Mandir ki architecture aur carving sach mein adbhut hai!', pts: 60, reply: 'Bahut dhanyavaad! Chalo mandir ke aas-paas walk karte hain.' },
@@ -1949,6 +1882,7 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     say(npc, text, duration = 3.5) {
+      if (!npc || npc.isDead || npc._inAmbulance || npc._inClinicBed) return;
       if (npc.speechSprite) npc.rig.root.remove(npc.speechSprite);
       const sp = K.Textures.createSpeechSprite(text);
       sp.position.set(0, 2.52, 0);
@@ -1962,7 +1896,7 @@ window.KALUPUR = window.KALUPUR || {};
       let best = null, dMin = maxDist;
       for (let i = 0; i < this.list.length; i++) {
         const n = this.list[i];
-        if (n.knockdownTimer > 0) continue;
+        if (n.isDead || n._inAmbulance || n._inClinicBed || n.knockdownTimer > 0) continue;
         const d = pPos.distanceTo(n.pos);
         if (d < dMin) { dMin = d; best = n; }
       }
@@ -1992,8 +1926,14 @@ window.KALUPUR = window.KALUPUR || {};
       if (idx !== -1) {
         this.hangoutIds.splice(idx, 1);
         if (npc.inVehicle) { npc.inVehicle = false; homeRoot.add(npc.rig.root); npc.rig.setSeated(false); }
-        npc.pos.copy(npc.homePos); npc.rig.root.position.copy(npc.homePos);
+        if (!npc.isDead && !npc._inAmbulance && !npc._inClinicBed) {
+          npc.pos.copy(npc.homePos); npc.rig.root.position.copy(npc.homePos);
+        }
         return { action: 'removed', npc };
+      }
+      if (npc.isDead || npc._inAmbulance || npc._inClinicBed) {
+        if (K.UI) K.UI.showToast(`${npc.name} is injured / at MF Clinic right now!`);
+        return { action: 'unavailable', npc };
       }
       if (this.hangoutIds.length >= 2) {
         const oldNpc = this.list.find((n) => n.id === this.hangoutIds.shift());
@@ -2011,25 +1951,113 @@ window.KALUPUR = window.KALUPUR || {};
     getFriendCount() { return this.list.filter((n) => n.isFriend).length; },
     getFriendshipMap() { const m = {}; this.list.forEach((n) => (m[n.id] = n.points)); return m; },
 
+    // Realistic Mortality System: Killed people stay down (NEVER resurrect right in front of you!)
+    applyDamage(hum, dmg, dirX, dirZ, force = 8.0, vy = 4.2, tumble = 9.5, opts = {}) {
+      if (!hum || hum.isDead) return false;
+      if (typeof hum.hp !== 'number') hum.hp = 100;
+      hum.hp = Math.max(0, hum.hp - dmg);
+      const killed = hum.hp <= 0 || !!opts.lethal;
+      hum.vel.set(dirX * force, 0, dirZ * force);
+      hum.vy = vy;
+      hum.tumbleSpeed = (Math.random() > 0.5 ? 1 : -1) * tumble;
+      if (K.Physics) K.Physics.spawnBloodSplatter(hum.pos.x, hum.pos.y || 0, hum.pos.z, dirX * force, dirZ * force);
+
+      if (killed) {
+        hum.hp = 0;
+        hum.isDead = true;
+        if (hum.id && this.hangoutIds) {
+          const hi = this.hangoutIds.indexOf(hum.id);
+          if (hi !== -1) this.hangoutIds.splice(hi, 1);
+        }
+        hum.knockdownTimer = 2.4;
+        hum.deadTimer = 18.0;
+        if (hum.speechSprite) {
+          if (K.Perf) K.Perf.disposeObject(hum.speechSprite); else if (hum.rig && hum.rig.root) hum.rig.root.remove(hum.speechSprite);
+          hum.speechSprite = null; hum.speechTimer = 0;
+        }
+        if (opts.cash && K.Physics) {
+          K.Physics.spawnCashDrop(hum.pos.x + dirX * 0.55, hum.pos.z + dirZ * 0.55, opts.cash);
+        }
+      } else {
+        hum.knockdownTimer = Math.max(hum.knockdownTimer || 0, 3.6);
+        hum.panicTimer = 8.0;
+        if (opts.cash && K.Physics) {
+          K.Physics.spawnCashDrop(hum.pos.x + dirX * 0.55, hum.pos.z + dirZ * 0.55, Math.round(opts.cash * 0.6));
+        }
+      }
+      return killed;
+    },
+
+    // Cleanly replace a dead citizen with a fresh pedestrian out of player sight (never resurrecting in place!)
+    respawnDeadReplacement(hum) {
+      hum.isDead = false;
+      hum.hp = 100;
+      hum.deadTimer = 0;
+      hum.knockdownTimer = 0;
+      hum.vel.set(0, 0, 0);
+      hum.vy = 0;
+      hum.tumbleSpeed = 0;
+      hum.rig.body.rotation.set(0, 0, 0);
+      hum.rig.setSeated(false);
+      hum.rig.root.visible = true;
+      if (hum.homePos) {
+        hum.pos.copy(hum.homePos);
+      } else if (hum.hub) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.max(4, (hum.hub.r || 12) * 0.85);
+        hum.pos.set(hum.hub.cx + Math.cos(a) * r, 0.125, hum.hub.cz + Math.sin(a) * r);
+      } else if (hum.pA) {
+        hum.pos.copy(hum.pA);
+        hum.toB = true;
+      }
+      const gInf = K.Riverfront ? K.Riverfront.getGroundInfo(hum.pos.x, hum.pos.z, 1.0) : { y: 0.125 };
+      hum.pos.y = gInf.y;
+      hum.rig.root.position.copy(hum.pos);
+    },
+
     stepKnockdown(hum, dt) {
-      hum.knockdownTimer -= dt; hum.vy -= 22 * dt;
+      if (hum._inAmbulance || hum._inClinicBed) return;
+      hum.vy -= 22 * dt;
       hum.pos.x += hum.vel.x * dt; hum.pos.z += hum.vel.z * dt; hum.pos.y += hum.vy * dt;
       const kdGround = K.Riverfront ? K.Riverfront.getGroundInfo(hum.pos.x, hum.pos.z, hum.pos.y + 0.5).y : 0;
       const kdFloor = kdGround + 0.16;
       if (hum.pos.y <= kdFloor) {
         hum.pos.y = kdFloor;
         if (hum.vy < -2.4) {
-          hum.vy = -hum.vy * 0.34;
-          K.Physics.spawnDust(hum.pos.x, 0.16, hum.pos.z, 0xA8A29E);
+          hum.vy = -hum.vy * 0.30;
+          K.Physics.spawnDust(hum.pos.x, kdFloor, hum.pos.z, 0xA8A29E);
         } else {
           hum.vy = 0;
         }
-        hum.vel.multiplyScalar(Math.pow(0.035, dt));
+        hum.vel.multiplyScalar(Math.pow(0.03, dt));
       } else {
         hum.vel.multiplyScalar(Math.pow(0.55, dt));
       }
-      // Realistic limp ragdoll limb flailing while tumbling & sliding!
-      const flail = Math.sin(hum.knockdownTimer * 12) * Math.min(1, Math.hypot(hum.vel.x, hum.vel.z) * 0.25 + (hum.pos.y > 0.25 ? 0.8 : 0));
+
+      if (hum.isDead) {
+        hum.knockdownTimer = Math.max(0, (hum.knockdownTimer || 0) - dt);
+        const speedNow = Math.hypot(hum.vel.x, hum.vel.z);
+        const settleFlail = speedNow > 0.6 ? Math.sin(hum.knockdownTimer * 10) * Math.min(0.6, speedNow * 0.15) : 0;
+        hum.rig.body.rotation.x = Math.PI / 2;
+        hum.rig.body.rotation.z += hum.tumbleSpeed * dt;
+        hum.tumbleSpeed *= Math.pow(0.06, dt);
+        hum.rig.leftArm.shoulder.rotation.set(-1.35 + settleFlail, 0, 0.85);
+        hum.rig.rightArm.shoulder.rotation.set(-1.05 - settleFlail, 0, -0.78);
+        hum.rig.leftLeg.hip.rotation.x = 0.12;
+        hum.rig.rightLeg.hip.rotation.x = -0.18;
+        hum.rig.leftLeg.knee.rotation.x = 0.25;
+        hum.rig.rightLeg.knee.rotation.x = 0.18;
+
+        hum.deadTimer = (hum.deadTimer !== undefined ? hum.deadTimer : 18.0) - dt;
+        const dPlayer = K.Player ? Math.hypot(K.Player.position.x - hum.pos.x, K.Player.position.z - hum.pos.z) : 99;
+        if (!hum._ambClaimed && ((hum.deadTimer <= 0 && dPlayer > 28) || hum.deadTimer < -20)) {
+          this.respawnDeadReplacement(hum);
+        }
+        return;
+      }
+
+      hum.knockdownTimer -= dt;
+      const flail = Math.sin(hum.knockdownTimer * 12) * Math.min(1, Math.hypot(hum.vel.x, hum.vel.z) * 0.25 + (hum.pos.y > kdFloor + 0.1 ? 0.8 : 0));
       hum.rig.leftArm.shoulder.rotation.set(-1.3 + flail * 0.8, 0, 0.75);
       hum.rig.rightArm.shoulder.rotation.set(-1.1 - flail * 0.8, 0, -0.75);
       hum.rig.leftLeg.hip.rotation.x = 0.25 + flail * 0.45;
@@ -2038,7 +2066,6 @@ window.KALUPUR = window.KALUPUR || {};
       hum.rig.rightLeg.knee.rotation.x = 0.35;
 
       if (hum.knockdownTimer < 0.75) {
-        // Smooth push-up stand-up recovery
         const upFrac = Math.max(0, hum.knockdownTimer / 0.75);
         hum.rig.body.rotation.x = (Math.PI / 2) * upFrac;
         hum.rig.body.rotation.z *= upFrac;
@@ -2051,6 +2078,7 @@ window.KALUPUR = window.KALUPUR || {};
         hum.pos.y = kdGround;
         hum.rig.body.rotation.set(0, 0, 0);
         hum.rig.setSeated(false);
+        hum.panicTimer = Math.max(hum.panicTimer || 0, 6.0);
       }
     },
 
@@ -2065,7 +2093,8 @@ window.KALUPUR = window.KALUPUR || {};
             npc.speechSprite = null;
           }
         }
-        if (npc.knockdownTimer > 0) {
+        if (npc._inAmbulance || npc._inClinicBed) continue;
+        if (npc.isDead || npc.knockdownTimer > 0) {
           if (npc.inVehicle) { npc.inVehicle = false; homeRoot.add(npc.rig.root); npc.rig.setSeated(false); }
           this.stepKnockdown(npc, dt);
           continue;
@@ -2119,7 +2148,8 @@ window.KALUPUR = window.KALUPUR || {};
       for (let i = 0; i < this.ambientList.length; i++) {
         const amb = this.ambientList[i];
         if (K.Anime && K.Anime.isFrozenAt(amb.pos.x, amb.pos.z)) continue;
-        if (amb.knockdownTimer > 0) { this.stepKnockdown(amb, dt); continue; }
+        if (amb._inAmbulance || amb._inClinicBed) continue;
+        if (amb.isDead || amb.knockdownTimer > 0) { this.stepKnockdown(amb, dt); continue; }
         if (amb.panicTimer > 0) amb.panicTimer -= dt;
         const goal = amb.toB ? amb.pB : amb.pA;
         const dx = goal.x - amb.pos.x, dz = goal.z - amb.pos.z, d = Math.hypot(dx, dz);
@@ -2149,6 +2179,5 @@ window.KALUPUR = window.KALUPUR || {};
 
   K.Characters = { createRealisticHumanRig, applyRealisticGait };
   K.Player = Player;
-  K.Cat = Cat;
   K.NPCs = NPCs;
 })(window.KALUPUR);

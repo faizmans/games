@@ -60,6 +60,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.buildAhmedabadTrafficSignals(scene);
       this.buildOldCityTreesAndLaris(scene);
       this.buildSwaminarayanMandir(scene, -146, -86);
+      this.buildBorderRailwayLoop(scene);
       this.buildKalupurRailwayStation(scene, 204, 48);
       this.buildJhultaMinara(scene, 186, 168);
       this.buildSindhiMarket(scene, 146, 108);
@@ -540,7 +541,284 @@ window.KALUPUR = window.KALUPUR || {};
       scene.add(g);
     },
 
-    // Ahmedabad Junction Railway Station + Accessible Platform 1 + Drivable Express Train
+    // =========================================================================
+    // FULL 360° MAP-BORDER EXPRESS RAILWAY LOOP (3.11 KM + 2 SABARMATI BRIDGES!)
+    // =========================================================================
+    getRailBridgeHeight(x, z) {
+      // Elevated Steel Truss Bridges over Sabarmati River at North (z=-176) & South (z=232) crossings!
+      const onNorthRiver = Math.abs(z + 176) < 12;
+      const onSouthRiver = Math.abs(z - 232) < 12;
+      if (!onNorthRiver && !onSouthRiver) return 0.08;
+      if (x >= -426 && x <= -274) return 2.85;
+      if (x > -274 && x < -244) {
+        const f = (x - (-244)) / (-274 - (-244));
+        return 0.08 + 2.77 * 0.5 * (1 - Math.cos(f * Math.PI));
+      }
+      if (x < -426 && x > -456) {
+        const f = (x - (-456)) / (-426 - (-456));
+        return 0.08 + 2.77 * 0.5 * (1 - Math.cos(f * Math.PI));
+      }
+      return 0.08;
+    },
+
+    buildBorderRailwayLoop(scene) {
+      const corners = K.BORDER_RAIL_CORNERS || [
+        { x: 217, z: -176 }, { x: -504, z: -176 }, { x: -504, z: 232 }, { x: 128, z: 232 },
+        { x: 128, z: 446 }, { x: 456, z: 446 }, { x: 456, z: 172 }, { x: 217, z: 172 }
+      ];
+
+      // 1. Build Smooth Rounded-Corner Closed Polyline (18m fillet radius at every bend!)
+      const rawPts = [];
+      const radius = 18.0;
+      const arcSteps = 8;
+      const n = corners.length;
+      for (let i = 0; i < n; i++) {
+        const prev = corners[(i - 1 + n) % n];
+        const cur = corners[i];
+        const nxt = corners[(i + 1) % n];
+        const v1x = prev.x - cur.x, v1z = prev.z - cur.z;
+        const v2x = nxt.x - cur.x, v2z = nxt.z - cur.z;
+        const l1 = Math.hypot(v1x, v1z) || 1, l2 = Math.hypot(v2x, v2z) || 1;
+        const r = Math.min(radius, l1 * 0.35, l2 * 0.35);
+        const ax = cur.x + (v1x / l1) * r, az = cur.z + (v1z / l1) * r;
+        const bx = cur.x + (v2x / l2) * r, bz = cur.z + (v2z / l2) * r;
+        for (let s = 0; s <= arcSteps; s++) {
+          const t = s / arcSteps, mt = 1 - t;
+          const qx = mt * mt * ax + 2 * mt * t * cur.x + t * t * bx;
+          const qz = mt * mt * az + 2 * mt * t * cur.z + t * t * bz;
+          rawPts.push({ x: qx, z: qz });
+        }
+      }
+
+      // Subdivide straight stretches over river bridges (~10m steps) so track hugs bridge ramps smoothly!
+      const pts = [];
+      for (let i = 0; i < rawPts.length; i++) {
+        const a = rawPts[i], b = rawPts[(i + 1) % rawPts.length];
+        const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+        if (segLen < 0.25) continue;
+        const isRiverEdge = (Math.abs(a.z + 176) < 12 && Math.abs(b.z + 176) < 12) || (Math.abs(a.z - 232) < 12 && Math.abs(b.z - 232) < 12);
+        const stepSize = isRiverEdge ? 10 : 48;
+        const subs = Math.max(1, Math.ceil(segLen / stepSize));
+        for (let k = 0; k < subs; k++) {
+          const f = k / subs;
+          const px = a.x + (b.x - a.x) * f;
+          const pz = a.z + (b.z - a.z) * f;
+          pts.push({ x: px, y: this.getRailBridgeHeight(px, pz), z: pz });
+        }
+      }
+
+      const cumDist = [0];
+      let totalLen = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        totalLen += Math.hypot(b.x - a.x, b.z - a.z);
+        cumDist.push(totalLen);
+      }
+
+      this.railLoop = { pts, cumDist, totalLen };
+
+      // 2. Render Crisp Ballast + Timber Sleeper Trackbed + Twin Steel Rails (Pooled Materials -> Zero Phone Heat!)
+      const ballastBaseTex = K.Textures.makeCanvasTexture(128, 128, (ctx, W, H) => {
+        ctx.fillStyle = '#3B3632';
+        ctx.fillRect(0, 0, W, H);
+        for (let i = 0; i < 240; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#4D4742' : '#2C2825';
+          ctx.fillRect((i * 37) % W, (i * 53) % H, 3, 3);
+        }
+        for (let y = 8; y < H; y += 32) {
+          ctx.fillStyle = '#5C3A21';
+          ctx.fillRect(10, y, W - 20, 11);
+          ctx.fillStyle = '#94A3B8';
+          ctx.fillRect(26, y + 2, 10, 7);
+          ctx.fillRect(W - 36, y + 2, 10, 7);
+        }
+      }, 'rail_ballast_sleeper_tex');
+      ballastBaseTex.wrapS = ballastBaseTex.wrapT = THREE.RepeatWrapping;
+
+      const railSteelMat = K.Perf ? K.Perf.getMat('railSteelMat', () => new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.88, roughness: 0.22 })) : new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.88, roughness: 0.22 });
+      const oheMastMat = K.Perf ? K.Perf.getMat('railOheMat', () => new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.36 })) : new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.36 });
+      const oheGeo = new THREE.BoxGeometry(0.24, 7.6, 0.24);
+      const oheArmGeo = new THREE.BoxGeometry(3.2, 0.16, 0.16);
+
+      let mastAccum = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+        const horiz = Math.hypot(dx, dz);
+        const len3 = Math.hypot(horiz, dy);
+        if (horiz < 0.2) continue;
+
+        const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5, mz = (a.z + b.z) * 0.5;
+        const yaw = Math.atan2(dx, dz);
+        const pitch = -Math.atan2(dy, horiz);
+
+        const segGrp = new THREE.Group();
+        segGrp.position.set(mx, my, mz);
+        segGrp.rotation.set(pitch, yaw, 0, 'YXZ');
+
+        const bTex = ballastBaseTex.clone();
+        bTex.needsUpdate = true;
+        bTex.wrapS = bTex.wrapT = THREE.RepeatWrapping;
+        bTex.repeat.set(1, Math.max(1, Math.round(len3 / 3.2)));
+        const bed = new THREE.Mesh(
+          new THREE.BoxGeometry(4.6, 0.20, len3 + 0.35),
+          new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.90 })
+        );
+        bed.position.y = 0.04;
+        bed.receiveShadow = true;
+        segGrp.add(bed);
+
+        [-1.35, 1.35].forEach((rx) => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, len3 + 0.35), railSteelMat);
+          rail.position.set(rx, 0.20, 0);
+          segGrp.add(rail);
+        });
+        scene.add(segGrp);
+
+        mastAccum += horiz;
+        if (mastAccum >= 68) {
+          mastAccum = 0;
+          const insideMainStn = Math.abs(mx - 217) < 8 && mz > -40 && mz < 130;
+          if (!insideMainStn) {
+            const mast = new THREE.Mesh(oheGeo, oheMastMat);
+            mast.position.set(mx + Math.cos(yaw) * 2.8, my + 3.8, mz - Math.sin(yaw) * 2.8);
+            const arm = new THREE.Mesh(oheArmGeo, oheMastMat);
+            arm.position.set(mx + Math.cos(yaw) * 1.3, my + 7.2, mz - Math.sin(yaw) * 1.3);
+            arm.rotation.y = yaw;
+            scene.add(mast, arm);
+          }
+        }
+      }
+
+      // 3. Build 2 Iconic Sabarmati River Steel Truss Railway Bridges (North z=-176 & South z=232!)
+      const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.35 });
+      const trussMat = new THREE.MeshStandardMaterial({ color: 0xB91C1C, roughness: 0.45, metalness: 0.65 });
+      const pierMat = new THREE.MeshStandardMaterial({ color: 0x94A3B8, roughness: 0.84 });
+
+      [-176, 232].forEach((bz) => {
+        const bGrp = new THREE.Group();
+        bGrp.position.set(-350, 0, bz);
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(156, 0.65, 7.6), bridgeDeckMat);
+        deck.position.y = 2.48; deck.receiveShadow = true; bGrp.add(deck);
+
+        [-64, -32, 0, 32, 64].forEach((px) => {
+          const pier = new THREE.Mesh(new THREE.BoxGeometry(2.6, 7.2, 6.2), pierMat);
+          pier.position.set(px, -1.1, 0); bGrp.add(pier);
+        });
+
+        [-3.55, 3.55].forEach((tz) => {
+          const topChord = new THREE.Mesh(new THREE.BoxGeometry(156, 0.32, 0.32), trussMat);
+          topChord.position.set(0, 7.4, tz); bGrp.add(topChord);
+          for (let px = -72; px <= 72; px += 12) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.8, 0.28), trussMat);
+            post.position.set(px, 5.0, tz); bGrp.add(post);
+            if (px < 72) {
+              const diag = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.4, 0.22), trussMat);
+              diag.position.set(px + 6, 5.0, tz);
+              diag.rotation.z = (px / 12) % 2 === 0 ? 0.65 : -0.65;
+              bGrp.add(diag);
+            }
+          }
+        });
+        for (let px = -72; px <= 72; px += 24) {
+          const tie = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 7.4), trussMat);
+          tie.position.set(px, 7.4, 0); bGrp.add(tie);
+        }
+        const brSign = K.Textures.createShopBoard('SABARMATI RAIL BRIDGE', 'AHMEDABAD BORDER EXPRESS', '#111113', '#E85D04', 8.5, 1.35);
+        brSign.position.set(78.2, 6.6, 0); brSign.rotation.y = Math.PI / 2; bGrp.add(brSign);
+        scene.add(bGrp);
+      });
+
+      // 4. Build 3 Scenic Border Halt Platforms (Flower Park West, Manek Chowk South, Kankaria Lake South!)
+      const haltDeckMat = new THREE.MeshStandardMaterial({ color: 0x94A3B8, roughness: 0.85 });
+      const haltRoofMat = new THREE.MeshStandardMaterial({ color: 0x1E293B, metalness: 0.55, roughness: 0.45 });
+      (K.BORDER_RAIL_STATIONS || []).forEach((st) => {
+        const sg = new THREE.Group();
+        sg.position.set(st.x, 0, st.z);
+        sg.rotation.y = st.rotY || 0;
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(36, 0.55, 5.4), haltDeckMat);
+        deck.position.y = 0.28; deck.receiveShadow = true; sg.add(deck);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(24, 0.26, 4.6), haltRoofMat);
+        roof.position.y = 4.5; sg.add(roof);
+        [-10, 0, 10].forEach((px) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 4.2, 8), oheMastMat);
+          col.position.set(px, 2.35, -1.6); sg.add(col);
+        });
+        const board = K.Textures.createShopBoard(st.name, st.sub, '#111113', '#E85D04', 9.2, 1.5);
+        board.position.set(0, 3.6, 2.1); sg.add(board);
+        scene.add(sg);
+      });
+    },
+
+    // Sample Exact Smooth Position, Elevation, Yaw & Pitch along the 3.11 km Closed Border Railway Loop!
+    sampleRailLoop(s) {
+      const rl = this.railLoop;
+      if (!rl || !rl.totalLen) return { x: 217, y: 0.08, z: 48, yaw: Math.PI, pitch: 0, dx: 0, dz: -1 };
+      const total = rl.totalLen;
+      const d = ((s % total) + total) % total;
+      let lo = 0, hi = rl.pts.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (rl.cumDist[mid] <= d) lo = mid;
+        else hi = mid - 1;
+      }
+      const a = rl.pts[lo];
+      const b = rl.pts[(lo + 1) % rl.pts.length];
+      const segLen = Math.max(0.0001, rl.cumDist[lo + 1] - rl.cumDist[lo]);
+      const f = Math.max(0, Math.min(1, (d - rl.cumDist[lo]) / segLen));
+      const x = a.x + (b.x - a.x) * f;
+      const y = a.y + (b.y - a.y) * f;
+      const z = a.z + (b.z - a.z) * f;
+      const dx = (b.x - a.x) / segLen;
+      const dy = (b.y - a.y) / segLen;
+      const dz = (b.z - a.z) / segLen;
+      return { x, y, z, yaw: Math.atan2(dx, dz), pitch: -Math.atan2(dy, 1.0), dx, dz };
+    },
+
+    findNearestRailS(tx, tz) {
+      const rl = this.railLoop;
+      if (!rl) return 0;
+      let bestS = 0, bestD = Infinity;
+      for (let i = 0; i < rl.pts.length; i++) {
+        const a = rl.pts[i], b = rl.pts[(i + 1) % rl.pts.length];
+        const abx = b.x - a.x, abz = b.z - a.z;
+        const l2 = abx * abx + abz * abz || 1;
+        const f = Math.max(0, Math.min(1, ((tx - a.x) * abx + (tz - a.z) * abz) / l2));
+        const px = a.x + abx * f, pz = a.z + abz * f;
+        const d = Math.hypot(tx - px, tz - pz);
+        if (d < bestD) {
+          bestD = d;
+          bestS = rl.cumDist[i] + Math.sqrt(l2) * f;
+        }
+      }
+      return bestS;
+    },
+
+    positionExpressTrain(s) {
+      const tr = this.trainObj;
+      if (!tr || !this.railLoop) return;
+      const total = this.railLoop.totalLen;
+      tr.railS = ((s % total) + total) % total;
+
+      // Position WAP-7 Locomotive cleanly on the steel rails
+      const head = this.sampleRailLoop(tr.railS);
+      tr.position.set(head.x, head.y, head.z);
+      tr.rotationY = head.yaw;
+      tr.mesh.position.set(head.x, head.y, head.z);
+      tr.mesh.rotation.set(head.pitch, head.yaw, 0, 'YXZ');
+
+      // Independently articulate all 4 LHB coaches along the exact curved spline behind the loco!
+      if (tr.coaches && tr.coaches.length) {
+        for (let c = 0; c < tr.coaches.length; c++) {
+          const cs = this.sampleRailLoop(tr.railS - (c + 1) * 17.6);
+          const cm = tr.coaches[c];
+          cm.position.set(cs.x, cs.y, cs.z);
+          cm.rotation.set(cs.pitch, cs.yaw, 0, 'YXZ');
+        }
+      }
+    },
+
+    // Ahmedabad Junction Railway Station + Accessible Platform 1 + Drivable Border Loop Express Train
     buildKalupurRailwayStation(scene, x, z) {
       const g = new THREE.Group();
       g.position.set(x, 0, z);
@@ -593,22 +871,29 @@ window.KALUPUR = window.KALUPUR || {};
         });
       }
 
-      // Drivable WAP-7 Express Train on Track 1 (world x = 204 + 13 = 217)
-      const trainMesh = K.Vehicles.buildExpressTrainMesh();
-      trainMesh.position.set(x + 13, 0, z);
+      // Drivable Articulated WAP-7 Border Express Train on Track 1 (world x = 217, z = 48 -> Full 3.11 km Border Loop!)
+      const trainMesh = K.Vehicles.buildExpressTrainMesh({ articulated: true });
       scene.add(trainMesh);
+      const coaches = (trainMesh.userData && trainMesh.userData.coaches) ? trainMesh.userData.coaches : [];
+      coaches.forEach((cm) => scene.add(cm));
 
+      const startS = this.findNearestRailS(x + 13, z);
       this.trainObj = {
         type: 'Express Train',
-        label: 'Ahmedabad Express (WAP-7)',
+        label: 'Ahmedabad Border Express (WAP-7)',
+        city: 'ahmedabad',
         isTrain: true,
+        isLoopTrain: true,
+        railS: startS,
+        railSpeed: 0,
         mesh: trainMesh,
-        position: new THREE.Vector3(x + 13, 0, z),
+        coaches,
+        position: new THREE.Vector3(x + 13, 0.08, z),
         vel: new THREE.Vector3(),
         vy: 0,
         suspY: 0,
         suspVel: 0,
-        rotationY: Math.PI, // Facing North along track
+        rotationY: Math.PI,
         steerAngle: 0,
         maxSpeed: 38,
         accel: 16,
@@ -617,16 +902,17 @@ window.KALUPUR = window.KALUPUR || {};
         flatTires: false,
         lightsOn: true,
         autoCruiseSpeed: 10,
-        hullCircles: [{ x: 0, z: 0, r: 2.2 }],
-        driverSeat: new THREE.Vector3(0, 2.35, -5.6),
-        catSeat: new THREE.Vector3(0.65, 2.45, -5.2),
-        friendSeats: [new THREE.Vector3(-0.65, 2.35, -5.2), new THREE.Vector3(0, 2.35, -4.4)],
+        hullCircles: [{ x: 0, z: 5.5, r: 2.2 }, { x: 0, z: 0, r: 2.2 }, { x: 0, z: -5.5, r: 2.2 }],
+        driverSeat: new THREE.Vector3(0, 2.35, 5.6),
+        catSeat: new THREE.Vector3(0.65, 2.45, 5.0),
+        friendSeats: [new THREE.Vector3(-0.65, 2.35, 5.0), new THREE.Vector3(0, 2.35, 4.2)],
         wheels: trainMesh.userData.wheels,
         frontWheelPivots: trainMesh.userData.frontWheelPivots,
         headlights: trainMesh.userData.headlights,
         brakeLights: trainMesh.userData.brakeLights,
         lightBeams: trainMesh.userData.lightBeams
       };
+      this.positionExpressTrain(startS);
 
       scene.add(g);
       // Colliders only on North/South station wings so Platform 1 concourse is completely walkable!
@@ -868,6 +1154,8 @@ window.KALUPUR = window.KALUPUR || {};
         }
         const parapet = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.55, 0.95, b.d + 0.55), trimM);
         parapet.position.y = b.h + 0.45; parapet.castShadow = true; g.add(parapet);
+        const mumty = new THREE.Mesh(new THREE.BoxGeometry(Math.min(4.2, b.w * 0.28), 2.3, Math.min(3.6, b.d * 0.28)), trimM);
+        mumty.position.set(-b.w * 0.22, b.h + 1.55, -b.d * 0.18); g.add(mumty);
 
         // Overhead Sintex Water Tank + Rooftop Solar Array
         const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.5, 12), tankMat);
@@ -1270,6 +1558,12 @@ window.KALUPUR = window.KALUPUR || {};
       if (K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) {
         return 'ZYRAC Software Studio & AI Lab Interior';
       }
+      if (K.SameerTrading && K.SameerTrading.isInsideShop(K.Player.position)) {
+        return 'Sameer Trading Co. · Bakery Raw Materials';
+      }
+      if (K.MFClinic && K.MFClinic.isInsideClinic(K.Player.position)) {
+        return 'MF Clinic · Emergency Ward (Kalupur Tower)';
+      }
       if (K.Kankaria) {
         const ka = K.Kankaria.getAreaName(x, z);
         if (ka) return ka;
@@ -1331,6 +1625,9 @@ window.KALUPUR = window.KALUPUR || {};
         ch.hrPivot.rotation.z = -1.1 - t * 0.01;
       }
       if (this.waypointGroup && this.waypointGroup.visible) this.waypointGroup.rotation.y = t * 1.4;
+      if (this.trainObj && this.trainObj.lightBeams) {
+        this.trainObj.lightBeams.forEach((b) => (b.visible = isNight && this.trainObj.lightsOn));
+      }
       for (let i = 0; i < this.lampHalos.length; i++) this.lampHalos[i].visible = isNight;
       if (this.catEyeMat) this.catEyeMat.color.setHex(isNight ? 0xFDE047 : 0xB45309);
       for (let i = 0; i < this.shopGlows.length; i++) this.shopGlows[i].visible = isNight || (K.Main && K.Main.isNightOrGolden());

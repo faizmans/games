@@ -3293,3 +3293,613 @@ body.streetview-active.area-banner-open #toast-area.ktr-toast-stack {
     top: calc(6px + var(--safe-top)) !important;
   }
 }
+
+/* =========================================================================
+   v30 — TACTICAL WEAPON HUD PILL, CENTER CROSSHAIR & LIVE BUSTING BAR
+   ========================================================================= */
+.bust-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(127, 29, 29, 0.92);
+  border: 1.5px solid #EF4444;
+  color: #FFFFFF;
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  box-shadow: 0 6px 18px rgba(239, 68, 68, 0.42);
+}
+.bust-progress-track {
+  width: 78px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.bust-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F59E0B, #FFFFFF);
+  transition: width 0.08s linear;
+}
+.weapon-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(17, 17, 19, 0.92);
+  border: 1px solid rgba(232, 93, 4, 0.72);
+  color: #FFFFFF;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.gun-crosshair {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  pointer-events: none;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.65);
+}
+.gun-crosshair span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #E85D04;
+}
+
+/* =========================================================================
+   v32 — ZERO-OVERLAP HUD, WRAPPING STATUS BADGES & CONTEXT-ONLY TOUCH ZONES
+   ========================================================================= */
+.hud-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow: hidden;
+}
+.hud-status-pills .badge {
+  font-size: 0.54rem !important;
+  padding: 2px 5px !important;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.t-ctx-row,
+.t-base-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.t-ctx-row:not(:has(button:not(.d-none))) {
+  display: none !important;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  /* 1. Compact Top-Left Card (No Milo!) -> Zero horizontal badge spill & zero minimap overlap! */
+  #hud-top-left {
+    width: min(172px, 46vw) !important;
+    min-width: 142px !important;
+    max-width: 180px !important;
+    padding: 6px 8px !important;
+    overflow: hidden !important;
+  }
+  #hud-top-left .vitals-row {
+    margin-top: 5px !important;
+  }
+  /* Minimap sits cleanly BELOW the compact Top-Left Card with breathing room! */
+  #hud-bottom-left {
+    top: calc(108px + var(--safe-top)) !important;
+    left: calc(10px + var(--safe-left)) !important;
+  }
+  .radar-frame {
+    width: 82px !important;
+    height: 82px !important;
+  }
+
+  /* 2. Strict Left vs Right Thumb Zones: Mathematically IMPOSSIBLE for buttons to collide! */
+  #touch-foot-left {
+    left: calc(14px + var(--safe-left)) !important;
+    bottom: calc(16px + var(--safe-bottom)) !important;
+    max-width: 132px !important;
+    gap: 7px !important;
+  }
+  #touch-foot-left .touch-sprint-pill {
+    padding: 4px 10px !important;
+    font-size: 0.62rem !important;
+    white-space: nowrap;
+  }
+  #joy-base {
+    width: 104px !important;
+    height: 104px !important;
+  }
+  #joy-knob {
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  #touch-foot-right {
+    right: calc(12px + var(--safe-right)) !important;
+    bottom: calc(16px + var(--safe-bottom)) !important;
+    max-width: 146px !important;
+    gap: 7px !important;
+    align-items: flex-end !important;
+  }
+  #touch-foot-right .t-util-row {
+    max-width: 144px !important;
+    justify-content: flex-end !important;
+    gap: 5px !important;
+  }
+  #touch-foot-right .t-mini {
+    height: 29px !important;
+    padding: 0 8px !important;
+    font-size: 0.60rem !important;
+    border-radius: 999px !important;
+  }
+  #touch-foot-right .t-btn {
+    width: 60px !important;
+    height: 52px !important;
+    font-size: 0.60rem !important;
+    border-radius: 14px !important;
+  }
+
+  /* 3. Context Action Prompt ("TAP · Drive ..."): Clean Single-Line Pill ABOVE All Bottom Controls! */
+  .action-prompt {
+    top: auto !important;
+    bottom: calc(206px + var(--safe-bottom)) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    max-width: calc(100vw - 24px) !important;
+    min-height: 34px !important;
+    padding: 5px 12px !important;
+    gap: 7px !important;
+    font-size: 0.72rem !important;
+    border-radius: 999px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+  }
+  .action-prompt #interact-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .action-prompt .key-badge {
+    min-width: 32px;
+    height: 20px;
+    font-size: 0.60rem !important;
+    padding: 0 7px !important;
+    flex-shrink: 0;
+  }
+
+  /* 4. Compact Area Pill & Toast Stack cleanly below Minimap/Top HUD (Zero collision!) */
+  .district-banner {
+    top: calc(200px + var(--safe-top)) !important;
+  }
+  #toast-area.ktr-toast-stack {
+    top: calc(200px + var(--safe-top)) !important;
+  }
+  body.area-banner-open #toast-area.ktr-toast-stack {
+    top: calc(228px + var(--safe-top)) !important;
+  }
+  .cheat-banner {
+    top: calc(200px + var(--safe-top)) !important;
+  }
+
+  /* 5. Driving Utility Buttons: Flex-Wrap Right-Aligned so hidden buttons leave zero blank holes! */
+  .drive-util-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-end !important;
+    gap: 5px !important;
+    width: auto !important;
+    max-width: 218px !important;
+  }
+  .drive-util-row .t-mini {
+    min-width: 64px;
+    height: 32px !important;
+    padding: 0 7px !important;
+  }
+}
+
+/* Landscape Mobile Clean Spacing */
+@media (max-height: 520px) and (pointer: coarse) {
+  #hud-bottom-left {
+    top: calc(90px + var(--safe-top)) !important;
+  }
+  .radar-frame {
+    width: 68px !important;
+    height: 68px !important;
+  }
+  #touch-foot-right .t-btn {
+    width: 54px !important;
+    height: 46px !important;
+  }
+  .action-prompt {
+    bottom: auto !important;
+    top: calc(44px + var(--safe-top)) !important;
+    max-width: min(260px, calc(100vw - 340px)) !important;
+  }
+}
+
+/* =========================================================================
+   v35 — APPLE PRO DARK UX/UI DESIGN SYSTEM & PIXEL-EXACT ZERO-OVERLAP LAYOUT
+         Refined Obsidian Surfaces · Hairline Strokes · Tabular Numerals
+         Disciplined ZYRAC Signal Orange (#E85D04) · Zero Sloppy AI Glows
+   ========================================================================= */
+:root {
+  --apple-surface: rgba(20, 21, 26, 0.88);
+  --apple-surface-solid: #15161B;
+  --apple-elevated: #1E2028;
+  --apple-hairline: rgba(255, 255, 255, 0.11);
+  --apple-hairline-strong: rgba(255, 255, 255, 0.18);
+  --apple-text: #F5F5F7;
+  --apple-muted: #98989F;
+  --apple-accent: #E85D04;
+  --apple-green: #30D158;
+  --apple-red: #FF453A;
+  --apple-amber: #FFD60A;
+  --apple-blue: #0A84FF;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: var(--apple-text);
+}
+
+/* Tabular Numerals so Speed, Cash, Ammo, Timers & F1 Telemetry NEVER jitter */
+#speed-val, #hud-cash, #hud-cash-mobile, #hud-hp-val, #hud-armor-val,
+#hud-fps-pill, #weapon-hud-ammo, #wanted-timer-text, #mission-hud-timer,
+#veh-hp-pct, #f1-telem-row {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unified Apple Pro Surface Cards */
+.surface-glass {
+  background: var(--apple-surface) !important;
+  border: 1px solid var(--apple-hairline) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+/* Clean Monochrome Tool Buttons with Subtle Specular Press */
+.tool-btn {
+  background: rgba(255, 255, 255, 0.055) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 10px !important;
+  color: var(--apple-text) !important;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+.tool-btn:hover {
+  background: rgba(255, 255, 255, 0.11) !important;
+  border-color: rgba(255, 255, 255, 0.20) !important;
+}
+.tool-btn:active {
+  transform: scale(0.97);
+}
+.tool-btn.active {
+  background: rgba(232, 93, 4, 0.22) !important;
+  border-color: rgba(232, 93, 4, 0.72) !important;
+  color: #FFFFFF !important;
+}
+
+/* Disciplined Apple Pro Status Pills (Zero Emojis, Crisp Contrast) */
+.pro-pill {
+  font-size: 0.56rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em;
+  padding: 2.5px 6px !important;
+  border-radius: 6px !important;
+  border: 1px solid transparent;
+}
+.pro-pill-neutral {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #D1D1D6 !important;
+}
+.pro-pill-green {
+  background: rgba(48, 209, 88, 0.18) !important;
+  border-color: rgba(48, 209, 88, 0.48) !important;
+  color: #6EE7B7 !important;
+}
+.pro-pill-blue {
+  background: rgba(10, 132, 255, 0.18) !important;
+  border-color: rgba(10, 132, 255, 0.48) !important;
+  color: #7DD3FC !important;
+}
+.pro-pill-accent {
+  background: rgba(232, 93, 4, 0.22) !important;
+  border-color: rgba(232, 93, 4, 0.65) !important;
+  color: #FDBA74 !important;
+}
+
+/* Crisp Apple Sheet Menu Rows */
+#mobile-more-menu .drawer-section-label {
+  font-size: 0.60rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.10em !important;
+  color: var(--apple-muted) !important;
+  margin-top: 6px;
+}
+#mobile-more-menu .tool-btn {
+  background: var(--apple-elevated) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: var(--apple-text) !important;
+  min-height: 40px;
+  font-size: 0.72rem !important;
+  border-radius: 11px !important;
+}
+#mobile-more-menu .tool-btn i {
+  color: #A1A1AA !important;
+}
+#mobile-more-menu .tool-btn.apple-cta-row {
+  background: rgba(10, 132, 255, 0.18) !important;
+  border-color: rgba(10, 132, 255, 0.45) !important;
+  color: #FFFFFF !important;
+}
+#mobile-more-menu .tool-btn.apple-cta-row i { color: #60A5FA !important; }
+#mobile-more-menu .tool-btn.apple-brand-row {
+  background: rgba(232, 93, 4, 0.20) !important;
+  border-color: rgba(232, 93, 4, 0.62) !important;
+  color: #FFFFFF !important;
+}
+
+/* Refined Apple Pro Modals & Phone Sheet */
+.modal-surface,
+.phone-frame {
+  background: var(--apple-surface-solid) !important;
+  border: 1px solid var(--apple-hairline-strong) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75) !important;
+}
+.list-tile {
+  background: var(--apple-elevated) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 12px !important;
+}
+.radar-frame {
+  border: 1.5px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* 2026 F1 Live Telemetry Strip inside Speedometer Card */
+.f1-telem-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-top: 5px;
+}
+.f1-gear-chip {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #E11D48;
+  color: #FFFFFF;
+}
+.f1-aero-chip {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+.f1-aero-chip.is-corner {
+  background: rgba(255, 255, 255, 0.10);
+  color: #E4E4E7;
+}
+.f1-aero-chip.is-straight {
+  background: rgba(48, 209, 88, 0.22);
+  border: 1px solid rgba(48, 209, 88, 0.55);
+  color: #6EE7B7;
+}
+.f1-ers-chip {
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #FFD60A;
+}
+
+/* Sleek Apple Dynamic-Island Style Notifications (Zero Center-View Obstruction!) */
+.district-banner {
+  background: rgba(18, 19, 24, 0.90) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+.ktr-toast {
+  background: rgba(20, 21, 26, 0.92) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-left: 2.5px solid var(--apple-accent) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.50) !important;
+}
+.cheat-banner {
+  background: rgba(20, 21, 26, 0.94) !important;
+  border: 1px solid rgba(48, 209, 88, 0.45) !important;
+  border-left: 3px solid var(--apple-green) !important;
+  border-radius: 12px !important;
+}
+
+/* =========================================================================
+   MATHEMATICALLY GUARANTEED ZERO-OVERLAP MOBILE PORTRAIT & LANDSCAPE GRID
+   ========================================================================= */
+@media (max-width: 900px), (pointer: coarse) {
+  /* Opaque matte surface on mobile -> Zero GPU blur heat + crisp legibility */
+  .surface-glass {
+    background: rgba(19, 20, 25, 0.92) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Symmetrical Upper HUD Row:
+     Row 1 (y: 10..94px):  #hud-top-left (left)  |  #hud-top-right toolbar & wanted (right)
+     Row 2 (y: 100..186px): #hud-bottom-left Minimap (left)  |  #hud-bottom-right Speedo (right)
+     Row 3 (y: 196..250px): Compact Area Pill & Single Toast Stack (top-center, clear of Row 2!) */
+  #hud-top-left {
+    top: calc(10px + var(--safe-top)) !important;
+    left: calc(10px + var(--safe-left)) !important;
+    width: min(168px, 45vw) !important;
+    padding: 6px 8px !important;
+  }
+  #hud-top-right {
+    top: calc(10px + var(--safe-top)) !important;
+    right: calc(10px + var(--safe-right)) !important;
+    gap: 5px !important;
+  }
+  #hud-bottom-left {
+    top: calc(100px + var(--safe-top)) !important;
+    left: calc(10px + var(--safe-left)) !important;
+  }
+  .radar-frame {
+    width: 78px !important;
+    height: 78px !important;
+  }
+  #hud-bottom-right {
+    top: calc(100px + var(--safe-top)) !important;
+    right: calc(10px + var(--safe-right)) !important;
+    bottom: auto !important;
+    max-width: min(148px, 40vw) !important;
+  }
+  #speedometer-card {
+    padding: 5px 9px !important;
+  }
+  #speed-val {
+    font-size: 1.28rem !important;
+  }
+
+  /* Notifications sit strictly in Row 3 below BOTH Minimap & Speedometer */
+  .district-banner {
+    top: calc(194px + var(--safe-top)) !important;
+  }
+  #toast-area.ktr-toast-stack {
+    top: calc(194px + var(--safe-top)) !important;
+  }
+  body.area-banner-open #toast-area.ktr-toast-stack {
+    top: calc(222px + var(--safe-top)) !important;
+  }
+  .cheat-banner {
+    top: calc(194px + var(--safe-top)) !important;
+  }
+
+  /* Refined Apple Pro Touch Buttons (Clean frosted obsidian, subtle tactile borders) */
+  #touch-foot-right .t-btn,
+  .steer-btn,
+  .pedal-btn {
+    background: rgba(22, 23, 29, 0.88) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    color: var(--apple-text) !important;
+  }
+  #touch-foot-right .t-btn.t-primary {
+    border-color: rgba(232, 93, 4, 0.72) !important;
+    color: #FFFFFF !important;
+    background: rgba(232, 93, 4, 0.24) !important;
+  }
+  #touch-foot-right .t-btn.t-act {
+    border-color: rgba(10, 132, 255, 0.65) !important;
+    color: #FFFFFF !important;
+    background: rgba(10, 132, 255, 0.20) !important;
+  }
+  #touch-foot-right .t-btn.t-danger {
+    border-color: rgba(255, 69, 58, 0.62) !important;
+    color: #FCA5A5 !important;
+  }
+  #touch-foot-right .t-mini,
+  .drive-util-row .t-mini,
+  .touch-sprint-pill {
+    background: rgba(22, 23, 29, 0.88) !important;
+    border: 1px solid rgba(255, 255, 255, 0.13) !important;
+    color: var(--apple-text) !important;
+  }
+  .action-prompt {
+    background: rgba(19, 20, 25, 0.94) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    bottom: calc(198px + var(--safe-bottom)) !important;
+  }
+  .action-prompt .key-badge {
+    background: var(--apple-accent) !important;
+    color: #FFFFFF !important;
+  }
+}
+
+@media (max-height: 520px) and (pointer: coarse) {
+  #hud-bottom-left { top: calc(86px + var(--safe-top)) !important; }
+  #hud-bottom-right { top: calc(52px + var(--safe-top)) !important; }
+  .radar-frame { width: 66px !important; height: 66px !important; }
+  .district-banner { top: calc(6px + var(--safe-top)) !important; }
+  #toast-area.ktr-toast-stack { top: calc(6px + var(--safe-top)) !important; }
+  body.area-banner-open #toast-area.ktr-toast-stack { top: calc(32px + var(--safe-top)) !important; }
+  .action-prompt {
+    bottom: auto !important;
+    top: calc(44px + var(--safe-top)) !important;
+  }
+}
+
+/* =========================================================================
+   v36 — ZERO-OVERLAP MOBILE RIGHT-COLUMN DRIVING HUD & F1 TELEMETRY CLEARANCE
+   ========================================================================= */
+@media (max-width: 900px), (pointer: coarse) {
+  /* While driving on portrait phones, anchor Speedometer + F1 Telemetry cleanly
+     on the lower-left above the steering arrows so it NEVER collides with
+     top-right Wanted / Mission / Waypoint pills OR top-center Notifications! */
+  body.driving-mode #hud-bottom-right {
+    top: auto !important;
+    right: auto !important;
+    left: calc(10px + var(--safe-left)) !important;
+    bottom: calc(108px + var(--safe-bottom)) !important;
+    align-items: flex-start !important;
+    max-width: min(172px, 46vw) !important;
+  }
+  body.driving-mode #speedometer-card {
+    text-align: left !important;
+  }
+  body.driving-mode #speedometer-card > div:first-child,
+  body.driving-mode #speedometer-card > div:nth-child(2),
+  body.driving-mode .f1-telem-row {
+    justify-content: flex-start !important;
+  }
+  /* Keep top-right dynamic pills slim and crisp below the 44px icon bar */
+  #hud-top-right .mission-hud {
+    width: min(168px, 44vw) !important;
+    padding: 5px 8px !important;
+  }
+  #hud-top-right #hud-waypoint-banner {
+    max-width: min(168px, 44vw) !important;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* Shift Notifications slightly higher while driving since bottom-right speedo moved cleanly out of Row 2! */
+  body.driving-mode .district-banner {
+    top: calc(192px + var(--safe-top)) !important;
+  }
+  body.driving-mode #toast-area.ktr-toast-stack {
+    top: calc(192px + var(--safe-top)) !important;
+  }
+  body.driving-mode.area-banner-open #toast-area.ktr-toast-stack {
+    top: calc(220px + var(--safe-top)) !important;
+  }
+}
+
+@media (max-height: 520px) and (pointer: coarse) {
+  body.driving-mode #hud-bottom-right {
+    left: calc(10px + var(--safe-left)) !important;
+    bottom: calc(82px + var(--safe-bottom)) !important;
+  }
+}

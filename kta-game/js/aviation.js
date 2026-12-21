@@ -196,8 +196,8 @@ window.KALUPUR = window.KALUPUR || {};
         K.UI.showToast('Take the Metro escalator up to street level to summon ZYRAC Air-1 Helicopter!');
         return;
       }
-      if (K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) {
-        K.UI.showToast('Step outside ZYRAC Studio (or take the Rooftop Helipad Lift) to summon Air-1!');
+      if ((K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) || (K.SameerTrading && K.SameerTrading.isInsideShop(K.Player.position)) || (K.MFClinic && K.MFClinic.isInsideClinic(K.Player.position))) {
+        K.UI.showToast('Step outside onto open ground to summon ZYRAC Air-1 Helicopter!');
         return;
       }
       if (K.Player.currentVehicle === this.heli) {
@@ -232,6 +232,8 @@ window.KALUPUR = window.KALUPUR || {};
       K.Player.vel.copy(initVel).multiplyScalar(0.5);
       K.Player.vy = -2.5;
       K.Player.isGrounded = false;
+      if (K.UI && K.UI.touchInput) K.UI.touchInput.fire = false;
+      if (K.Weapons) { K.Weapons.reloadTimer = 0; K.Weapons.syncHeldMeshes(); K.Weapons.syncHUD(); }
       K.UI.showToast('SKYDIVING! Press SPACE / JUMP to deploy Uttarayan Kite Parachute!');
       this.syncChuteHUD();
     },
@@ -252,6 +254,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.skydiving = false;
       this.parachuteOpen = false;
       if (this.chuteMesh) this.chuteMesh.visible = false;
+      if (K.Weapons) { K.Weapons.syncHeldMeshes(); K.Weapons.syncHUD(); }
       this.syncChuteHUD();
     },
 
@@ -330,7 +333,7 @@ window.KALUPUR = window.KALUPUR || {};
         v.vy = Math.max(0, v.vy);
         v.vel.multiplyScalar(Math.pow(0.06, dt));
       }
-      const maxAlt = (K.World && K.World.isDubai()) ? 195 : 118;
+      const maxAlt = (K.World && K.World.isDubai()) ? 310 : 118;
       if (v.position.y > maxAlt) { v.position.y = maxAlt; v.vy = Math.min(0, v.vy); }
 
       v.mesh.position.copy(v.position);

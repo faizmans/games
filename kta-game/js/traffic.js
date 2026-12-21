@@ -181,6 +181,31 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
 
+        // Realistic Traffic Vehicle Damage, Engine Smoke & Wrecked Breakdown Physics!
+        if (typeof tv.hp !== 'number') tv.hp = 100;
+        if (tv.hp <= 65 && Math.random() < (tv.hp <= 0 ? 0.36 : tv.hp <= 35 ? 0.20 : 0.08)) {
+          const eSign = (tv.type === 'Auto-Rickshaw' || tv.type === 'AMTS Bus') ? -1.1 : 1.25;
+          const sx = tv.position.x + Math.sin(tv.rotationY) * eSign;
+          const sz = tv.position.z + Math.cos(tv.rotationY) * eSign;
+          const col = tv.hp <= 0 ? (Math.random() < 0.28 ? 0xEF4444 : 0x18181B) : (tv.hp <= 35 ? 0x27272A : 0x94A3B8);
+          K.Physics.spawnDust(sx, (tv.position.y || 0) + 0.85, sz, col);
+        }
+        if (tv.hp <= 0 || tv.wrecked) {
+          tv.vel.multiplyScalar(Math.pow(0.08, dt));
+          tv.position.x += tv.vel.x * dt;
+          tv.position.z += tv.vel.z * dt;
+          tv.wreckTimer = (tv.wreckTimer || 0) + dt;
+          const dPlayer = K.Player ? Math.hypot(K.Player.position.x - tv.position.x, K.Player.position.z - tv.position.z) : 99;
+          if (tv.wreckTimer > 22 && dPlayer > 48 && rg.edges.length > 0) {
+            // Tow wrecked car out of sight and cycle a fresh vehicle back onto a distant road!
+            const sp = rg.getBestSpawnOnRoad(K.Player.position, 65, 160, 8.5);
+            tv.hp = 100; tv.wrecked = false; tv.flatTires = false; tv.wreckTimer = 0; tv.stunTimer = 0;
+            tv.position.set(sp.x, 0.125, sp.z); tv.rotationY = sp.rotY || 0; tv.vel.set(0, 0, 0);
+            tv.currentEdgeId = sp.edgeId ?? 0;
+          }
+          continue;
+        }
+
         if (tv.stunTimer > 0) {
           tv.stunTimer -= dt;
           tv.vel.multiplyScalar(Math.pow(0.12, dt));
@@ -252,7 +277,8 @@ window.KALUPUR = window.KALUPUR || {};
 
         // Slow naturally when negotiating tight turns or Kalupur Tower Roundabout
         const turnSlow = Math.max(0.48, 1.0 - Math.abs(diff) * 0.55);
-        const targetSpd = blocked ? 0 : tv.speed * turnSlow;
+        const dmgSpdScale = tv.hp <= 35 ? 0.58 : (tv.hp <= 65 ? 0.85 : 1.0);
+        const targetSpd = blocked ? 0 : tv.speed * turnSlow * dmgSpdScale;
 
         tv.vel.x += (fwdX * targetSpd - tv.vel.x) * Math.min(1, dt * 4.5);
         tv.vel.z += (fwdZ * targetSpd - tv.vel.z) * Math.min(1, dt * 4.5);

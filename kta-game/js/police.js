@@ -25,6 +25,7 @@ window.KALUPUR = window.KALUPUR || {};
     wantedStars: 0,
     escapeTimer: 0,
     cruisers: [],
+    officers: [],
     roadblocks: [],
     chopper: null,
     spotlightHitTime: 0,
@@ -33,6 +34,7 @@ window.KALUPUR = window.KALUPUR || {};
     sirenPhase: false,
     bustedCooldown: 0,
     bustHoldTimer: 0,
+    bustProgress: 0,
     respawnQueue: [],
     lastRespawnId: null,
     pendingRespawnSpot: null,
@@ -43,7 +45,9 @@ window.KALUPUR = window.KALUPUR || {};
       this.wantedStars = 0;
       this.escapeTimer = 0;
       this.bustHoldTimer = 0;
+      this.bustProgress = 0;
       this.cruisers = [];
+      this.officers = [];
       this.roadblocks = [];
       this.chopper = null;
       this.spotlightHitTime = 0;
@@ -66,6 +70,13 @@ window.KALUPUR = window.KALUPUR || {};
         K.UI.showToast('4★ ALERT! KTR Air Patrol Helicopter & Searchlight inbound!');
       }
       this.syncCruiserCount();
+      // Deploy an immediate nearby on-foot danda patrol officer when crime happens on foot!
+      if (!K.Player.currentVehicle && this.officers.length < (this.wantedStars >= 3 ? 3 : 1)) {
+        const ang = Math.random() * Math.PI * 2;
+        const ox = K.Player.position.x + Math.cos(ang) * 16;
+        const oz = K.Player.position.z + Math.sin(ang) * 16;
+        this.spawnFootOfficer(ox, oz, this.wantedStars >= 3);
+      }
       if (this.wantedStars >= 3 && this.roadblocks.length < 2) this.deployRoadblock();
       if (this.wantedStars >= 4 && !this.chopper) this.spawnChopper();
     },
@@ -74,14 +85,142 @@ window.KALUPUR = window.KALUPUR || {};
       this.wantedStars = 0;
       this.escapeTimer = 0;
       this.spotlightHitTime = 0;
+      this.bustHoldTimer = 0;
+      this.bustProgress = 0;
+      this.syncBustUI();
       for (let i = this.cruisers.length - 1; i >= 0; i--) {
         const pc = this.cruisers[i];
         if (K.Player.currentVehicle === pc) continue;
         if (K.Perf) K.Perf.disposeObject(pc.mesh); else this.scene.remove(pc.mesh);
         this.cruisers.splice(i, 1);
       }
+      this.clearOfficers();
       this.clearRoadblocks();
       this.despawnChopper();
+    },
+
+    clearOfficers() {
+      for (let i = this.officers.length - 1; i >= 0; i--) {
+        const o = this.officers[i];
+        if (K.Perf) K.Perf.disposeObject(o.rig.root); else this.scene.remove(o.rig.root);
+      }
+      this.officers = [];
+    },
+
+    spawnFootOfficer(x, z, armed = false) {
+      const maxOff = K.IS_MOBILE ? 4 : 6;
+      if (this.officers.length >= maxOff) return null;
+      const tmp = { x, z };
+      if (K.Physics) K.Physics.resolveCircleWorld(tmp, 0.55, null, K.Player.position.y || 0);
+      const gInfo = K.Riverfront ? K.Riverfront.getGroundInfo(tmp.x, tmp.z, (K.Player.position.y || 0) + 1.0) : { y: 0.125 };
+      const wY = K.Flood ? K.Flood.getWaveHeight(tmp.x, tmp.z) : -99;
+      if (wY > gInfo.y + 0.65) return null;
+
+      const inDxb = !!(K.World && K.World.isDubai());
+      const rig = K.Characters.createRealisticHumanRig({
+        skin: Math.random() > 0.5 ? '#b57445' : '#d99b66',
+        shirt: inDxb ? '#14532D' : '#C8A97E', // Dubai dark green OR Indian Khaki KTR Patrol uniform!
+        pants: inDxb ? '#0F291E' : '#9C7E54',
+        hatColor: inDxb ? '#052E16' : '#78350F'
+      });
+
+      // Attach authentic 3D Tapered Wooden Danda (Lathi) with brass ferrule & grip to right hand!
+      const dandaGrp = new THREE.Group();
+      const woodMat = K.Perf ? K.Perf.getMat('dandaWood', () => new THREE.MeshStandardMaterial({ color: 0x78350F, roughness: 0.72 })) : new THREE.MeshStandardMaterial({ color: 0x78350F, roughness: 0.72 });
+      const gripMat = K.Perf ? K.Perf.getMat('dandaGrip', () => new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.9 })) : new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.9 });
+      const brassMat = K.Perf ? K.Perf.getMat('dandaBrass', () => new THREE.MeshStandardMaterial({ color: 0xE29B47, metalness: 0.85, roughness: 0.25 })) : new THREE.MeshStandardMaterial({ color: 0xE29B47, metalness: 0.85, roughness: 0.25 });
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.023, 0.92, 8), woodMat);
+      shaft.position.y = -0.38;
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.20, 8), gripMat);
+      grip.position.y = -0.04;
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.08, 8), brassMat);
+      tip.position.y = -0.84;
+      dandaGrp.add(shaft, grip, tip);
+      dandaGrp.position.set(0, -0.25, 0.04);
+      dandaGrp.rotation.x = Math.PI / 2.2;
+      rig.rightArm.elbow.add(dandaGrp);
+
+      // Subtle floating KTR PATROL badge
+      const badgeTex = K.Textures.makeCanvasTexture(160, 38, (ctx, W, H) => {
+        ctx.fillStyle = 'rgba(17, 17, 19, 0.86)';
+        ctx.fillRect(4, 4, W - 8, H - 8);
+        ctx.strokeStyle = armed ? '#EF4444' : '#3B82F6';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(4, 4, W - 8, H - 8);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 17px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(armed ? 'KTR ARMED' : 'KTR PATROL', W / 2, H / 2 + 1);
+      }, armed ? 'off_badge_armed' : 'off_badge_danda');
+      const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex, transparent: true }));
+      badge.scale.set(1.25, 0.30, 1);
+      badge.position.set(0, 2.22, 0);
+      rig.root.add(badge);
+
+      rig.root.position.set(tmp.x, gInfo.y, tmp.z);
+      this.scene.add(rig.root);
+
+      const officer = {
+        isOfficer: true,
+        armed: !!armed,
+        rig,
+        dandaGrp,
+        pos: new THREE.Vector3(tmp.x, gInfo.y, tmp.z),
+        vel: new THREE.Vector3(),
+        vy: 0,
+        r: 0.40,
+        hp: armed ? 110 : 85,
+        inVehicle: false,
+        knockdownTimer: 0,
+        tumbleSpeed: 0,
+        walkCycle: Math.random() * 6,
+        swingCooldown: 0.35,
+        swingAnim: 0,
+        shootCooldown: 1.4 + Math.random() * 0.8,
+        speed: (armed ? 5.8 : 6.4) + Math.min(0.6, this.wantedStars * 0.12)
+      };
+      this.officers.push(officer);
+      return officer;
+    },
+
+    damageOfficer(o, dmg, dirN, knockback = 8.0, isHead = false) {
+      if (!o) return;
+      if (o.isDead) return;
+      o.hp = Math.max(0, (o.hp || 85) - dmg);
+      if (o.hp <= 0) {
+        o.isDead = true;
+        o.deadTimer = 14.0;
+        o.knockdownTimer = 2.4;
+      } else {
+        o.knockdownTimer = 3.2;
+      }
+      o.vel.set(dirN.x * knockback, 0, dirN.z * knockback);
+      o.vy = isHead ? 5.6 : 4.0;
+      o.tumbleSpeed = (Math.random() > 0.5 ? 1 : -1) * (isHead ? 13 : 9);
+      K.Physics.spawnBloodSplatter(o.pos.x, o.pos.y, o.pos.z, dirN.x * knockback, dirN.z * knockback);
+      this.bustHoldTimer = Math.max(0, this.bustHoldTimer - 0.65);
+      this.reportCrime(2);
+      if (o.hp <= 0) {
+        K.Physics.spawnCashDrop(o.pos.x + dirN.x * 0.5, o.pos.z + dirN.z * 0.5, 65);
+        if (K.Weapons && K.Weapons.equipped) {
+          const sp = K.Weapons.getActiveSpec();
+          if (sp) K.Weapons.reserveAmmo[sp.id] = Math.min(sp.maxReserve, (K.Weapons.reserveAmmo[sp.id] || 0) + sp.magSize);
+          K.Weapons.syncHUD();
+        }
+        if (isHead && K.UI && K.UI.triggerStuntBonus) K.UI.triggerStuntBonus('OFFICER HEADSHOT', 75);
+      }
+    },
+
+    syncBustUI() {
+      const wrap = document.getElementById('bust-progress-wrap');
+      const fill = document.getElementById('bust-progress-fill');
+      const txt = document.getElementById('bust-progress-txt');
+      if (!wrap || !fill) return;
+      const pct = Math.max(0, Math.min(100, Math.round((this.bustProgress || 0) * 100)));
+      wrap.classList.toggle('d-none', pct <= 2 || this.wantedStars <= 0);
+      fill.style.width = `${pct}%`;
+      if (txt) txt.textContent = `BUSTING ${pct}%`;
     },
 
     clearRoadblocks() {
@@ -174,9 +313,26 @@ window.KALUPUR = window.KALUPUR || {};
 
       this.chopper = {
         mesh, cone, groundSpot, orbitAngle: 0,
+        hp: 220,
         pos: new THREE.Vector3(K.Player.position.x + 38, 26, K.Player.position.z - 38),
         spotPos: new THREE.Vector3(K.Player.position.x, 0.16, K.Player.position.z)
       };
+    },
+
+    damageChopper(dmg) {
+      if (!this.chopper || this.chopper.hp <= 0) return;
+      this.chopper.hp = Math.max(0, this.chopper.hp - dmg);
+      this.reportCrime(1);
+      if (this.chopper.hp <= 0) {
+        const cp = this.chopper.pos.clone();
+        for (let i = 0; i < 8; i++) K.Physics.spawnDust(cp.x + (Math.random() - 0.5) * 3, cp.y, cp.z + (Math.random() - 0.5) * 3, i % 2 === 0 ? 0xEF4444 : 0x18181B);
+        if (K.AudioFX) K.AudioFX.firecrackerBoom();
+        if (K.Physics) K.Physics.triggerShake(0.65);
+        this.despawnChopper();
+        if (K.UI && K.UI.triggerStuntBonus) K.UI.triggerStuntBonus('CHOPPER DOWNED', 250, 'Air Patrol Forced Back');
+      } else if (this.chopper.hp <= 110 && Math.random() < 0.7) {
+        K.Physics.spawnDust(this.chopper.pos.x, this.chopper.pos.y, this.chopper.pos.z, 0x27272A);
+      }
     },
 
     despawnChopper() {
@@ -194,14 +350,15 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     syncCruiserCount() {
-      const desired = this.wantedStars === 0 ? 0 : Math.min(3, Math.ceil(this.wantedStars / 2));
+      const desired = this.wantedStars === 0 ? 0 : (this.wantedStars === 1 ? 1 : (this.wantedStars === 2 ? 2 : 3));
       while (this.cruisers.length < desired) this.spawnCruiser();
     },
 
     spawnCruiser() {
       const rg = K.RoadGraph;
+      // Spawn closer & faster on roads (22m–68m ahead/nearby instead of 145m away!)
       const best = (rg && rg.ready)
-        ? rg.getBestSpawnOnRoad(K.Player.position, 44, 145, 9.5)
+        ? rg.getBestSpawnOnRoad(K.Player.position, 22, 68, 8.5)
         : { x: 174, z: 75, rotY: 0, edgeId: 0 };
       const spawnY = K.Riverfront ? K.Riverfront.getGroundInfo(best.x, best.z, 6.0).y : 0;
 
@@ -310,7 +467,8 @@ window.KALUPUR = window.KALUPUR || {};
           K.AudioFX.chopperThump();
         }
 
-        const sheltered = (K.Metro && K.Metro.isPlayerUnderground()) || (K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position));
+        if (ch.hp <= 120 && Math.random() < 0.35) K.Physics.spawnDust(ch.pos.x, ch.pos.y, ch.pos.z, 0x27272A);
+        const sheltered = (K.Metro && K.Metro.isPlayerUnderground()) || (K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) || (K.SameerTrading && K.SameerTrading.isInsideShop(K.Player.position)) || (K.MFClinic && K.MFClinic.isInsideClinic(K.Player.position));
         if (!sheltered && Math.hypot(K.Player.position.x - ch.spotPos.x, K.Player.position.z - ch.spotPos.z) < 5.2) {
           this.spotlightHitTime += dt;
           if (this.spotlightHitTime > 2.5 && this.wantedStars < 5) {
@@ -348,9 +506,11 @@ window.KALUPUR = window.KALUPUR || {};
         const rg = K.RoadGraph;
         const distracted = K.Combat && K.Combat.distractionTimer > 0 && K.Combat.distractionPos &&
           Math.hypot(K.Combat.distractionPos.x - pc.position.x, K.Combat.distractionPos.z - pc.position.z) < 75;
-        const aimX = distracted ? K.Combat.distractionPos.x : K.Player.position.x;
-        const aimZ = distracted ? K.Combat.distractionPos.z : K.Player.position.z;
         const distToPlayer = Math.hypot(K.Player.position.x - pc.position.x, K.Player.position.z - pc.position.z);
+        // Lead-Target Intercept: predict moving player trajectory instead of chasing where they were!
+        const leadT = (!distracted && K.Player.speed > 4.0) ? Math.min(1.05, distToPlayer / 30.0) : 0;
+        const aimX = distracted ? K.Combat.distractionPos.x : (K.Player.position.x + (K.Player.vel ? K.Player.vel.x : 0) * leadT);
+        const aimZ = distracted ? K.Combat.distractionPos.z : (K.Player.position.z + (K.Player.vel ? K.Player.vel.z : 0) * leadT);
 
         // HYBRID A* ROAD + DYNAMIC OFF-ROAD PATROL PURSUIT!
         // Cruisers route cleanly via A* roads at long range, then jump curbs onto grass, promenades & desert sand to chase off-road players!
@@ -504,14 +664,34 @@ window.KALUPUR = window.KALUPUR || {};
           const col = pc.hp <= 0 ? (Math.random() < 0.28 ? 0xEF4444 : 0x18181B) : (pc.hp <= 35 ? 0x27272A : 0x94A3B8);
           K.Physics.spawnDust(pc.position.x + fx * 1.25, (pc.position.y || 0) + 0.88, pc.position.z + fz * 1.25, col);
         }
-        const hpScale = pc.hp <= 0 ? 0.0 : (pc.hp <= 35 ? 0.65 : (pc.hp <= 65 ? 0.88 : 1.0));
-        const chaseSpeed = Math.min(27, 15.5 + this.wantedStars * 2.1) * (offRoadMode ? 0.74 : 1.0) * hpScale;
-        const turnSlow = Math.max(0.45, 1.0 - Math.abs(diff) * 0.52);
-        let desiredSpd = pc.hp <= 0 ? 0 : (reversingOut ? -5.2 : (holdAtRoadCurb ? 0 : (distToNav < 4.5 ? 5.5 : chaseSpeed * turnSlow)));
-        if (distToPlayer < 4.2 && !holdAtRoadCurb && !reversingOut && pc.hp > 0) desiredSpd = Math.min(desiredSpd, 4.5);
+        const hpScale = pc.hp <= 0 ? 0.0 : (pc.hp <= 35 ? 0.68 : (pc.hp <= 65 ? 0.90 : 1.0));
+        const chaseSpeed = Math.min(33, 20.5 + this.wantedStars * 2.5) * (offRoadMode ? 0.78 : 1.0) * hpScale;
+        const turnSlow = Math.max(0.52, 1.0 - Math.abs(diff) * 0.45);
+        // Stop cleanly ~10m away ONLY if player is on foot so officers jump out with dandas; ram/PIT moving cars!
+        const dismountStop = (!K.Player.currentVehicle && distToPlayer < 11.5 && pc.hp > 0);
+        let desiredSpd = pc.hp <= 0 ? 0 : (reversingOut ? -6.2 : ((holdAtRoadCurb || dismountStop) ? 0 : chaseSpeed * turnSlow));
+        if (K.Player.currentVehicle && distToPlayer < 5.2 && K.Player.speed < 3.0 && !reversingOut && pc.hp > 0) {
+          desiredSpd = Math.min(desiredSpd, 6.5);
+        }
 
-        pc.vel.x += (Math.sin(pc.rotationY) * desiredSpd - pc.vel.x) * Math.min(1, dt * 4.2);
-        pc.vel.z += (Math.cos(pc.rotationY) * desiredSpd - pc.vel.z) * Math.min(1, dt * 4.2);
+        // Responsive cruiser acceleration & real spring-damper roll/pitch physics
+        pc.vel.x += (Math.sin(pc.rotationY) * desiredSpd - pc.vel.x) * Math.min(1, dt * 7.2);
+        pc.vel.z += (Math.cos(pc.rotationY) * desiredSpd - pc.vel.z) * Math.min(1, dt * 7.2);
+        pc.floodRoll = Math.max(-0.14, Math.min(0.14, (pc.steerAngle || 0) * Math.min(1, Math.hypot(pc.vel.x, pc.vel.z) * 0.05) * 0.16));
+
+        // Deploy On-Foot Danda Patrol Officers when cruiser closes in on foot OR pins a slow/stopped vehicle!
+        pc.deployCd = Math.max(0, (pc.deployCd || 0) - dt);
+        if (pc.hp > 0 && pc.deployCd <= 0 && this.wantedStars > 0) {
+          const shouldDeploy = (!K.Player.currentVehicle && distToPlayer < 19.0) ||
+            (K.Player.currentVehicle && distToPlayer < 12.5 && K.Player.speed < 4.5);
+          if (shouldDeploy) {
+            pc.deployCd = 7.5;
+            const sideX = pc.position.x + Math.cos(pc.rotationY) * 2.1;
+            const sideZ = pc.position.z - Math.sin(pc.rotationY) * 2.1;
+            const armedCop = this.wantedStars >= 3 && (this.officers.length % 2 === 1);
+            this.spawnFootOfficer(sideX, sideZ, armedCop);
+          }
+        }
 
         pc.position.x += pc.vel.x * dt;
         pc.position.z += pc.vel.z * dt;
@@ -542,16 +722,170 @@ window.KALUPUR = window.KALUPUR || {};
 
         const dyPlayer = Math.abs((K.Player.position.y || 0) - (pc.position.y || 0));
         const canBustHere = (pc.hp === undefined || pc.hp > 0) && dyPlayer < 2.4 && !(K.Aviation && K.Aviation.skydiving) && !(K.Metro && K.Metro.isPlayerUnderground()) && !(K.Player.currentVehicle && K.Player.currentVehicle.isTrain);
-        if (this.wantedStars > 0 && canBustHere && distToPlayer < 3.8 && K.Player.speed < 3.2 && this.bustedCooldown <= 0) {
-          this.bustHoldTimer += dt;
-          if (this.bustHoldTimer >= 1.35) {
-            this.bustHoldTimer = 0;
-            this.triggerBusted();
-            return;
-          }
-        } else if (distToPlayer >= 5.0) {
-          this.bustHoldTimer = Math.max(0, this.bustHoldTimer - dt * 0.6);
+        if (this.wantedStars > 0 && canBustHere && distToPlayer < 4.8 && K.Player.speed < 3.8 && this.bustedCooldown <= 0) {
+          pc._pinningPlayer = true;
+        } else {
+          pc._pinningPlayer = false;
         }
+      }
+
+      // =====================================================================
+      // UPDATE ON-FOOT KTR PATROL OFFICERS (SPRINT, DANDA BEATING & ARREST!)
+      // =====================================================================
+      let arrestRate = 0;
+      for (let i = 0; i < this.cruisers.length; i++) {
+        if (this.cruisers[i]._pinningPlayer) arrestRate += 0.58;
+      }
+
+      const canOfficerInteract = this.wantedStars > 0 && this.bustedCooldown <= 0 &&
+        !K.Player.isSwimming &&
+        !(K.Aviation && K.Aviation.skydiving) &&
+        !(K.Superheroes && K.Superheroes.isFlying) &&
+        !(K.Metro && K.Metro.isPlayerUnderground()) &&
+        !(K.Player.currentVehicle && (K.Player.currentVehicle.isTrain || K.Player.currentVehicle.isHelicopter));
+
+      for (let i = this.officers.length - 1; i >= 0; i--) {
+        const o = this.officers[i];
+        if (K.Anime && K.Anime.isFrozenAt(o.pos.x, o.pos.z)) continue;
+
+        // Despawn dead officers ONLY out of sight (or far away) — dead officers NEVER stand back up!
+        const distP = Math.hypot(K.Player.position.x - o.pos.x, K.Player.position.z - o.pos.z);
+        if (distP > 95 || (o.isDead && ((o.deadTimer <= 0 && distP > 24) || o.deadTimer < -12))) {
+          if (K.Perf) K.Perf.disposeObject(o.rig.root); else this.scene.remove(o.rig.root);
+          this.officers.splice(i, 1);
+          continue;
+        }
+
+        // Ragdoll knockdown & dead physics (when punched, hit with bat, shot, or run over!)
+        if (o.isDead || o.knockdownTimer > 0) {
+          K.NPCs.stepKnockdown(o, dt);
+          o.rig.root.position.copy(o.pos);
+          continue;
+        }
+
+        o.swingCooldown = Math.max(0, (o.swingCooldown || 0) - dt);
+        o.swingAnim = Math.max(0, (o.swingAnim || 0) - dt * 3.8);
+        o.shootCooldown = Math.max(0, (o.shootCooldown || 0) - dt);
+
+        const toPx = K.Player.position.x - o.pos.x;
+        const toPz = K.Player.position.z - o.pos.z;
+        let runYaw = Math.atan2(toPx, toPz);
+
+        // Dual-whisker building & water avoidance for sprint pursuit
+        if (distP > 2.4 && K.Physics) {
+          const probe = (ang) => {
+            const px = o.pos.x + Math.sin(ang) * 2.2;
+            const pz = o.pos.z + Math.cos(ang) * 2.2;
+            if (!K.Physics.isSpotClear(px, pz, 0.45, o.pos.y)) return false;
+            const pg = K.Riverfront ? K.Riverfront.getGroundInfo(px, pz, o.pos.y + 0.5) : { y: 0 };
+            const pw = K.Flood ? K.Flood.getWaveHeight(px, pz) : -99;
+            return pw < pg.y + 0.65;
+          };
+          if (!probe(runYaw)) {
+            if (probe(runYaw + 0.65)) runYaw += 0.65;
+            else if (probe(runYaw - 0.65)) runYaw -= 0.65;
+            else runYaw += (i % 2 === 0 ? 1.15 : -1.15);
+          }
+        }
+
+        const wantDist = K.Player.currentVehicle ? 2.4 : 1.45;
+        let spd = 0;
+        if (distP > wantDist) {
+          spd = o.speed;
+          o.vel.x += (Math.sin(runYaw) * spd - o.vel.x) * Math.min(1, dt * 10);
+          o.vel.z += (Math.cos(runYaw) * spd - o.vel.z) * Math.min(1, dt * 10);
+          o.pos.x += o.vel.x * dt;
+          o.pos.z += o.vel.z * dt;
+          if (K.Physics) K.Physics.resolveCircleWorld(o.pos, o.r, o.vel, o.pos.y);
+          o.walkCycle += dt * (1.8 + spd * 1.45);
+        } else {
+          o.vel.multiplyScalar(Math.pow(0.02, dt));
+          runYaw = Math.atan2(toPx, toPz);
+        }
+
+        const og = K.Riverfront ? K.Riverfront.getGroundInfo(o.pos.x, o.pos.z, o.pos.y + 0.6) : { y: 0.125 };
+        o.pos.y += (og.y - o.pos.y) * Math.min(1, dt * 16);
+        o.rig.root.position.copy(o.pos);
+        o.rig.root.rotation.y = runYaw;
+
+        if (K.Characters && K.Characters.applyRealisticGait) {
+          K.Characters.applyRealisticGait(o.rig, o.walkCycle, spd, t + i * 0.5, {
+            blend: spd > 0.3 ? 1 : 0,
+            skipRightArm: o.swingAnim > 0
+          });
+        }
+        // Danda Strike Arm Animation!
+        if (o.swingAnim > 0) {
+          const swingArc = Math.sin(o.swingAnim * Math.PI);
+          o.rig.rightArm.shoulder.rotation.x = -2.45 + swingArc * 1.85;
+          o.rig.rightArm.elbow.rotation.x = -0.35;
+        }
+
+        // 1. DANDA (LATHI) BEATING STRIKE within melee reach!
+        const dyO = Math.abs((K.Player.position.y || 0) - o.pos.y);
+        if (canOfficerInteract && dyO < 2.2 && distP < (K.Player.currentVehicle ? 3.1 : 2.25)) {
+          if (o.swingCooldown <= 0) {
+            o.swingCooldown = 0.82;
+            o.swingAnim = 1.0;
+            if (K.AudioFX && K.AudioFX.dandaWhack) K.AudioFX.dandaWhack();
+            if (K.Player.currentVehicle) {
+              // Banging danda on stopped/slow car cabin!
+              K.Physics.triggerShake(0.28);
+              if (K.UI && K.UI.haptic) K.UI.haptic(20);
+              if (K.UI) K.UI.showToast('KTR Officer banging danda on your door! Step on the GAS or get BUSTED!');
+            } else {
+              // Direct Danda Hit on Player -> Damage + Physical Knockback + Brief Stagger Slow!
+              const nx = toPx / (distP || 1), nz = toPz / (distP || 1);
+              K.Player.vel.x += nx * 5.8;
+              K.Player.vel.z += nz * 5.8;
+              K.Player.staggerTimer = Math.max(K.Player.staggerTimer || 0, 0.65);
+              if (K.Combat) K.Combat.takeDamage(12 + Math.min(4, this.wantedStars), 'Beaten with KTR Patrol danda!');
+              if (K.Physics) {
+                K.Physics.triggerShake(0.45);
+                K.Physics.spawnDust(K.Player.position.x, K.Player.position.y + 1.1, K.Player.position.z, 0xF59E0B);
+              }
+              if (K.UI && K.UI.haptic) K.UI.haptic([24, 18, 28]);
+            }
+          }
+          // Arrest progress climbs fast while officer is right on top of you (especially when staggered!)
+          const isPinnedVeh = K.Player.currentVehicle && K.Player.speed < 3.8;
+          if (!K.Player.currentVehicle || isPinnedVeh) {
+            const staggerBoost = (K.Player.staggerTimer && K.Player.staggerTimer > 0) ? 1.45 : 1.0;
+            arrestRate += 0.72 * staggerBoost;
+          }
+        }
+
+        // 2. 3★+ ARMED PATROL OFFICER SUPPRESSION SHOTS (11m–26m, blocked by walls & cars!)
+        if (o.armed && canOfficerInteract && dyO < 3.5 && distP > 10.5 && distP < 26.5 && o.shootCooldown <= 0 && K.Weapons) {
+          o.shootCooldown = 1.65 + Math.random() * 0.75;
+          const muzzle = new THREE.Vector3(o.pos.x, o.pos.y + 1.38, o.pos.z);
+          const aim = new THREE.Vector3(
+            K.Player.position.x - muzzle.x + (Math.random() - 0.5) * 1.1,
+            (K.Player.position.y + 1.15) - muzzle.y,
+            K.Player.position.z - muzzle.z + (Math.random() - 0.5) * 1.1
+          ).normalize();
+          K.Weapons.spawnEnemyBullet(muzzle, aim, 10);
+          if (K.AudioFX && K.AudioFX.gunshot) K.AudioFX.gunshot('pistol');
+          o.swingAnim = 0.45;
+        }
+      }
+
+      // Accumulate or Decay Live Arrest Progress Bar!
+      if (arrestRate > 0 && this.wantedStars > 0 && this.bustedCooldown <= 0) {
+        this.bustHoldTimer += dt * arrestRate;
+        this.bustProgress = Math.min(1, this.bustHoldTimer / 1.45);
+        this.syncBustUI();
+        if (this.bustHoldTimer >= 1.45) {
+          this.bustHoldTimer = 0;
+          this.bustProgress = 0;
+          this.syncBustUI();
+          this.triggerBusted();
+          return;
+        }
+      } else if (this.bustHoldTimer > 0) {
+        this.bustHoldTimer = Math.max(0, this.bustHoldTimer - dt * 0.75);
+        this.bustProgress = Math.min(1, this.bustHoldTimer / 1.45);
+        this.syncBustUI();
       }
     },
 
@@ -613,7 +947,9 @@ window.KALUPUR = window.KALUPUR || {};
       const fine = Math.min(K.Player.cash, 150);
       K.Player.cash -= fine;
       if (K.StreetView && K.StreetView.cancelAutopilot) K.StreetView.cancelAutopilot();
+      if (K.UI && K.UI.touchInput) K.UI.touchInput.fire = false;
       if (K.Player.currentVehicle) K.Player.toggleVehicle();
+      if (K.Weapons) K.Weapons.syncHUD();
       this.clearWanted();
       if (K.Missions && K.Missions.activeMission) K.Missions.failMission('You were caught by KTR Rixa Patrol!');
       const spot = this.pickNextRespawnSpot();

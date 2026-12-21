@@ -4,6 +4,14 @@ window.KALUPUR = window.KALUPUR || {};
   'use strict';
 
   const HERO_ROSTER = [
+    // === FORMULA 1 WORLD CHAMPION (1) ===
+    {
+      id: 'max_verstappen', name: 'Max Verstappen #3', universe: 'F1', area: 'Kalupur Tower Chowk',
+      x: -20.2, z: -55.2, scale: 1.02, speedMult: 1.38, jumpMult: 1.25, canFly: false,
+      skin: '#f1c27d', shirt: '#0E296B', pants: '#0B1A44', hair: '#C8A165', accent: '#FACC15',
+      powerName: 'Summon RB22 #3', powerType: 'f1_summon', powerColor: 0xE11D48,
+      quote: 'Simply lovely! Let’s push the RB22 #3 through Kalupur in Straight Mode!'
+    },
     // === MARVEL HEROES (14) ===
     {
       id: 'ironman', name: 'Iron Man', universe: 'Marvel', area: 'Kalupur Tower',
@@ -167,7 +175,57 @@ window.KALUPUR = window.KALUPUR || {};
     }
 
     // Hero-Specific Signature Props, Emblems & Armor Details
-    if (hero.id === 'ironman') {
+    if (hero.id === 'max_verstappen') {
+      // 2026 Oracle Red Bull Racing Race Suit + White/Blue/Red/Gold Max Verstappen #3 Helmet!
+      const suitBlue = new THREE.MeshStandardMaterial({ color: 0x0E296B, roughness: 0.34, metalness: 0.25 });
+      const suitRed = new THREE.MeshStandardMaterial({ color: 0xE11D48, roughness: 0.32 });
+      const suitYel = new THREE.MeshStandardMaterial({ color: 0xFACC15, roughness: 0.30 });
+      const helmWhite = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.14, metalness: 0.45 });
+      const visorGold = new THREE.MeshStandardMaterial({ color: 0xF59E0B, roughness: 0.08, metalness: 0.94, envMapIntensity: 1.6 });
+      const carbonH = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.35, metalness: 0.65 });
+
+      // Red Bull Racing side torso piping & yellow shoulder flashes
+      [-0.21, 0.21].forEach((sx) => {
+        const pipe = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.46, 0.14), suitRed);
+        pipe.position.set(sx, 1.28, 0); body.add(pipe);
+        const shFlash = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.04, 0.16), suitYel);
+        shFlash.position.set(sx * 1.15, 1.54, 0); body.add(shFlash);
+      });
+
+      // Chest & Back Red Bull Racing #3 Print
+      const chestTex = K.Textures.makeCanvasTexture(128, 128, (ctx, W, H) => {
+        ctx.fillStyle = '#0E296B'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#FACC15';
+        ctx.beginPath(); ctx.arc(W / 2, 34, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#E11D48'; ctx.fillRect(14, 30, W - 28, 10);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 50px "Space Grotesk", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('3', W / 2, 86);
+      }, 'max_verstappen_suit_3');
+      const chestBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.26), new THREE.MeshBasicMaterial({ map: chestTex }));
+      chestBadge.position.set(0, 1.37, 0.175); body.add(chestBadge);
+      const backBadge = chestBadge.clone();
+      backBadge.position.set(0, 1.37, -0.175); backBadge.rotation.y = Math.PI; body.add(backBadge);
+
+      // Carbon HANS Device Collar around neck
+      const hans = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.028, 8, 14), carbonH);
+      hans.rotation.x = Math.PI / 2 + 0.15; hans.position.set(0, 1.56, 0.01); body.add(hans);
+
+      // Authentic Sculpted Max Verstappen 2026 Racing Helmet (White Shell + Red/Blue Geometric Sides + Gold Lion Crown + Gold Visor!)
+      const hShell = new THREE.Mesh(new THREE.SphereGeometry(0.152, 16, 14), helmWhite);
+      hShell.scale.set(0.98, 1.02, 1.12); hShell.position.set(0, 0.02, 0.005); hShell.castShadow = true; rig.headGrp.add(hShell);
+      const chinBar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.095, 0.14), suitBlue);
+      chinBar.position.set(0, -0.055, 0.095); rig.headGrp.add(chinBar);
+      const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.148, 0.088, 16, 1, true, -Math.PI * 0.36, Math.PI * 0.72), visorGold);
+      visor.position.set(0, 0.022, 0.028); rig.headGrp.add(visor);
+      const visorStrip = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.024, 0.03), suitRed);
+      visorStrip.position.set(0, 0.072, 0.148); rig.headGrp.add(visorStrip);
+      const lionCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.022, 12), suitYel);
+      lionCrown.position.set(0, 0.168, 0.0); rig.headGrp.add(lionCrown);
+      const rearSpoiler = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.04, 0.07), suitRed);
+      rearSpoiler.position.set(0, 0.06, -0.155); rearSpoiler.rotation.x = 0.25; rig.headGrp.add(rearSpoiler);
+    } else if (hero.id === 'ironman') {
       const arc = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 12), new THREE.MeshBasicMaterial({ color: 0x38BDF8 }));
       arc.rotation.x = Math.PI / 2; arc.position.set(0, 1.34, 0.17); body.add(arc);
       const helm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.24), goldMat);
@@ -457,7 +515,7 @@ window.KALUPUR = window.KALUPUR || {};
       const mBtn = document.getElementById('t-hero-power');
       if (pill) {
         pill.classList.toggle('d-none', !hero);
-        if (hero) pill.textContent = `${hero.universe === 'DC' ? '★' : '⚡'} ${hero.name}`;
+        if (hero) pill.textContent = hero.name;
       }
       if (pBtn) {
         pBtn.classList.toggle('d-none', !hero);
@@ -494,6 +552,33 @@ window.KALUPUR = window.KALUPUR || {};
       const pPos = K.Player.position;
       const yaw = K.Player.rotationY;
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
+
+      if (hero.powerType === 'f1_summon') {
+        // Max Verstappen Signature [Z]: Summon Red Bull RB22 #3 right beside him (repaired & 100% ERS!)
+        const activeCity = K.World ? K.World.activeCity : 'ahmedabad';
+        const activeRoot = (K.World && K.World.getActiveRoot) ? K.World.getActiveRoot() : this.scene;
+        const tmp = { x: pPos.x + fx * 4.8, z: pPos.z + fz * 4.8 };
+        if (K.Physics) K.Physics.resolveCircleWorld(tmp, 1.8, null, pPos.y);
+        const gi = K.Riverfront ? K.Riverfront.getGroundInfo(tmp.x, tmp.z, pPos.y + 0.5) : { y: 0.125 };
+        let f1 = (K.Player.vehicles || []).find((v) => v.type === 'F1 Car');
+        if (!f1) {
+          K.Player.spawnAnyVehicle('F1 Car');
+          f1 = (K.Player.vehicles || []).find((v) => v.type === 'F1 Car');
+        } else {
+          if (f1.mesh && activeRoot && f1.mesh.parent !== activeRoot) activeRoot.add(f1.mesh);
+          f1.city = activeCity;
+          f1.position.set(tmp.x, gi.y, tmp.z);
+          f1.vel.set(0, 0, 0); f1.vy = 0; f1.rotationY = yaw;
+          if (K.Physics && K.Physics.repairVehicle) K.Physics.repairVehicle(f1);
+          f1.ersBattery = 100;
+          if (f1.mesh) { f1.mesh.position.set(tmp.x, gi.y, tmp.z); f1.mesh.rotation.set(0, yaw, 0, 'YXZ'); }
+        }
+        if (f1) f1.ersBattery = 100;
+        this.spawnPulseRing(new THREE.Vector3(tmp.x, gi.y, tmp.z), 0xE11D48, 6.5);
+        if (K.AudioFX) K.AudioFX.missionComplete();
+        K.UI.showToast('Max Verstappen: Red Bull RB22 #3 ready with 100% ERS! Press E / RIDE!');
+        return;
+      }
 
       if (hero.powerType === 'size') {
         // Ant-Man Size-Shift: Normal -> Giant-Man (2.4x) -> Tiny (0.38x)
@@ -650,13 +735,11 @@ window.KALUPUR = window.KALUPUR || {};
         ? (K.Dubai && K.Dubai.citizens ? K.Dubai.citizens : [])
         : K.NPCs.ambientList.concat(K.Crowds ? K.Crowds.citizens : []);
       pedPool.forEach((hum) => {
+        if (hum.isDead) return;
         const dx = hum.pos.x - origin.x, dz = hum.pos.z - origin.z;
         const d = Math.hypot(dx, dz);
         if (d < radius && hum.knockdownTimer <= 0) {
-          hum.knockdownTimer = 5.0;
-          hum.vel.set((dx / (d || 1)) * 12, 0, (dz / (d || 1)) * 12);
-          hum.vy = 6.2; hum.tumbleSpeed = 10;
-          K.Physics.spawnCashDrop(hum.pos.x, hum.pos.z, 35);
+          K.NPCs.applyDamage(hum, 110, dx / (d || 1), dz / (d || 1), 12, 6.2, 10, { lethal: true, cash: 35 });
         }
       });
 
@@ -687,6 +770,7 @@ window.KALUPUR = window.KALUPUR || {};
         if (activeHero.canFly) {
           const climb = !!(keys['Space'] || touchInput.jump);
           const descend = !!(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.flyDown || (touchInput.sprintToggle && !this.isFlying));
+          const wasFlying = this.isFlying;
           if (climb && K.Player.position.y > 0.4) this.isFlying = true;
           if (this.isFlying) {
             if (climb) K.Player.vy = 11.5;
@@ -695,7 +779,7 @@ window.KALUPUR = window.KALUPUR || {};
 
             const gFly = K.Riverfront ? K.Riverfront.getGroundInfo(K.Player.position.x, K.Player.position.z, K.Player.position.y).y : 0;
             const minFlyY = Math.max(-10.5, gFly);
-            const maxHeroY = (K.World && K.World.isDubai()) ? 185 : 72;
+            const maxHeroY = (K.World && K.World.isDubai()) ? 290 : 72;
             K.Player.position.y = Math.max(minFlyY, Math.min(maxHeroY, K.Player.position.y + K.Player.vy * dt));
             if (K.Player.position.y <= minFlyY + 0.06 && descend) {
               K.Player.position.y = minFlyY; K.Player.vy = 0; K.Player.isGrounded = true; this.isFlying = false;
@@ -704,6 +788,10 @@ window.KALUPUR = window.KALUPUR || {};
             if (Math.random() < 0.55) {
               K.Physics.spawnDust(K.Player.position.x, K.Player.position.y + 0.3, K.Player.position.z, activeHero.powerColor);
             }
+          }
+          if (wasFlying !== this.isFlying) {
+            if (this.isFlying && K.UI && K.UI.touchInput) K.UI.touchInput.fire = false;
+            if (K.Weapons) { K.Weapons.syncHeldMeshes(); K.Weapons.syncHUD(); }
           }
         }
         if (K.Player.rig && K.Player.rig.capePivot) {

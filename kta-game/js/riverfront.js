@@ -129,6 +129,14 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
 
+      // 1B. Check North (z=-176) & South (z=232) Sabarmati Border Railway Bridges!
+      if (x >= -456 && x <= -244 && (Math.abs(z + 176) <= 4.4 || Math.abs(z - 232) <= 4.4) && K.Map && K.Map.getRailBridgeHeight) {
+        const railY = K.Map.getRailBridgeHeight(x, z);
+        if (currentY >= railY - 1.65) {
+          return { y: railY, slopeX: 0, slopeZ: 0, surface: 'rail_bridge' };
+        }
+      }
+
       // 2. Check Gandhi–Riverfront Road Bridge (Overpass at z = 146)
       if (x >= ATAL_CX - ROAD_BR_HALF_SPAN - 1 && x <= ATAL_CX + ROAD_BR_HALF_SPAN + 1) {
         if (Math.abs(z - ROAD_BR_Z) <= ROAD_BR_HALF_W + 0.35) {

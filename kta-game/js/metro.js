@@ -427,8 +427,6 @@ window.KALUPUR = window.KALUPUR || {};
       K.Player.position.set(METRO_X - 2.0, METRO_FLOOR_Y, st.z);
       K.Player.vel.set(0, 0, 0);
       if (K.Player.rig) K.Player.rig.root.position.copy(K.Player.position);
-      K.Cat.position.set(METRO_X - 3.2, METRO_FLOOR_Y, st.z - 1.2);
-      K.Cat.mesh.position.copy(K.Cat.position);
       K.UI.showToast(`Arrived at Underground ${st.name} (Blue Line)! Board 3-Car Metro [E]!`);
     },
 

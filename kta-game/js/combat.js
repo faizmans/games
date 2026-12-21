@@ -47,6 +47,9 @@ window.KALUPUR = window.KALUPUR || {};
 
     setGadget(name) {
       this.activeGadget = name;
+      if (K.Weapons && (name === 'fists' || name === 'bat')) {
+        K.Weapons.equip(null, true);
+      }
       if (K.Player.cricketBat) {
         K.Player.cricketBat.visible = (name === 'bat');
       }
@@ -54,6 +57,7 @@ window.KALUPUR = window.KALUPUR || {};
       const bBtn = document.getElementById('gadget-bat-btn');
       if (fBtn) fBtn.classList.toggle('active', name === 'fists');
       if (bBtn) bBtn.classList.toggle('active', name === 'bat');
+      if (K.Weapons) K.Weapons.syncHUD();
       K.UI.showToast(name === 'bat' ? 'Equipped Cricket Bat! Press Q to smash stalls & glass!' : 'Equipped Fists');
     },
 
@@ -86,7 +90,9 @@ window.KALUPUR = window.KALUPUR || {};
 
     triggerWasted(reason) {
       if (this.droneActive) this.toggleDrone(false);
+      if (K.UI && K.UI.touchInput) K.UI.touchInput.fire = false;
       if (K.Player.currentVehicle) K.Player.toggleVehicle();
+      if (K.Weapons) K.Weapons.syncHUD();
       if (K.Multiplayer && K.Multiplayer.ridingAsPassenger) K.Multiplayer.exitPassenger();
       K.PoliceSystem.clearWanted();
       if (K.Missions && K.Missions.activeMission) K.Missions.failMission('You were WASTED!');
@@ -97,7 +103,7 @@ window.KALUPUR = window.KALUPUR || {};
       if (desc) {
         desc.textContent = inDubai
           ? `${reason} Discharged from Dubai Healthcare Boulevard Clinic. Medical bill: ₹${bill}`
-          : `${reason} Discharged from Civil Hospital Outpost. Medical bill: ₹${bill}`;
+          : `${reason} Treated by Doctor & Compounder at MF Clinic (Kalupur Tower). Bill: ₹${bill}`;
       }
       if (K.UI && K.UI.haptic) K.UI.haptic([35, 30, 50]);
       document.getElementById('wasted-overlay').classList.remove('d-none');
@@ -110,13 +116,12 @@ window.KALUPUR = window.KALUPUR || {};
       const inDubai = !!(K.World && K.World.isDubai());
       const sp = inDubai
         ? (K.DUBAI_SPAWN_POINTS['Burj Khalifa'] || { x: 52, z: 4 })
-        : K.SPAWN_POINTS['Civil Hospital'];
+        : (K.SPAWN_POINTS['MF Clinic (Kalupur Tower)'] || K.SPAWN_POINTS['Civil Hospital']);
       K.Player.teleport(sp.x, sp.z);
-      K.Cat.callToPlayer(K.Player.position);
       K.UI.saveGame();
       K.UI.showToast(inDubai
         ? 'Discharged at Burj Khalifa Medical Plaza — Full Health restored!'
-        : 'Discharged from Civil Hospital Relief Outpost — Full Health restored!');
+        : 'Treated & discharged at MF Clinic (Kalupur Tower) — Full Health restored!');
     },
 
     // Throw Sutli Bomb / Firecracker Distraction to Lure Police Away!
@@ -219,8 +224,8 @@ window.KALUPUR = window.KALUPUR || {};
         K.UI.showToast('Step outside the Underground Metro to fly the Mini-Drone!');
         return;
       }
-      if (next && K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) {
-        K.UI.showToast('Step outside ZYRAC Studio doors to launch the Mini-Drone!');
+      if (next && ((K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) || (K.SameerTrading && K.SameerTrading.isInsideShop(K.Player.position)) || (K.MFClinic && K.MFClinic.isInsideClinic(K.Player.position)))) {
+        K.UI.showToast('Step outside into the open air to launch the Mini-Drone!');
         return;
       }
       this.droneActive = next;

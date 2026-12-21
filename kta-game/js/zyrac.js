@@ -477,6 +477,7 @@ window.KALUPUR = window.KALUPUR || {};
       K.Physics.addStaticBox(x, z + 5.8, 16.0, 0.8);       // South Wall
       K.Physics.addStaticBox(x - 7.8, z - 4.1, 0.8, 3.8);  // West Front North Wing
       K.Physics.addStaticBox(x - 7.8, z + 4.1, 0.8, 3.8);  // West Front South Wing
+      if (K.Physics.addVehicleOnlyBox) K.Physics.addVehicleOnlyBox(x - 7.8, z, 0.8, 4.6, 4.6); // Keep vehicles outside glass doors!
     },
 
     // Rooftop Helipad Surface Elevation Query!
@@ -605,8 +606,6 @@ window.KALUPUR = window.KALUPUR || {};
       K.Player.vel.set(0, 0, 0);
       K.Player.vy = 0;
       if (K.Player.rig) K.Player.rig.root.position.copy(K.Player.position);
-      K.Cat.position.set(this.hqPos.x + 3.5, destY, this.hqPos.z + 3.6);
-      K.Cat.mesh.position.copy(K.Cat.position);
       K.AudioFX.fountainChime();
       K.UI.showToast(goingUp
         ? 'Arrived on ZYRAC HQ Rooftop Helipad! Press E to fly ZYRAC Air-1 Chopper!'

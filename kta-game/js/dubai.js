@@ -7,9 +7,23 @@ window.KALUPUR = window.KALUPUR || {};
   const SEA_BED_Y = -4.2;
   const METRO_X = -12;
   const METRO_Y = 7.5;
-  const BURJ_X = 82;
+  const BURJ_X = 88;
   const BURJ_Z = 4;
-  const BURJ_DECK_Y = 112.0;
+  // 3 Walkable Real Burj Khalifa Observation Decks (Scaling 828m tower -> 238m spire!)
+  const BURJ_L124_Y = 128.0; // Level 124/125 "At The Top" (452m real)
+  const BURJ_L148_Y = 160.0; // Level 148 "SKY Deck" (555m real)
+  const BURJ_L154_Y = 198.0; // Level 154 "The Lounge & Spire Summit" (585m+ real, right below 40m spire to 238m!)
+  const BURJ_DECK_Y = BURJ_L154_Y;
+
+  // New Iconic Real Dubai Landmarks Constants
+  const MOTF_X = -42;
+  const MOTF_Z = -128;
+  const BAA_X = -295;
+  const BAA_Z = -185;
+  const BAA_HELI_Y = 66.0;   // Landable Burj Al Arab Cantilevered Helipad!
+  const FRAME_X = 125;
+  const FRAME_Z = -345;
+  const FRAME_BRIDGE_Y = 84.0; // Walkable 84m Glass Sky-Bridge atop Dubai Frame!
 
   const BURJ_LED_MODES = [
     { id: 'uae', name: 'UAE Heritage', colors: [0xEF4444, 0x22C55E, 0xF8FAFC, 0x18181B] },
@@ -115,7 +129,10 @@ window.KALUPUR = window.KALUPUR || {};
       this.buildTerrainSeaAndBeaches(dubaiRoot);
       this.buildDubaiRoads(dubaiRoot);
       this.buildBurjKhalifaAndFountain(dubaiRoot);
+      this.buildDubaiMallAndValet(dubaiRoot);
       this.buildMuseumOfTheFutureAndSkyline(dubaiRoot);
+      this.buildBurjAlArabIsland(dubaiRoot);
+      this.buildDubaiFrameZabeel(dubaiRoot);
       this.buildElevatedDubaiMetro(dubaiRoot);
       this.buildPalmJumeirahAndArchHotel(dubaiRoot);
       this.buildMarinaJBRAndAinWheel(dubaiRoot);
@@ -123,6 +140,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.buildDxbAirportTerminal(dubaiRoot);
       this.spawnDubaiVehiclesAndTraffic(dubaiRoot);
       this.spawnDubaiCrowds(dubaiRoot);
+      if (K.DubaiLife) K.DubaiLife.build(dubaiRoot);
     },
 
     // 1. Coastal Peninsula Ground, Golden JBR Sand Beach, Rolling Desert Rim Dunes & Arabian Gulf Water!
@@ -141,11 +159,11 @@ window.KALUPUR = window.KALUPUR || {};
       urbanTex.repeat.set(18, 26);
 
       const mainGround = new THREE.Mesh(
-        new THREE.PlaneGeometry(372, 630),
+        new THREE.PlaneGeometry(460, 920),
         new THREE.MeshStandardMaterial({ map: urbanTex, roughness: 0.88 })
       );
       mainGround.rotation.x = -Math.PI / 2;
-      mainGround.position.set(74, 0, 0);
+      mainGround.position.set(112, 0, 0);
       mainGround.receiveShadow = true;
       g.add(mainGround);
 
@@ -161,29 +179,29 @@ window.KALUPUR = window.KALUPUR || {};
       sandTex.repeat.set(6, 16);
       const sandMat = new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.94 });
 
-      // JBR Golden Sand Beach Strip along West Coast (x ∈ [-134, -96], z ∈ [18, 255])
-      const jbrBeach = new THREE.Mesh(new THREE.BoxGeometry(38, 0.35, 238), sandMat);
-      jbrBeach.position.set(-115, -0.08, 136); jbrBeach.receiveShadow = true; g.add(jbrBeach);
+      // Extended JBR & Jumeirah Golden Sand Beach Strip along West Coast (x ∈ [-134, -96], z ∈ [-190, 355])
+      const jbrBeach = new THREE.Mesh(new THREE.BoxGeometry(38, 0.35, 545), sandMat);
+      jbrBeach.position.set(-115, -0.08, 82); jbrBeach.receiveShadow = true; g.add(jbrBeach);
 
-      // Eastern Arabian Desert Rim Dunes (x ∈ [255, 375], rolling analytical dune height!)
-      const duneGeo = new THREE.PlaneGeometry(130, 620, 14, 34);
+      // Massive Eastern Al Qudra Arabian Desert Dunes (x ∈ [330, 580], rolling analytical dune height!)
+      const duneGeo = new THREE.PlaneGeometry(250, 920, 18, 42);
       duneGeo.rotateX(-Math.PI / 2);
       const dPos = duneGeo.attributes.position;
       for (let i = 0; i < dPos.count; i++) {
-        const wx = dPos.getX(i) + 318;
+        const wx = dPos.getX(i) + 455;
         const wz = dPos.getZ(i);
         dPos.setY(i, this.getDesertDuneHeight(wx, wz));
       }
       duneGeo.computeVertexNormals();
       const dunes = new THREE.Mesh(duneGeo, sandMat);
-      dunes.position.set(318, 0, 0);
+      dunes.position.set(455, 0, 0);
       dunes.receiveShadow = true;
       g.add(dunes);
 
-      // Turquoise Arabian Gulf Sea Surface (West of Coastline x ∈ [-400, -110])
-      const segX = K.IS_MOBILE ? 22 : 34;
-      const segZ = K.IS_MOBILE ? 34 : 56;
-      const sGeo = new THREE.PlaneGeometry(310, 660, segX, segZ);
+      // Vast Turquoise Arabian Gulf Sea Surface (West of Coastline x ∈ [-560, -110], z ∈ [-470, 470])
+      const segX = K.IS_MOBILE ? 24 : 38;
+      const segZ = K.IS_MOBILE ? 36 : 58;
+      const sGeo = new THREE.PlaneGeometry(460, 940, segX, segZ);
       sGeo.rotateX(-Math.PI / 2);
       const seaTex = T.makeCanvasTexture(256, 256, (ctx, W, H) => {
         const grd = ctx.createLinearGradient(0, 0, W, H);
@@ -204,7 +222,7 @@ window.KALUPUR = window.KALUPUR || {};
         map: seaTex, color: 0x14B8A6, roughness: 0.12, metalness: 0.52, transparent: true, opacity: 0.88
       });
       const seaMesh = new THREE.Mesh(sGeo, sMat);
-      seaMesh.position.set(-264, 0, 0);
+      seaMesh.position.set(-340, 0, 0);
       seaMesh.receiveShadow = true;
       g.add(seaMesh);
 
@@ -215,9 +233,11 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     getDesertDuneHeight(x, z) {
-      if (x <= 258) return 0;
-      const blend = Math.min(1, (x - 258) / 28);
-      return blend * (1.8 + Math.sin(x * 0.055 + z * 0.03) * 1.45 + Math.cos(z * 0.045 - x * 0.025) * 1.15);
+      // Keep Al Qudra Desert Highway (z ≈ 265) flat & drivable while surrounding dunes roll dramatically!
+      if (x <= 332) return 0;
+      const hwyFlat = Math.min(1, Math.max(0, (Math.abs(z - 265) - 11) / 16));
+      const blend = Math.min(1, (x - 332) / 34) * hwyFlat;
+      return blend * (2.6 + Math.sin(x * 0.045 + z * 0.025) * 2.1 + Math.cos(z * 0.038 - x * 0.022) * 1.6);
     },
 
     // 2. Smooth Dubai 6-Lane Superhighway & Boulevard Asphalt Network
@@ -240,7 +260,7 @@ window.KALUPUR = window.KALUPUR || {};
           const ang = Math.atan2(dx, dz);
           const mx = (x1 + x2) * 0.5, mz = (z1 + z2) * 0.5;
           segIdx++;
-          const isPalmCauseway = rd.name.includes('Palm') && mx < -110;
+          const isPalmCauseway = (rd.name.includes('Palm') || rd.name.includes('Burj Al Arab')) && mx < -110;
           const yBase = isPalmCauseway ? 0.24 : 0.115 + (segIdx % 10) * 0.0003;
 
           // Concrete causeway deck if over water, sidewalk slab if on land
@@ -316,95 +336,143 @@ window.KALUPUR = window.KALUPUR || {};
       const bGrp = new THREE.Group();
       bGrp.position.set(BURJ_X, 0, BURJ_Z);
 
-      const glassTex = T.makeCanvasTexture(256, 512, (ctx, W, H) => {
+      // Authentic Reflective Silver-Blue Aluminum Curtain Wall + Horizontal Mechanical Floor Bands!
+      const glassTex = T.makeCanvasTexture(512, 512, (ctx, W, H) => {
         const grd = ctx.createLinearGradient(0, 0, W, H);
-        grd.addColorStop(0, '#94A3B8');
-        grd.addColorStop(0.5, '#334155');
-        grd.addColorStop(1, '#64748B');
+        grd.addColorStop(0, '#D8E8F4');
+        grd.addColorStop(0.45, '#5B7A96');
+        grd.addColorStop(0.8, '#8BA9C4');
+        grd.addColorStop(1, '#3E556B');
         ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
-        ctx.strokeStyle = 'rgba(224, 242, 254, 0.35)'; ctx.lineWidth = 2;
-        for (let x = 0; x < W; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)'; ctx.lineWidth = 3;
-        for (let y = 0; y < H; y += 22) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-      }, 'dxb_burj_facade');
+        // Fine Stainless Vertical Tubular Fins (Signature Burj Khalifa Glint!)
+        ctx.strokeStyle = 'rgba(241, 245, 249, 0.55)'; ctx.lineWidth = 2;
+        for (let x = 0; x < W; x += 18) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        // Crisp Horizontal Floor Spandrels
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)'; ctx.lineWidth = 2;
+        for (let y = 0; y < H; y += 16) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+        // Mechanical Equipment Floor Dark Louver Band
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.fillRect(0, H * 0.48, W, 14);
+      }, 'dxb_burj_facade_v38');
       glassTex.wrapS = glassTex.wrapT = THREE.RepeatWrapping;
-      glassTex.repeat.set(2, 4);
+      glassTex.repeat.set(3, 6);
 
       const burjMat = new THREE.MeshStandardMaterial({
-        map: glassTex, color: 0xB8D8EE, roughness: 0.14, metalness: 0.86, envMapIntensity: 1.5
+        map: glassTex, color: 0xD2E6F5, roughness: 0.11, metalness: 0.88, envMapIntensity: 1.65
       });
-      const spireMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, metalness: 0.92, roughness: 0.18 });
+      const steelTrim = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, metalness: 0.94, roughness: 0.14 });
+      const deckFloorMat = new THREE.MeshStandardMaterial({ color: 0x181B22, metalness: 0.48, roughness: 0.35 });
+      const glassRailMat = new THREE.MeshStandardMaterial({ color: 0xBAE6FD, roughness: 0.08, metalness: 0.82, transparent: true, opacity: 0.34 });
+      const loungeGold = new THREE.MeshStandardMaterial({ color: 0xD4B475, metalness: 0.72, roughness: 0.25 });
 
-      // Central Hexagonal Core + 3 Spiraling Y-Shaped Setback Wings (Hymenocallis Flower Geometry!)
+      // Grand Stone Podium Base
+      const podium = new THREE.Mesh(new THREE.CylinderGeometry(18.5, 20.5, 4.2, 12), steelTrim);
+      podium.position.y = 2.1; podium.receiveShadow = true; bGrp.add(podium);
+
+      // Central Hexagonal Buttressed Core (7 Tapered Tiers Rising All the Way to y = 200m!)
       const coreTiers = [
-        { r: 7.4, h: 42, y: 21 },
-        { r: 5.8, h: 36, y: 60 },
-        { r: 4.3, h: 34, y: 95 },
-        { r: 2.9, h: 26, y: 125 },
-        { r: 1.7, h: 16, y: 146 }
+        { r: 8.2, h: 40, y: 20 },
+        { r: 6.9, h: 36, y: 58 },
+        { r: 5.6, h: 34, y: 93 },
+        { r: 4.5, h: 30, y: 125 },
+        { r: 3.4, h: 26, y: 153 },
+        { r: 2.4, h: 22, y: 177 },
+        { r: 1.6, h: 14, y: 195 }
       ];
       coreTiers.forEach((tr) => {
-        const c = new THREE.Mesh(new THREE.CylinderGeometry(tr.r * 0.92, tr.r, tr.h, 6), burjMat);
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(tr.r * 0.93, tr.r, tr.h, 6), burjMat);
         c.position.y = tr.y; c.castShadow = true; bGrp.add(c);
       });
 
-      // 3 Radial Y-Wings with Iconic Staggered Spiral Setbacks + Dynamic Full-Height LED Strips!
+      // 3 Radial Y-Shaped Hymenocallis Lobes with 6 Authentic Counter-Clockwise Spiral Setbacks!
       for (let w = 0; w < 3; w++) {
         const ang = (w / 3) * Math.PI * 2 + 0.35;
         const wingLevels = [
-          { dist: 9.2, rad: 4.2, h: 28 + w * 8 },
-          { dist: 6.8, rad: 3.4, h: 58 + w * 9 },
-          { dist: 4.8, rad: 2.6, h: 88 + w * 8 },
-          { dist: 3.0, rad: 1.9, h: 112 + w * 6 }
+          { dist: 12.2, rad: 4.6, h: 28 + w * 7 },
+          { dist: 9.8,  rad: 4.0, h: 56 + w * 8 },
+          { dist: 7.6,  rad: 3.4, h: 86 + w * 8 },
+          { dist: 5.6,  rad: 2.8, h: 118 + w * 7 },
+          { dist: 3.9,  rad: 2.2, h: 152 + w * 6 },
+          { dist: 2.4,  rad: 1.6, h: 184 + w * 4 }
         ];
         wingLevels.forEach((wl, li) => {
           const wx = Math.cos(ang) * wl.dist;
           const wz = Math.sin(ang) * wl.dist;
-          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(wl.rad * 0.9, wl.rad, wl.h, 10), burjMat);
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(wl.rad * 0.92, wl.rad, wl.h, 12), burjMat);
           cyl.position.set(wx, wl.h * 0.5, wz); cyl.castShadow = true; bGrp.add(cyl);
 
-          // Glowing Vertical LED Show Spine along every wing!
+          // Metallic Nose Cap on every setback roof
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(wl.rad * 0.94, wl.rad * 0.94, 0.45, 12), steelTrim);
+          cap.position.set(wx, wl.h + 0.2, wz); bGrp.add(cap);
+
+          // Full-Height Programmable LED Facade Ribbons!
           const ledMat = new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
-          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.45, wl.h - 2, 0.45), ledMat);
-          strip.position.set(Math.cos(ang) * (wl.dist + wl.rad * 0.95), wl.h * 0.5, Math.sin(ang) * (wl.dist + wl.rad * 0.95));
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.42, wl.h - 2, 0.42), ledMat);
+          strip.position.set(Math.cos(ang) * (wl.dist + wl.rad * 0.96), wl.h * 0.5, Math.sin(ang) * (wl.dist + wl.rad * 0.96));
           bGrp.add(strip);
           this.burjLedMats.push({ mat: ledMat, band: li + w });
         });
       }
 
-      // Walkable 142m "At The Top SKY" Observation Deck Ring (y = 112m) for Parachute BASE-Jumping!
-      const deckSlab = new THREE.Mesh(
-        new THREE.CylinderGeometry(11.2, 9.6, 1.0, 18),
-        new THREE.MeshStandardMaterial({ color: 0x0F172A, metalness: 0.72, roughness: 0.25 })
-      );
-      deckSlab.position.y = BURJ_DECK_Y - 0.5;
-      bGrp.add(deckSlab);
-      const jumpGlow = new THREE.Mesh(
-        new THREE.RingGeometry(8.8, 10.6, 24),
-        new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
-      );
-      jumpGlow.rotation.x = -Math.PI / 2; jumpGlow.position.y = BURJ_DECK_Y + 0.06;
-      bGrp.add(jumpGlow);
+      // === 3 WALKABLE REAL BURJ KHALIFA OBSERVATION DECKS (LEVEL 124/125, LEVEL 148 SKY, LEVEL 154 SUMMIT!) ===
+      const deckDefs = [
+        { y: BURJ_L124_Y, r: 12.6, col: 0x38BDF8, label: 'LEVEL 124/125 · AT THE TOP (452m)' },
+        { y: BURJ_L148_Y, r: 10.6, col: 0xFACC15, label: 'LEVEL 148 · AT THE TOP SKY (555m)' },
+        { y: BURJ_L154_Y, r: 9.2,  col: 0x4ADE80, label: 'LEVEL 154 · THE LOUNGE SUMMIT (585m+)' }
+      ];
+      deckDefs.forEach((dk, di) => {
+        const slab = new THREE.Mesh(new THREE.CylinderGeometry(dk.r, dk.r - 1.2, 0.95, 24), deckFloorMat);
+        slab.position.y = dk.y - 0.48; slab.receiveShadow = true; bGrp.add(slab);
 
-      // Iconic Tapered Pinnacle Spire + Blinking Aviation Strobe at y = 168m!
-      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 1.35, 22, 8), spireMat);
-      spire.position.y = 162; bGrp.add(spire);
-      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.75, 8, 8), new THREE.MeshBasicMaterial({ color: 0xEF4444 }));
-      beacon.position.y = 173.5; bGrp.add(beacon);
+        // Panoramic Glass Observation Balustrade with Open West BASE-Jump Gap!
+        const rail = new THREE.Mesh(
+          new THREE.CylinderGeometry(dk.r - 0.15, dk.r - 0.15, 1.35, 24, 1, true, 0.35, Math.PI * 1.68),
+          glassRailMat
+        );
+        rail.position.y = dk.y + 0.68; bGrp.add(rail);
+
+        const glow = new THREE.Mesh(
+          new THREE.RingGeometry(dk.r - 1.8, dk.r - 0.5, 24),
+          new THREE.MeshBasicMaterial({ color: dk.col, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+        );
+        glow.rotation.x = -Math.PI / 2; glow.position.y = dk.y + 0.05; bGrp.add(glow);
+
+        // Brass Panoramic Viewing Telescopes & VIP Lounge Sofas on the Deck!
+        [0.4, 2.2, 4.1].forEach((ta) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 1.35, 8), loungeGold);
+          post.position.set(Math.cos(ta) * (dk.r - 1.2), dk.y + 0.68, Math.sin(ta) * (dk.r - 1.2));
+          bGrp.add(post);
+        });
+        if (di === 2) {
+          const dBoard = T.createShopBoard('BURJ KHALIFA SUMMIT · LEVEL 154', 'THE LOUNGE · PRESS T FOR LIFT · JUMP TO SKYDIVE!', '#090D16', '#4ADE80', 7.8, 1.35);
+          dBoard.position.set(0, dk.y + 3.2, -3.5); bGrp.add(dBoard);
+        }
+      });
+
+      // Iconic 40m Telescopic Stainless-Steel Pinnacle Spire Rising All the Way to y = 238m!
+      const spireLow = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.55, 18, 10), steelTrim);
+      spireLow.position.y = 208; bGrp.add(spireLow);
+      const spireHigh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.82, 22, 8), steelTrim);
+      spireHigh.position.y = 228; bGrp.add(spireHigh);
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.92, 10, 10), new THREE.MeshBasicMaterial({ color: 0xFF2A2A }));
+      beacon.position.y = 239.5; bGrp.add(beacon);
+      const beaconHalo = T.createGlowSprite('#FF3B30');
+      beaconHalo.scale.set(6.5, 6.5, 1); beaconHalo.position.y = 239.5; bGrp.add(beaconHalo);
       this.burjBeacon = beacon;
+      this.burjBeaconHalo = beaconHalo;
 
-      // Ground Entrance Plaza & Glowing "AT THE TOP SKY LIFT [T]" Ring at (56, 4)
+      // Ground Entrance Plaza & Glowing "BURJ KHALIFA HIGH-SPEED LIFT [T]" Ring at (58, 4)
       const liftRing = new THREE.Mesh(
-        new THREE.RingGeometry(2.2, 3.0, 24),
-        new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+        new THREE.RingGeometry(2.4, 3.3, 28),
+        new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
       );
-      liftRing.rotation.x = -Math.PI / 2; liftRing.position.set(-26, 0.16, 0); bGrp.add(liftRing);
-      const burjSign = T.createShopBoard('BURJ KHALIFA · 828m', 'AT THE TOP SKY LIFT [T] · LED SHOW [I]', '#090D16', '#38BDF8', 13.5, 2.3);
-      burjSign.position.set(-16.5, 5.2, 0); burjSign.rotation.y = -Math.PI / 2; bGrp.add(burjSign);
+      liftRing.rotation.x = -Math.PI / 2; liftRing.position.set(-30, 0.16, 0); bGrp.add(liftRing);
+      const burjSign = T.createShopBoard('BURJ KHALIFA · 828m', 'HIGH-SPEED LIFT TO L124 / L148 / L154 TOP [T] · LED [I]', '#090D16', '#38BDF8', 15.5, 2.5);
+      burjSign.position.set(-20.5, 5.8, 0); burjSign.rotation.y = -Math.PI / 2; bGrp.add(burjSign);
 
       g.add(bGrp);
-      // Height-aware Burj collider (y <= 106m) so flyers don't clip tower & Sky-Deck (112m) is 100% walkable!
-      K.Physics.addStaticCircle(BURJ_X, BURJ_Z, 13.5, 106.0);
+      // Height-aware Burj collider (y <= 122m) so all 3 observation decks (128m, 160m, 198m) are 100% walkable!
+      K.Physics.addStaticCircle(BURJ_X, BURJ_Z, 16.5, 122.0);
 
       // === DUBAI FOUNTAIN & BURJ LAKE (x: 52, z: 32) ===
       const lakeMat = new THREE.MeshStandardMaterial({
@@ -418,46 +486,124 @@ window.KALUPUR = window.KALUPUR || {};
       fSign.position.set(28, 3.8, 34); fSign.rotation.y = -Math.PI / 2; g.add(fSign);
     },
 
-    // 4. Museum of the Future, ZYRAC Global Dubai Hub & Sheikh Zayed Road Glass Skyscrapers!
+    // 3B. THE DUBAI MALL — FASHION AVENUE FACADE & SUPERCAR VALET PLAZA (162, 18)
+    buildDubaiMallAndValet(g) {
+      const T = K.Textures;
+      const dm = new THREE.Group();
+      dm.position.set(164, 0, 18);
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0xE6DDD0, roughness: 0.52, metalness: 0.15 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x7DD3FC, roughness: 0.08, metalness: 0.88, envMapIntensity: 1.5 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xD4AF37, metalness: 0.86, roughness: 0.22 });
+
+      const mainMall = new THREE.Mesh(new THREE.BoxGeometry(36, 18, 76), stoneMat);
+      mainMall.position.y = 9; mainMall.castShadow = true; mainMall.receiveShadow = true; dm.add(mainMall);
+      const atriumGlass = new THREE.Mesh(new THREE.BoxGeometry(2.2, 14.5, 34), glassMat);
+      atriumGlass.position.set(-18.2, 7.5, 0); dm.add(atriumGlass);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.45, 38), goldMat);
+      canopy.position.set(-22.5, 5.2, 0); dm.add(canopy);
+      const mallSign = T.createShopBoard('THE DUBAI MALL · FASHION AVENUE', 'SUPERCAR VALET · AQUARIUM · BURJ ACCESS', '#111217', '#D4AF37', 22, 3.0);
+      mallSign.position.set(-18.8, 14.8, 0); mallSign.rotation.y = -Math.PI / 2; dm.add(mallSign);
+
+      g.add(dm);
+      K.Physics.addStaticBox(164, 18, 36, 76);
+    },
+
+    // 4. EXACT REALISTIC MUSEUM OF THE FUTURE (WALKABLE 2071 ATRIUM!), ZYRAC HUB & SZR SKYLINE!
     buildMuseumOfTheFutureAndSkyline(g) {
       const T = K.Textures;
 
-      // MUSEUM OF THE FUTURE (Sculpted Silver Torus Monument at -34, -128)
+      // MUSEUM OF THE FUTURE (Shaun Killa Asymmetric Brushed-Steel Calligraphy Torus + Walkable Lobby at -42, -128!)
       const mGrp = new THREE.Group();
-      mGrp.position.set(-34, 0, -128);
-      const mound = new THREE.Mesh(
-        new THREE.CylinderGeometry(14, 21, 5.2, 20),
-        new THREE.MeshStandardMaterial({ color: 0x15803D, roughness: 0.88 })
-      );
-      mound.position.y = 2.6; mGrp.add(mound);
+      mGrp.position.set(MOTF_X, 0, MOTF_Z);
 
-      const motfTex = T.makeCanvasTexture(512, 256, (ctx, W, H) => {
-        ctx.fillStyle = '#CBD5E1'; ctx.fillRect(0, 0, W, H);
-        ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 3;
-        for (let i = 0; i < W; i += 32) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 48, H); ctx.stroke(); }
-        // Stylized Flowing Futuristic Calligraphy Glow Ribbons
-        ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 6;
-        for (let r = 0; r < 4; r++) {
-          ctx.beginPath();
-          ctx.moveTo(0, 42 + r * 54);
-          ctx.bezierCurveTo(W * 0.3, 18 + r * 54, W * 0.7, 74 + r * 54, W, 42 + r * 54);
-          ctx.stroke();
-        }
-      }, 'dxb_motf_tex');
-      const torus = new THREE.Mesh(
-        new THREE.TorusGeometry(13.5, 4.4, 16, 36),
-        new THREE.MeshStandardMaterial({ map: motfTex, metalness: 0.88, roughness: 0.16, envMapIntensity: 1.5 })
+      // Terraced Lush Green Mound (Representing Earth/Past) with Open East Entry Portal facing SZR!
+      const grassMat = new THREE.MeshStandardMaterial({ color: 0x15803D, roughness: 0.86 });
+      const whiteLobby = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.28, metalness: 0.18 });
+      const holoCyan = new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.72, wireframe: true });
+      const moundBack = new THREE.Mesh(new THREE.CylinderGeometry(16.5, 24.5, 5.6, 24, 1, false, Math.PI * 0.24, Math.PI * 1.52), grassMat);
+      moundBack.position.y = 2.8; moundBack.receiveShadow = true; mGrp.add(moundBack);
+      const moundTop = new THREE.Mesh(new THREE.CylinderGeometry(16.5, 16.5, 0.5, 24), grassMat);
+      moundTop.position.y = 5.6; mGrp.add(moundTop);
+
+      // Walkable Futuristic White Atrium Floor (Open +X Entrance facing Sheikh Zayed Rd!)
+      const atriumFloor = new THREE.Mesh(new THREE.CircleGeometry(15.5, 24), whiteLobby);
+      atriumFloor.rotation.x = -Math.PI / 2; atriumFloor.position.y = 0.16; atriumFloor.receiveShadow = true; mGrp.add(atriumFloor);
+
+      // Central Rotating Holographic 2071 Earth & DNA Library Vault inside Lobby!
+      const holoPedestal = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.6, 0.9, 16), whiteLobby);
+      holoPedestal.position.y = 0.6; mGrp.add(holoPedestal);
+      const holoEarth = new THREE.Mesh(new THREE.IcosahedronGeometry(1.75, 2), holoCyan);
+      holoEarth.position.y = 2.85; mGrp.add(holoEarth);
+      this.motfHolo = holoEarth;
+      const dnaPillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.45, 4.6, 12),
+        new THREE.MeshBasicMaterial({ color: 0xFACC15, transparent: true, opacity: 0.52 })
       );
-      torus.scale.set(1.22, 0.92, 0.85);
-      torus.position.y = 17.5;
+      dnaPillar.position.set(-4.5, 2.4, -3.5); mGrp.add(dnaPillar);
+      const spacePod = new THREE.Mesh(
+        new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.85, 1.8, 6, 12) : new THREE.CylinderGeometry(0.85, 0.85, 2.8, 12),
+        new THREE.MeshStandardMaterial({ color: 0xE2E8F0, metalness: 0.82, roughness: 0.18 })
+      );
+      spacePod.position.set(-4.5, 1.8, 3.8); mGrp.add(spacePod);
+
+      // Exact 1,024-Panel Stainless Steel Facade Texture with Glowing Arabic Calligraphy Quotes!
+      const motfTex = T.makeCanvasTexture(1024, 512, (ctx, W, H) => {
+        const grd = ctx.createLinearGradient(0, 0, W, H);
+        grd.addColorStop(0, '#E2E8F0'); grd.addColorStop(0.5, '#CBD5E1'); grd.addColorStop(1, '#94A3B8');
+        ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
+        // Subtle 1,024-panel stainless diagrid seams
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)'; ctx.lineWidth = 2;
+        for (let i = -H; i < W + H; i += 44) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + H * 0.65, H); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(i, H); ctx.lineTo(i + H * 0.65, 0); ctx.stroke();
+        }
+        // Iconic Illuminated Arabic Calligraphy Windows (Thuluth Ribbon Script!)
+        ctx.fillStyle = '#0B132B';
+        ctx.font = '700 54px serif';
+        ctx.textAlign = 'center';
+        const lines = [
+          'المستقبل لمن يستطيع تخيله وتصميمه وتنفيذه',
+          'لن نعيش مئات السنين ولكن يمكن أن نبدع شيئاً يستمر',
+          'المستقبل لا يُنتظر بل يُصنع اليوم · دبي ٢٠٧١'
+        ];
+        lines.forEach((txt, idx) => {
+          const y = 115 + idx * 145;
+          ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 5;
+          ctx.strokeText(txt, W * 0.5, y);
+          ctx.fillStyle = '#0F172A';
+          ctx.fillText(txt, W * 0.5, y);
+        });
+      }, 'dxb_motf_real_v38');
+      motfTex.wrapS = motfTex.wrapT = THREE.RepeatWrapping;
+      motfTex.repeat.set(2, 1);
+
+      // Sculpted Asymmetric Torus Sitting Above the Mound (77m real height -> 42m game scale!)
+      const torus = new THREE.Mesh(
+        new THREE.TorusGeometry(16.8, 5.6, 20, 48),
+        new THREE.MeshStandardMaterial({ map: motfTex, metalness: 0.90, roughness: 0.14, envMapIntensity: 1.65 })
+      );
+      torus.scale.set(1.24, 0.94, 0.82);
+      torus.position.y = 22.8;
       torus.rotation.y = Math.PI / 2;
+      torus.rotation.z = -0.14; // Signature forward architectural lean!
       torus.castShadow = true;
       mGrp.add(torus);
 
-      const mBoard = T.createShopBoard('MUSEUM OF THE FUTURE', 'متحف المستقبل · SHEIKH ZAYED RD', '#0F172A', '#38BDF8', 13.5, 2.2);
-      mBoard.position.set(17.5, 4.4, 0); mBoard.rotation.y = Math.PI / 2; mGrp.add(mBoard);
+      // Glowing Entry Ring & Plaque facing SZR (+X)
+      const motfRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.0, 2.7, 24),
+        new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+      );
+      motfRing.rotation.x = -Math.PI / 2; motfRing.position.set(16.5, 0.18, 0); mGrp.add(motfRing);
+      const mBoard = T.createShopBoard('MUSEUM OF THE FUTURE · 2071', 'متحف المستقبل · WALK INSIDE ATRIUM [T]', '#090D16', '#38BDF8', 15.0, 2.3);
+      mBoard.position.set(19.5, 4.8, 0); mBoard.rotation.y = Math.PI / 2; mGrp.add(mBoard);
       g.add(mGrp);
-      K.Physics.addStaticCircle(-34, -128, 17.5);
+
+      // Hollow perimeter colliders leaving East (+X) entrance walkable!
+      K.Physics.addStaticBox(MOTF_X - 15.5, MOTF_Z, 3.0, 24.0);
+      K.Physics.addStaticBox(MOTF_X, MOTF_Z - 14.5, 24.0, 3.0);
+      K.Physics.addStaticBox(MOTF_X, MOTF_Z + 14.5, 24.0, 3.0);
+      if (K.Physics.addVehicleOnlyBox) K.Physics.addVehicleOnlyBox(MOTF_X + 14.0, MOTF_Z, 1.2, 16.0, 5.0);
 
       // ZYRAC GLOBAL — DUBAI HUB TOWER (-34, 48)
       const zGrp = new THREE.Group();
@@ -524,6 +670,118 @@ window.KALUPUR = window.KALUPUR || {};
         crown.position.set(tw.x, tw.h + 0.3, tw.z); g.add(crown);
         K.Physics.addStaticBox(tw.x, tw.z, tw.w, tw.d, tw.h);
       });
+    },
+
+    // 4B. BURJ AL ARAB JUMEIRAH (PRIVATE ISLAND, SAIL HOTEL & LANDABLE 66m HELIPAD at -295, -185!)
+    buildBurjAlArabIsland(g) {
+      const T = K.Textures;
+      const baa = new THREE.Group();
+      baa.position.set(BAA_X, 0, BAA_Z);
+
+      const sandMat = new THREE.MeshStandardMaterial({ color: 0xD8B27C, roughness: 0.88 });
+      const whiteSail = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.22, metalness: 0.25 });
+      const exoSteel = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.85, roughness: 0.24 });
+      const blueGlass = new THREE.MeshStandardMaterial({ color: 0x0EA5E9, roughness: 0.12, metalness: 0.88, envMapIntensity: 1.5 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xFACC15, metalness: 0.85, roughness: 0.20 });
+
+      // Private Triangular Man-Made Island Plinth
+      const island = new THREE.Mesh(new THREE.CylinderGeometry(34, 38, 2.4, 24), sandMat);
+      island.position.y = -0.95; island.receiveShadow = true; baa.add(island);
+      const plaza = new THREE.Mesh(new THREE.CylinderGeometry(31, 31, 0.3, 24), new THREE.MeshStandardMaterial({ color: 0xE2DDD5, roughness: 0.65 }));
+      plaza.position.y = 0.15; plaza.receiveShadow = true; baa.add(plaza);
+
+      // Iconic Billowing White Sail Tower (78m game height!)
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(5.5, 76, 12), exoSteel);
+      spine.position.set(-7.5, 38, 0); spine.castShadow = true; baa.add(spine);
+
+      // Tapered Curved Billowing Sail Belly facing East toward Jumeirah Beach!
+      for (let i = 0; i < 6; i++) {
+        const y = 7 + i * 12;
+        const bulge = Math.sin((i + 0.8) / 6.6 * Math.PI) * 14 + 5;
+        const wZ = 22 - i * 2.2;
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(bulge, 11.8, wZ), i % 2 === 0 ? whiteSail : blueGlass);
+        seg.position.set(-4.5 + bulge * 0.42, y, 0);
+        seg.castShadow = true; baa.add(seg);
+      }
+
+      // Diagonal Steel V-Exoskeleton Struts wrapping the Sail!
+      [-10.5, 10.5].forEach((sz) => {
+        const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 72, 8), exoSteel);
+        brace.position.set(1.5, 36, sz); brace.rotation.z = 0.12; baa.add(brace);
+      });
+
+      // Sky-View Cantilevered Restaurant Bar near top (y = 60m)
+      const skyBar = new THREE.Mesh(new THREE.BoxGeometry(10, 4.5, 24), blueGlass);
+      skyBar.position.set(2, 60, 0); baa.add(skyBar);
+
+      // WORLD-FAMOUS CANTILEVERED CIRCULAR ROOFTOP HELIPAD (y = 66m, Landable by ZYRAC Air-1!)
+      const heliPad = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 6.4, 1.1, 20), new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.6 }));
+      heliPad.position.set(8.8, BAA_HELI_Y - 0.55, 0); heliPad.receiveShadow = true; baa.add(heliPad);
+      const hRing = new THREE.Mesh(
+        new THREE.RingGeometry(5.4, 6.4, 24),
+        new THREE.MeshBasicMaterial({ color: 0xFACC15, side: THREE.DoubleSide })
+      );
+      hRing.rotation.x = -Math.PI / 2; hRing.position.set(8.8, BAA_HELI_Y + 0.04, 0); baa.add(hRing);
+
+      // Top Mast Spire (y = 88m)
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.65, 18, 8), goldMat);
+      mast.position.set(-7.5, 84, 0); baa.add(mast);
+
+      const baaBoard = T.createShopBoard('BURJ AL ARAB JUMEIRAH', '7-STAR ICONIC SAIL HOTEL · 66m HELIPAD', '#091529', '#FACC15', 16.5, 2.5);
+      baaBoard.position.set(26, 4.6, 0); baaBoard.rotation.y = Math.PI / 2; baa.add(baaBoard);
+      g.add(baa);
+      K.Physics.addStaticCircle(BAA_X - 2, BAA_Z, 15.0, 62.0);
+    },
+
+    // 4C. DUBAI FRAME (92m 24K-GOLD PICTURE FRAME + WALKABLE 84m GLASS SKY-BRIDGE at 125, -345!)
+    buildDubaiFrameZabeel(g) {
+      const T = K.Textures;
+      const fr = new THREE.Group();
+      fr.position.set(FRAME_X, 0, FRAME_Z);
+
+      // Ornate 24K-Gold Filigree Lattice Texture!
+      const goldTex = T.makeCanvasTexture(256, 256, (ctx, W, H) => {
+        const gr = ctx.createLinearGradient(0, 0, W, H);
+        gr.addColorStop(0, '#FDE047'); gr.addColorStop(0.5, '#D4AF37'); gr.addColorStop(1, '#B45309');
+        ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(255, 251, 235, 0.55)'; ctx.lineWidth = 4;
+        for (let x = 24; x < W; x += 48) {
+          for (let y = 24; y < H; y += 48) {
+            ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.stroke();
+          }
+        }
+      }, 'dxb_frame_gold_tex');
+      goldTex.wrapS = goldTex.wrapT = THREE.RepeatWrapping; goldTex.repeat.set(2, 6);
+      const goldFrameMat = new THREE.MeshStandardMaterial({ map: goldTex, metalness: 0.88, roughness: 0.18, envMapIntensity: 1.6 });
+      const glassBridgeMat = new THREE.MeshStandardMaterial({ color: 0xBAE6FD, roughness: 0.08, metalness: 0.85, transparent: true, opacity: 0.45 });
+
+      // Zabeel Park Green Lawn Plaza
+      const park = new THREE.Mesh(new THREE.BoxGeometry(74, 0.26, 48), new THREE.MeshStandardMaterial({ color: 0x15803D, roughness: 0.9 }));
+      park.position.y = 0.08; park.receiveShadow = true; fr.add(park);
+
+      // Twin 90m Golden Vertical Towers (Left x=-24, Right x=+24)
+      [-24, 24].forEach((tx) => {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(8.5, 90, 9.5), goldFrameMat);
+        tower.position.set(tx, 45, 0); tower.castShadow = true; fr.add(tower);
+        K.Physics.addStaticBox(FRAME_X + tx, FRAME_Z, 9.0, 10.0, 82.0);
+      });
+
+      // Top 84m Walkable Glass Sky-Bridge Crown + Protective Glass Railings!
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(58, 7.5, 10.2), goldFrameMat);
+      topBeam.position.set(0, 87.8, 0); topBeam.castShadow = true; fr.add(topBeam);
+      const glassFloor = new THREE.Mesh(new THREE.BoxGeometry(48, 0.45, 7.6), glassBridgeMat);
+      glassFloor.position.set(0, FRAME_BRIDGE_Y - 0.22, 0); fr.add(glassFloor);
+
+      // Glowing Lift Ring at Base (125, -334)
+      const fRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.2, 3.0, 24),
+        new THREE.MeshBasicMaterial({ color: 0xFACC15, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
+      );
+      fRing.rotation.x = -Math.PI / 2; fRing.position.set(0, 0.24, 12); fr.add(fRing);
+      const fBoard = T.createShopBoard('DUBAI FRAME · ZABEEL PARK', 'برواز دبي · 84m GLASS SKY-BRIDGE LIFT [T]', '#1B1408', '#FACC15', 16.5, 2.4);
+      fBoard.position.set(0, 5.8, 6.2); fr.add(fBoard);
+
+      g.add(fr);
     },
 
     // 5. ELEVATED DUBAI METRO RED LINE VIADUCT (y = 7.5m) + DRIVABLE 3-CAR METRO!
@@ -622,43 +880,42 @@ window.KALUPUR = window.KALUPUR || {};
       const domeMat = new THREE.MeshStandardMaterial({ color: 0x0F766E, roughness: 0.35, metalness: 0.45 });
       const villaMat = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.45 });
 
-      // Palm Fronds radiating North & South off the Trunk Causeway!
-      [-58, 38].forEach((fz) => {
-        const frond = new THREE.Mesh(new THREE.BoxGeometry(118, 1.6, 22), sandMat);
-        frond.position.set(-205, -0.58, fz); frond.receiveShadow = true; g.add(frond);
-        for (let vx = -245; vx <= -165; vx += 26) {
-          const villa = new THREE.Mesh(new THREE.BoxGeometry(11, 5.2, 10), villaMat);
-          villa.position.set(vx, 2.8, fz); villa.castShadow = true; g.add(villa);
+      // Expanded Palm Fronds radiating North & South off the Trunk Causeway!
+      [-68, 48].forEach((fz) => {
+        const frond = new THREE.Mesh(new THREE.BoxGeometry(195, 1.6, 24), sandMat);
+        frond.position.set(-250, -0.58, fz); frond.receiveShadow = true; g.add(frond);
+        for (let vx = -330; vx <= -175; vx += 30) {
+          const villa = new THREE.Mesh(new THREE.BoxGeometry(12, 5.8, 11), villaMat);
+          villa.position.set(vx, 3.0, fz); villa.castShadow = true; g.add(villa);
         }
       });
 
-      // Crescent Island Plinth at West Tip (x ∈ [-360, -274], z ∈ [-105, 85])
-      const crescent = new THREE.Mesh(new THREE.BoxGeometry(82, 2.2, 188), sandMat);
-      crescent.position.set(-318, -0.82, -10); crescent.receiveShadow = true; g.add(crescent);
+      // Expanded Crescent Island Plinth at West Tip (x ∈ [-470, -372], z ∈ [-130, 110])
+      const crescent = new THREE.Mesh(new THREE.BoxGeometry(98, 2.2, 240), sandMat);
+      crescent.position.set(-422, -0.82, -10); crescent.receiveShadow = true; g.add(crescent);
 
-      // Iconic Salmon-Sandstone Grand Arch Hotel (Open 18m Drive-Through Central Arch!)
+      // Iconic ATLANTIS, THE PALM Coral-Pink Twin Arabesque Towers & Royal Arch!
       const hGrp = new THREE.Group();
-      hGrp.position.set(-324, 0, -10);
+      hGrp.position.set(-432, 0, -10);
 
-      [-26, 26].forEach((dz) => {
-        const wing = new THREE.Mesh(new THREE.BoxGeometry(24, 34, 34), stoneMat);
-        wing.position.set(0, 17, dz); wing.castShadow = true; wing.receiveShadow = true; hGrp.add(wing);
-        const spire = new THREE.Mesh(new THREE.ConeGeometry(4.2, 14, 8), domeMat);
-        spire.position.set(0, 41, dz); hGrp.add(spire);
-        K.Physics.addStaticBox(-324, -10 + dz, 24, 34);
+      [-30, 30].forEach((dz) => {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(26, 42, 38), stoneMat);
+        wing.position.set(0, 21, dz); wing.castShadow = true; wing.receiveShadow = true; hGrp.add(wing);
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(4.8, 16, 8), domeMat);
+        spire.position.set(0, 50, dz); hGrp.add(spire);
+        K.Physics.addStaticBox(-432, -10 + dz, 26, 38);
       });
-      // Skybridge Arch connecting both wings high above the road (y = 14 -> 34m)
-      const bridgeTop = new THREE.Mesh(new THREE.BoxGeometry(22, 16, 20), stoneMat);
-      bridgeTop.position.set(0, 26, 0); bridgeTop.castShadow = true; hGrp.add(bridgeTop);
-      const centerCrown = new THREE.Mesh(new THREE.SphereGeometry(7.2, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
-      centerCrown.position.set(0, 34, 0); hGrp.add(centerCrown);
+      const bridgeTop = new THREE.Mesh(new THREE.BoxGeometry(24, 18, 24), stoneMat);
+      bridgeTop.position.set(0, 31, 0); bridgeTop.castShadow = true; hGrp.add(bridgeTop);
+      const centerCrown = new THREE.Mesh(new THREE.SphereGeometry(8.4, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+      centerCrown.position.set(0, 40, 0); hGrp.add(centerCrown);
 
-      const archBoard = T.createShopBoard('PALM CRESCENT GRAND ARCH', 'PALM JUMEIRAH · DUBAI', '#1F1310', '#F59E0B', 18, 2.8);
-      archBoard.position.set(11.4, 24, 0); archBoard.rotation.y = Math.PI / 2; hGrp.add(archBoard);
+      const archBoard = T.createShopBoard('ATLANTIS, THE PALM', 'PALM JUMEIRAH CRESCENT · DUBAI', '#291210', '#F59E0B', 20, 3.0);
+      archBoard.position.set(12.5, 28, 0); archBoard.rotation.y = Math.PI / 2; hGrp.add(archBoard);
       g.add(hGrp);
 
-      // Line Palm Jumeirah Trunk Causeway with Iconic Date Palms!
-      for (let px = -265; px <= -135; px += 26) {
+      // Line Palm Jumeirah Trunk Causeway with Date Palms!
+      for (let px = -365; px <= -135; px += 30) {
         this.addDubaiPalm(g, px, 0.24, -10);
       }
     },
@@ -755,7 +1012,7 @@ window.KALUPUR = window.KALUPUR || {};
     // 8. DEIRA GOLD SOUK & KARAK CHAI CORNER (225, -40)
     buildDeiraGoldSoukAndKarak(g) {
       const T = K.Textures;
-      const sGrp = new THREE.Group(); sGrp.position.set(240, 0, -40);
+      const sGrp = new THREE.Group(); sGrp.position.set(258, 0, -40);
       const coralStone = new THREE.MeshStandardMaterial({ map: T.createSandstoneTexture('#C9A882'), roughness: 0.85 });
       const woodMat = new THREE.MeshStandardMaterial({ color: 0x6B3E26, roughness: 0.82 });
       const goldMat = new THREE.MeshStandardMaterial({ color: 0xFACC15, metalness: 0.88, roughness: 0.18 });
@@ -780,13 +1037,13 @@ window.KALUPUR = window.KALUPUR || {};
       karakRing.rotation.x = -Math.PI / 2; karakRing.position.set(-18, 0.16, 0); sGrp.add(karakRing);
 
       g.add(sGrp);
-      K.Physics.addStaticBox(240, -40, 18, 42);
+      K.Physics.addStaticBox(258, -40, 18, 42);
     },
 
     // 9. DXB AIRPORT TERMINAL 3, PARKED WIDEBODY JET & RETURN FLIGHT GATE (235, -210)
     buildDxbAirportTerminal(g) {
       const T = K.Textures;
-      const aGrp = new THREE.Group(); aGrp.position.set(245, 0, -242);
+      const aGrp = new THREE.Group(); aGrp.position.set(275, 0, -268);
       const glassMat = new THREE.MeshStandardMaterial({ color: 0x38BDF8, roughness: 0.12, metalness: 0.85, transparent: true, opacity: 0.55 });
       const roofMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, metalness: 0.72, roughness: 0.24 });
 
@@ -818,7 +1075,7 @@ window.KALUPUR = window.KALUPUR || {};
       aGrp.add(jet);
 
       g.add(aGrp);
-      K.Physics.addStaticBox(245, -242, 58, 24);
+      K.Physics.addStaticBox(275, -268, 58, 24);
     },
 
     // 10. SPAWN DRIVABLE DUBAI SIGNATURE VEHICLES & RHD AUTONOMOUS TRAFFIC!
@@ -828,56 +1085,81 @@ window.KALUPUR = window.KALUPUR || {};
         return vObj;
       };
 
-      // Signature Dubai Rides Parked Across Iconic Spots
+      // Signature Real Luxury & Supercars Parked Across Iconic Dubai Landmarks!
       addDubaiRide({
-        type: 'Dubai Taxi', label: 'Dubai RTA Taxi', x: 210, z: -206, rotationY: -Math.PI / 2, color: 0xF3E6C8,
+        type: 'Porsche 911', label: 'Porsche 911 GT3 RS', x: 134, z: 4, rotationY: -Math.PI / 2, color: 0xDC2626,
+        maxSpeed: 54, accel: 46, mass: 1450,
+        hullCircles: [{ x: 0, z: 1.42, r: 1.02 }, { x: 0, z: 0, r: 1.06 }, { x: 0, z: -1.42, r: 1.06 }],
+        driverSeat: new THREE.Vector3(-0.44, 0.50, -0.08), friendSeats: [new THREE.Vector3(0.44, 0.50, -0.08)]
+      });
+      addDubaiRide({
+        type: 'Lamborghini', label: 'Lamborghini Aventador SVJ', x: 46, z: -10, rotationY: 0.35, color: 0x84CC16,
+        maxSpeed: 60, accel: 50, mass: 1525,
+        hullCircles: [{ x: 0, z: 1.50, r: 1.08 }, { x: 0, z: 0, r: 1.12 }, { x: 0, z: -1.50, r: 1.10 }],
+        driverSeat: new THREE.Vector3(-0.46, 0.44, -0.05), friendSeats: [new THREE.Vector3(0.46, 0.44, -0.05)]
+      });
+      addDubaiRide({
+        type: 'Ferrari', label: 'Ferrari SF90 Stradale', x: 134, z: 24, rotationY: -Math.PI / 2, color: 0xD40000,
+        maxSpeed: 58, accel: 52, mass: 1570,
+        hullCircles: [{ x: 0, z: 1.48, r: 1.06 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.48, r: 1.06 }],
+        driverSeat: new THREE.Vector3(-0.45, 0.46, -0.06), friendSeats: [new THREE.Vector3(0.45, 0.46, -0.06)]
+      });
+      addDubaiRide({
+        type: 'Bugatti', label: 'Bugatti Chiron Super Sport', x: -260, z: -185, rotationY: Math.PI / 2, color: 0x1D4ED8,
+        maxSpeed: 69, accel: 56, mass: 1995,
+        hullCircles: [{ x: 0, z: 1.55, r: 1.10 }, { x: 0, z: 0, r: 1.14 }, { x: 0, z: -1.55, r: 1.12 }],
+        driverSeat: new THREE.Vector3(-0.46, 0.48, -0.06), friendSeats: [new THREE.Vector3(0.46, 0.48, -0.06)]
+      });
+      addDubaiRide({
+        type: 'McLaren', label: 'McLaren 720S', x: -16, z: -116, rotationY: 0.4, color: 0xF97316,
+        maxSpeed: 57, accel: 49, mass: 1419,
+        hullCircles: [{ x: 0, z: 1.46, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.46, r: 1.06 }],
+        driverSeat: new THREE.Vector3(-0.44, 0.45, -0.06), friendSeats: [new THREE.Vector3(0.44, 0.45, -0.06)]
+      });
+      addDubaiRide({
+        type: 'Rolls-Royce', label: 'Rolls-Royce Cullinan VIP', x: 134, z: 36, rotationY: -Math.PI / 2, color: 0x111217,
+        maxSpeed: 42, accel: 33, mass: 2660,
+        hullCircles: [{ x: 0, z: 1.65, r: 1.16 }, { x: 0, z: 0, r: 1.18 }, { x: 0, z: -1.65, r: 1.16 }],
+        driverSeat: new THREE.Vector3(-0.50, 0.96, -0.05), friendSeats: [new THREE.Vector3(0.50, 0.96, -0.05), new THREE.Vector3(0, 0.96, -1.05)]
+      });
+      addDubaiRide({
+        type: 'F1 Car', label: 'Red Bull RB22 #3 (Dubai)', x: 125, z: -316, rotationY: Math.PI, color: 0x0E296B,
+        maxSpeed: 74, accel: 58, mass: 770, ersBattery: 100, f1Gear: 1, f1AeroMode: 'CORNER',
+        hullCircles: [{ x: 0, z: 1.60, r: 0.92 }, { x: 0, z: 0, r: 0.98 }, { x: 0, z: -1.60, r: 0.98 }],
+        driverSeat: new THREE.Vector3(0, 0.34, -0.05), friendSeats: [new THREE.Vector3(0, 0.44, -0.65)]
+      });
+      addDubaiRide({
+        type: 'Dubai Taxi', label: 'Dubai RTA Taxi', x: 242, z: -228, rotationY: -Math.PI / 2, color: 0xF3E6C8,
         maxSpeed: 33, accel: 26, mass: 1220,
         hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }],
-        driverSeat: new THREE.Vector3(-0.46, 0.56, -0.05), catSeat: new THREE.Vector3(0.46, 0.62, 0.42),
-        friendSeats: [new THREE.Vector3(0.46, 0.56, -0.05), new THREE.Vector3(0, 0.56, -0.85)]
+        driverSeat: new THREE.Vector3(-0.46, 0.56, -0.05), friendSeats: [new THREE.Vector3(0.46, 0.56, -0.05)]
       });
       addDubaiRide({
-        type: 'Luxury SUV', label: 'Dubai VIP Matte G-SUV', x: 42, z: -6, rotationY: 0.4, color: 0x111318,
-        maxSpeed: 38, accel: 31, mass: 1950,
-        hullCircles: [{ x: 0, z: 1.48, r: 1.12 }, { x: 0, z: 0, r: 1.15 }, { x: 0, z: -1.48, r: 1.12 }],
-        driverSeat: new THREE.Vector3(-0.48, 0.92, -0.08), catSeat: new THREE.Vector3(0.48, 0.98, 0.42),
-        friendSeats: [new THREE.Vector3(0.48, 0.92, -0.08), new THREE.Vector3(0, 0.92, -0.95)]
+        type: 'Lamborghini', label: 'Atlantis Giallo Aventador', x: -378, z: -4, rotationY: Math.PI / 2, color: 0xFACC15,
+        maxSpeed: 60, accel: 50, mass: 1525,
+        hullCircles: [{ x: 0, z: 1.50, r: 1.08 }, { x: 0, z: 0, r: 1.12 }, { x: 0, z: -1.50, r: 1.10 }],
+        driverSeat: new THREE.Vector3(-0.46, 0.44, -0.05), friendSeats: [new THREE.Vector3(0.46, 0.44, -0.05)]
       });
       addDubaiRide({
-        type: 'Hypercar', label: 'Dubai Pearl Apex V12', x: -272, z: -4, rotationY: Math.PI / 2, color: 0xF8FAFC,
-        maxSpeed: 47, accel: 40, mass: 1240,
-        hullCircles: [{ x: 0, z: 1.45, r: 1.08 }, { x: 0, z: 0, r: 1.12 }, { x: 0, z: -1.45, r: 1.08 }],
-        driverSeat: new THREE.Vector3(-0.46, 0.48, -0.05), catSeat: new THREE.Vector3(0.46, 0.56, 0.45),
-        friendSeats: [new THREE.Vector3(0.46, 0.48, -0.05), new THREE.Vector3(0, 0.48, -0.85)]
-      });
-      addDubaiRide({
-        type: 'Desert Buggy', label: 'Arabian Dune Sand Buggy', x: 256, z: 72, rotationY: Math.PI / 2, color: 0xF97316,
-        maxSpeed: 34, accel: 32, mass: 680,
+        type: 'Desert Buggy', label: 'Al Qudra Dune Sand Buggy', x: 375, z: 256, rotationY: Math.PI / 2, color: 0xF97316,
+        maxSpeed: 35, accel: 33, mass: 680,
         hullCircles: [{ x: 0, z: 1.15, r: 0.95 }, { x: 0, z: -1.15, r: 0.95 }],
-        driverSeat: new THREE.Vector3(-0.34, 0.68, -0.10), catSeat: new THREE.Vector3(0.34, 0.74, 0.35),
-        friendSeats: [new THREE.Vector3(0.34, 0.68, -0.10)]
-      });
-      addDubaiRide({
-        type: 'Desert Buggy', label: 'JBR Beach Sand Buggy', x: -116, z: 132, rotationY: 0, color: 0x38BDF8,
-        maxSpeed: 34, accel: 32, mass: 680,
-        hullCircles: [{ x: 0, z: 1.15, r: 0.95 }, { x: 0, z: -1.15, r: 0.95 }],
-        driverSeat: new THREE.Vector3(-0.34, 0.68, -0.10), catSeat: new THREE.Vector3(0.34, 0.74, 0.35),
-        friendSeats: [new THREE.Vector3(0.34, 0.68, -0.10)]
+        driverSeat: new THREE.Vector3(-0.34, 0.68, -0.10), friendSeats: [new THREE.Vector3(0.34, 0.68, -0.10)]
       });
 
       // Spawn 10 Right-Hand Drive Autonomous Dubai Traffic Vehicles on SZR, Downtown, Palm & Deira!
       const rg = K.RoadGraph;
       const templates = [
-        { type: 'Dubai Taxi', color: 0xF3E6C8, speed: 15.5, mass: 1220 },
-        { type: 'Dubai Taxi', color: 0xF3E6C8, speed: 14.8, mass: 1220 },
-        { type: 'Dubai Taxi', color: 0xF3E6C8, speed: 15.2, mass: 1220 },
-        { type: 'Luxury SUV', color: 0x111318, speed: 16.5, mass: 1950 },
-        { type: 'Luxury SUV', color: 0xF8FAFC, speed: 15.8, mass: 1950 },
-        { type: 'Sports Car', color: 0xF43F5E, speed: 18.2, mass: 1150 },
-        { type: 'Sports Car', color: 0x38BDF8, speed: 17.8, mass: 1150 },
-        { type: 'Hypercar',   color: 0xFACC15, speed: 19.5, mass: 1240 },
-        { type: 'Hypercar',   color: 0xE2E8F0, speed: 19.0, mass: 1240 },
-        { type: 'Luxury SUV', color: 0x1E293B, speed: 16.0, mass: 1950 }
+        { type: 'Dubai Taxi',  color: 0xF3E6C8, speed: 15.5, mass: 1220 },
+        { type: 'Dubai Taxi',  color: 0xF3E6C8, speed: 15.0, mass: 1220 },
+        { type: 'Porsche 911', color: 0xDC2626, speed: 20.5, mass: 1450 },
+        { type: 'Lamborghini', color: 0x84CC16, speed: 21.5, mass: 1525 },
+        { type: 'Ferrari',     color: 0xD40000, speed: 21.0, mass: 1570 },
+        { type: 'Bugatti',     color: 0x1D4ED8, speed: 22.5, mass: 1995 },
+        { type: 'McLaren',     color: 0xF97316, speed: 20.8, mass: 1419 },
+        { type: 'Rolls-Royce', color: 0x111217, speed: 16.2, mass: 2660 },
+        { type: 'Luxury SUV',  color: 0xF8FAFC, speed: 16.5, mass: 1950 },
+        { type: 'Porsche 911', color: 0x38BDF8, speed: 20.0, mass: 1450 }
       ];
       templates.forEach((tpl, idx) => {
         const e = rg.edges[(idx * 3) % rg.edges.length];
@@ -897,8 +1179,8 @@ window.KALUPUR = window.KALUPUR || {};
 
         this.trafficVehicles.push({
           ...tpl, city: 'dubai', isTraffic: true, mesh, driverRig: driver, minRoadW: 10,
-          label: tpl.type === 'Dubai Taxi' ? 'Dubai RTA Taxi' : tpl.type === 'Luxury SUV' ? 'Dubai VIP SUV' : tpl.type === 'Hypercar' ? 'Dubai Supercar' : 'SZR GT Coupe',
-          maxSpeed: tpl.type === 'Hypercar' ? 45 : tpl.type === 'Luxury SUV' ? 37 : 34,
+          label: tpl.type === 'Dubai Taxi' ? 'Dubai RTA Taxi' : tpl.type === 'Porsche 911' ? 'Porsche 911 GT3 RS' : tpl.type === 'Lamborghini' ? 'Lamborghini Aventador SVJ' : tpl.type === 'Ferrari' ? 'Ferrari SF90 Stradale' : tpl.type === 'Bugatti' ? 'Bugatti Chiron Super Sport' : tpl.type === 'McLaren' ? 'McLaren 720S' : tpl.type === 'Rolls-Royce' ? 'Rolls-Royce Cullinan VIP' : 'Dubai VIP SUV',
+          maxSpeed: tpl.type === 'Bugatti' ? 68 : tpl.type === 'Lamborghini' ? 60 : tpl.type === 'Ferrari' ? 58 : tpl.type === 'McLaren' ? 57 : tpl.type === 'Porsche 911' ? 54 : tpl.type === 'Rolls-Royce' ? 42 : 36,
           accel: 28,
           hullCircles: [{ x: 0, z: 1.38, r: 1.06 }, { x: 0, z: 0, r: 1.10 }, { x: 0, z: -1.38, r: 1.06 }],
           driverSeat: dSeat,
@@ -952,13 +1234,15 @@ window.KALUPUR = window.KALUPUR || {};
     // =========================================================================
     isInGulfWater(x, z) {
       if (x >= -124) return false;
-      // Palm Trunk Causeway & Fronds & Crescent Island are solid land above sea!
-      if (Math.abs(z + 10) <= 10.0 && x >= -295 && x <= -115) return false;
-      if ((Math.abs(z + 58) <= 11.5 || Math.abs(z - 38) <= 11.5) && x >= -265 && x <= -145) return false;
-      if (x >= -360 && x <= -276 && z >= -104 && z <= 84) return false;
-      // Ain Wheel Island
+      // Burj Al Arab Causeway (z=-185) & Private Island (-295, -185)!
+      if (Math.abs(z - BAA_Z) <= 10.0 && x >= -270 && x <= -115) return false;
+      if (Math.hypot(x - BAA_X, z - BAA_Z) <= 35.5) return false;
+      // Expanded Palm Jumeirah Trunk Causeway, Fronds & Atlantis Crescent Island!
+      if (Math.abs(z + 10) <= 10.5 && x >= -398 && x <= -115) return false;
+      if ((Math.abs(z + 68) <= 12.5 || Math.abs(z - 48) <= 12.5) && x >= -350 && x <= -150) return false;
+      if (x >= -472 && x <= -372 && z >= -130 && z <= 110) return false;
+      // Ain Wheel Island & Marina Pier
       if (Math.hypot(x + 195, z - 185) <= 17) return false;
-      // Marina Pier deck
       if (x >= -153 && x <= -131 && z >= 167 && z <= 183) return false;
       return true;
     },
@@ -969,9 +1253,26 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     getGroundInfo(x, z, currentY = 0) {
-      // 1. Burj Khalifa 142m Sky-Deck (y = 112m!)
-      if (currentY >= 104 && Math.hypot(x - BURJ_X, z - BURJ_Z) <= 11.5) {
-        return { y: BURJ_DECK_Y, slopeX: 0, slopeZ: 0, surface: 'burj_skydeck' };
+      // 1A. Burj Khalifa 3 Walkable Observation Decks (Level 154 Summit -> Level 148 SKY -> Level 124/125 At The Top!)
+      const dBurj = Math.hypot(x - BURJ_X, z - BURJ_Z);
+      if (currentY >= BURJ_L154_Y - 5 && dBurj <= 9.6) {
+        return { y: BURJ_L154_Y, slopeX: 0, slopeZ: 0, surface: 'burj_summit' };
+      }
+      if (currentY >= BURJ_L148_Y - 5 && dBurj <= 11.0) {
+        return { y: BURJ_L148_Y, slopeX: 0, slopeZ: 0, surface: 'burj_skydeck' };
+      }
+      if (currentY >= BURJ_L124_Y - 5 && dBurj <= 13.0) {
+        return { y: BURJ_L124_Y, slopeX: 0, slopeZ: 0, surface: 'burj_l124' };
+      }
+
+      // 1B. Dubai Frame Walkable 84m Glass Sky-Bridge!
+      if (currentY >= FRAME_BRIDGE_Y - 5 && Math.abs(x - FRAME_X) <= 26.5 && Math.abs(z - FRAME_Z) <= 4.4) {
+        return { y: FRAME_BRIDGE_Y, slopeX: 0, slopeZ: 0, surface: 'dubai_frame_bridge' };
+      }
+
+      // 1C. Burj Al Arab Landable 66m Cantilevered Rooftop Helipad!
+      if (currentY >= BAA_HELI_Y - 5 && Math.hypot(x - (BAA_X + 8.8), z - BAA_Z) <= 7.8) {
+        return { y: BAA_HELI_Y, slopeX: 0, slopeZ: 0, surface: 'baa_helipad' };
       }
 
       // 2. Elevated Dubai Metro Station Ramps (street y=0 -> platform y=7.5m)
@@ -991,14 +1292,22 @@ window.KALUPUR = window.KALUPUR || {};
         return { y: METRO_Y, slopeX: 0, slopeZ: 0, surface: 'dubai_metro' };
       }
 
-      // 4. Palm Jumeirah Trunk Causeway & Crescent Island
-      if (Math.abs(z + 10) <= 10.0 && x >= -295 && x <= -115) {
+      // 4A. Burj Al Arab Causeway & Private Island Plaza
+      if (Math.abs(z - BAA_Z) <= 10.0 && x >= -270 && x <= -115) {
         return { y: 0.24, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
       }
-      if ((Math.abs(z + 58) <= 11.5 || Math.abs(z - 38) <= 11.5) && x >= -265 && x <= -145) {
+      if (Math.hypot(x - BAA_X, z - BAA_Z) <= 35.5) {
+        return { y: 0.30, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
+      }
+
+      // 4B. Expanded Palm Jumeirah Trunk Causeway, Fronds & Atlantis Crescent Island
+      if (Math.abs(z + 10) <= 10.5 && x >= -398 && x <= -115) {
+        return { y: 0.24, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
+      }
+      if ((Math.abs(z + 68) <= 12.5 || Math.abs(z - 48) <= 12.5) && x >= -350 && x <= -150) {
         return { y: 0.22, slopeX: 0, slopeZ: 0, surface: 'sand' };
       }
-      if (x >= -360 && x <= -276 && z >= -104 && z <= 84) {
+      if (x >= -472 && x <= -372 && z >= -130 && z <= 110) {
         return { y: 0.24, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
       }
 
@@ -1012,13 +1321,13 @@ window.KALUPUR = window.KALUPUR || {};
         return { y: SEA_BED_Y, slopeX: 0, slopeZ: 0, surface: 'gulf_seabed' };
       }
 
-      // 7. JBR Golden Sand Beach
-      if (x >= -134 && x <= -98 && z >= 18 && z <= 255) {
+      // 7. Extended JBR & Jumeirah Golden Sand Beach
+      if (x >= -134 && x <= -98 && z >= -190 && z <= 355) {
         return { y: 0.08, slopeX: 0, slopeZ: 0, surface: 'sand' };
       }
 
-      // 8. Eastern Arabian Desert Dunes (True Analytical Dune Height & Slope!)
-      if (x > 258) {
+      // 8. Eastern Al Qudra Arabian Desert Dunes (True Analytical Dune Height & Slope!)
+      if (x > 332) {
         const y0 = this.getDesertDuneHeight(x, z);
         const yX = this.getDesertDuneHeight(x + 1.0, z);
         const yZ = this.getDesertDuneHeight(x, z + 1.0);
@@ -1030,14 +1339,23 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     constrainEntity(pos, r, vel, y, isVehicle) {
-      // Gentle guardrail on Palm Causeway so speeding cars don't accidentally tumble into the Gulf
-      if (isVehicle && pos.x < -125 && pos.x > -276 && Math.abs(pos.z + 10) < 11.5 && y > -0.2) {
-        const dz = pos.z + 10;
-        const lim = 9.0 - r;
-        if (Math.abs(dz) > lim) {
-          pos.z = -10 + Math.sign(dz) * lim;
-          if (vel && Math.sign(vel.z) === Math.sign(dz)) vel.z *= -0.3;
-          return true;
+      // Guardrails on Palm Jumeirah Trunk Causeway & Burj Al Arab Causeway so supercars stay safely on the tarmac!
+      if (isVehicle && y > -0.2) {
+        if (pos.x < -125 && pos.x > -374 && Math.abs(pos.z + 10) < 12.0) {
+          const dz = pos.z + 10, lim = 9.4 - r;
+          if (Math.abs(dz) > lim) {
+            pos.z = -10 + Math.sign(dz) * lim;
+            if (vel && Math.sign(vel.z) === Math.sign(dz)) vel.z *= -0.3;
+            return true;
+          }
+        }
+        if (pos.x < -125 && pos.x > -262 && Math.abs(pos.z - BAA_Z) < 11.5) {
+          const dz = pos.z - BAA_Z, lim = 8.8 - r;
+          if (Math.abs(dz) > lim) {
+            pos.z = BAA_Z + Math.sign(dz) * lim;
+            if (vel && Math.sign(vel.z) === Math.sign(dz)) vel.z *= -0.3;
+            return true;
+          }
         }
       }
       return false;
@@ -1060,23 +1378,59 @@ window.KALUPUR = window.KALUPUR || {};
       K.UI.showToast('THE DUBAI FOUNTAIN MUSICAL SHOW IS LIVE AT BURJ LAKE!');
     },
 
-    useBurjSkyLift() {
-      if (K.Player.currentVehicle) K.Player.toggleVehicle();
-      const goingUp = K.Player.position.y < 50;
-      if (goingUp) {
-        K.Player.position.set(BURJ_X - 8.5, BURJ_DECK_Y, BURJ_Z);
-        K.Player.vel.set(0, 0, 0); K.Player.vy = 0;
-        if (K.Player.rig) K.Player.rig.root.position.copy(K.Player.position);
-        K.Cat.callToPlayer(K.Player.position);
-        K.AudioFX.fountainChime();
-        K.UI.showToast('AT THE TOP SKY (142m)! Walk off the edge to Skydive with your Uttarayan Kite Parachute!');
+    openBurjLiftModal() {
+      const el = document.getElementById('burjLiftModal');
+      if (el && typeof bootstrap !== 'undefined') {
+        if (!this.burjModal) this.burjModal = new bootstrap.Modal(el);
+        this.burjModal.show();
       } else {
-        K.Player.position.set(52, 0, 4);
-        K.Player.vel.set(0, 0, 0); K.Player.vy = 0;
-        if (K.Player.rig) K.Player.rig.root.position.copy(K.Player.position);
-        K.Cat.callToPlayer(K.Player.position);
+        this.goToBurjFloor(K.Player.position.y < 50 ? 154 : 0);
+      }
+    },
+
+    goToBurjFloor(level) {
+      if (K.Player.currentVehicle) K.Player.toggleVehicle();
+      if (this.burjModal) { try { this.burjModal.hide(); } catch (_) {} }
+      if (level === 124) {
+        K.Player.position.set(BURJ_X - 10.2, BURJ_L124_Y, BURJ_Z);
+        K.UI.showToast('BURJ KHALIFA LEVEL 124/125 · At The Top (452m)! Enjoy 360° Dubai views!');
+      } else if (level === 148) {
+        K.Player.position.set(BURJ_X - 8.6, BURJ_L148_Y, BURJ_Z);
+        K.UI.showToast('BURJ KHALIFA LEVEL 148 · SKY Deck (555m)! Walk off West edge to BASE-Jump!');
+      } else if (level === 154) {
+        K.Player.position.set(BURJ_X - 7.4, BURJ_L154_Y, BURJ_Z);
+        K.UI.showToast('BURJ KHALIFA LEVEL 154 · THE LOUNGE SUMMIT (TOP)! Gaze across all of Dubai or Skydive!');
+      } else {
+        K.Player.position.set(54, 0.125, 4);
         K.UI.showToast('Returned to Burj Khalifa Ground Plaza!');
       }
+      K.Player.vel.set(0, 0, 0); K.Player.vy = 0; K.Player.isGrounded = true;
+      if (K.Player.rig) K.Player.rig.root.position.copy(K.Player.position);
+      if (K.Main && K.Main.recenterCamera) K.Main.recenterCamera();
+      K.AudioFX.fountainChime();
+    },
+
+    useBurjSkyLift() {
+      this.openBurjLiftModal();
+    },
+
+    useDubaiFrameLift() {
+      if (K.Player.currentVehicle) K.Player.toggleVehicle();
+      if (K.Player.position.y < 40) {
+        K.Player.position.set(FRAME_X, FRAME_BRIDGE_Y, FRAME_Z);
+        K.UI.showToast('DUBAI FRAME 84m GLASS SKY-BRIDGE! Look South to Burj Khalifa & North to Old Dubai!');
+      } else {
+        K.Player.position.set(FRAME_X, 0.25, FRAME_Z + 14);
+        K.UI.showToast('Returned to Zabeel Park Ground Plaza!');
+      }
+      K.Player.vel.set(0, 0, 0); K.Player.vy = 0; K.Player.isGrounded = true;
+      if (K.Player.rig) K.Player.rig.root.position.copy(K.Player.position);
+      K.AudioFX.fountainChime();
+    },
+
+    triggerMuseumTour() {
+      K.AudioFX.fountainChime();
+      K.UI.showToast('MUSEUM OF THE FUTURE 2071: OSS Hope Space Station, DNA Library & Future Dubai Activated!');
     },
 
     eatKarakChai() {
@@ -1138,7 +1492,15 @@ window.KALUPUR = window.KALUPUR || {};
         const ci = Math.floor((it.band + t * 2.2) % cols.length);
         it.mat.color.setHex(cols[ci < 0 ? 0 : ci]);
       }
-      if (this.burjBeacon) this.burjBeacon.visible = Math.sin(t * 4.5) > 0;
+      if (this.burjBeacon) {
+        const blink = Math.sin(t * 4.5) > 0;
+        this.burjBeacon.visible = blink;
+        if (this.burjBeaconHalo) this.burjBeaconHalo.visible = blink;
+      }
+      if (this.motfHolo) {
+        this.motfHolo.rotation.y = t * 0.65;
+        this.motfHolo.position.y = 2.85 + Math.sin(t * 2.0) * 0.18;
+      }
 
       // 3. Rotate Ain Observation Wheel & Toggle Night Lamp Halos
       if (this.ainWheel) this.ainWheel.rotation.x += dt * 0.14;
@@ -1153,7 +1515,7 @@ window.KALUPUR = window.KALUPUR || {};
           const pa = this.seaGeo.attributes.position;
           const arr = pa.array, base = this.seaBase;
           for (let i = 0; i < arr.length; i += 3) {
-            const vx = base[i] - 264, vz = base[i + 2];
+            const vx = base[i] - 340, vz = base[i + 2];
             arr[i + 1] = SEA_WATER_Y + 0.16 * (Math.sin(vx * 0.08 + vz * 0.05 + t * 2.1) * 0.6 + Math.cos(vz * 0.09 - t * 1.7) * 0.4);
           }
           pa.needsUpdate = true;
@@ -1236,7 +1598,7 @@ window.KALUPUR = window.KALUPUR || {};
         const dSq = (c.pos.x - refP.x) ** 2 + (c.pos.z - refP.z) ** 2;
         if (dSq > lodSq) { c.rig.root.visible = false; continue; }
         c.rig.root.visible = true;
-        if (c.knockdownTimer > 0) { K.NPCs.stepKnockdown(c, dt); c.rig.root.position.copy(c.pos); continue; }
+        if (c.isDead || c.knockdownTimer > 0) { K.NPCs.stepKnockdown(c, dt); c.rig.root.position.copy(c.pos); continue; }
         const dx = c.goal.x - c.pos.x, dz = c.goal.z - c.pos.z, d = Math.hypot(dx, dz);
         if (d < 1.2) {
           const a = Math.random() * Math.PI * 2;
@@ -1244,12 +1606,14 @@ window.KALUPUR = window.KALUPUR || {};
         } else {
           c.pos.x += (dx / d) * c.baseSpeed * dt;
           c.pos.z += (dz / d) * c.baseSpeed * dt;
+          c.pos.y = this.getGroundInfo(c.pos.x, c.pos.z, 2.0).y;
           c.rig.root.rotation.y = Math.atan2(dx, dz);
           c.walkCycle += dt * 4.4;
           K.Characters.applyRealisticGait(c.rig, c.walkCycle, c.baseSpeed, t + i, { blend: 1 });
         }
         c.rig.root.position.copy(c.pos);
       }
+      if (K.DubaiLife) K.DubaiLife.update(dt, t, isNight);
     }
   };
 
@@ -1342,11 +1706,20 @@ window.KALUPUR = window.KALUPUR || {};
       if (K.PoliceSystem) K.PoliceSystem.clearWanted();
       if (K.NPCs && K.NPCs.clearAllHangouts) K.NPCs.clearAllHangouts();
       if (K.Anime && K.Anime.resetAllEffects) K.Anime.resetAllEffects();
+      if (K.Weapons) {
+        if (K.Weapons.clearAllBullets) K.Weapons.clearAllBullets();
+        K.Weapons.reloadTimer = 0;
+        K.Weapons.syncHUD();
+      }
+      if (K.MFClinic && K.MFClinic.resetForCitySwitch) K.MFClinic.resetForCitySwitch();
+      if (K.DubaiLife) { K.DubaiLife.ziplineActive = false; K.DubaiLife.rallyActive = false; if (K.DubaiLife.rallyRingMesh) K.DubaiLife.rallyRingMesh.visible = false; }
+      if (K.SameerTrading && K.SameerTrading.modal) { try { K.SameerTrading.modal.hide(); } catch (_) {} }
       if (K.Flood && K.Flood.raceActive) K.Flood.stopBoatRace(true);
       if (K.Kankaria && K.Kankaria.kartRace) K.Kankaria.kartRace.active = false;
       if (K.StreetView && K.StreetView.resetForCitySwitch) K.StreetView.resetForCitySwitch();
       if (K.UI) {
         K.UI.activeGig = null;
+        if (K.UI.touchInput) K.UI.touchInput.fire = false;
         if (K.UI.phoneOpen) K.UI.togglePhone(false);
         K.UI.toggleMobileDrawer(false);
       }
@@ -1382,6 +1755,7 @@ window.KALUPUR = window.KALUPUR || {};
         // Lazy-build Dubai on first visit (zero startup overhead!)
         if (toDubai && !Dubai.built) {
           Dubai.build(this.dubaiRoot);
+          if (K.Weapons && K.Weapons.spawnCityPickups) K.Weapons.spawnCityPickups('dubai', this.dubaiRoot);
           if (K.Businesses) K.Businesses.syncOwned3DMarkers();
         }
         this.ahmedabadRoot.visible = !toDubai;
@@ -1417,10 +1791,9 @@ window.KALUPUR = window.KALUPUR || {};
           h.vel.set(0, 0, 0); h.vy = 0; h.mesh.position.copy(h.position);
         }
 
-        // Spawn Player & Cat Milo at Destination Arrival Gate!
+        // Spawn Player at Destination Arrival Gate!
         const sp = opts.spawnPos || (toDubai ? K.DUBAI_SPAWN_POINTS['DXB Terminal 3'] : K.SPAWN_POINTS['Kalupur Tower']);
         K.Player.teleport(sp.x, sp.z);
-        K.Cat.callToPlayer(K.Player.position);
         if (K.Main && K.Main.recenterCamera) K.Main.recenterCamera();
 
         // Update Sky/Fog, Far Clip, Weather Labels, Street View & Landmarks List!

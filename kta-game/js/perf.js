@@ -158,7 +158,7 @@ window.KALUPUR = window.KALUPUR || {};
       }
       if (this.camera) {
         const inDubai = K.World && K.World.activeCity === 'dubai';
-        const wantFar = inDubai ? Math.max(p.farClip, 560) : p.farClip;
+        const wantFar = inDubai ? Math.max(p.farClip, 1400) : p.farClip;
         if (Math.abs(this.camera.far - wantFar) > 5) {
           this.camera.far = wantFar;
           this.camera.updateProjectionMatrix();
@@ -377,7 +377,7 @@ window.KALUPUR = window.KALUPUR || {};
         const badge = document.getElementById('hud-fps-pill');
         if (badge) {
           const fps = Math.round(this.fpsAvg);
-          const tag = this.thermalLevel >= 2 ? 'ECO ❄' : this.isIdle ? 'IDLE ❄' : (this.mode === 'cool' ? 'COOL ❄' : this.mode === 'balanced' ? 'BAL' : 'ULTRA');
+          const tag = this.thermalLevel >= 2 ? 'ECO' : this.isIdle ? 'IDLE' : (this.mode === 'cool' ? 'COOL' : this.mode === 'balanced' ? 'HD' : 'ULTRA');
           badge.textContent = `${fps} FPS · ${tag}`;
         }
       }

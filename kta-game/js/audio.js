@@ -124,8 +124,18 @@ window.KALUPUR = window.KALUPUR || {};
           osc.frequency.value = 44;
           sub.frequency.value = 22;
           filter.frequency.value = 290;
+        } else if (type === 'F1 Car') {
+          osc.type = 'sawtooth'; sub.type = 'triangle'; osc.frequency.value = 168; sub.frequency.value = 336; filter.frequency.value = 1850;
+        } else if (type === 'Porsche 911' || type === 'Ferrari') {
+          osc.type = 'sawtooth'; sub.type = 'triangle'; osc.frequency.value = 112; sub.frequency.value = 224; filter.frequency.value = 1180;
+        } else if (type === 'Lamborghini' || type === 'Bugatti' || type === 'McLaren') {
+          osc.type = 'sawtooth'; sub.type = 'sawtooth'; osc.frequency.value = 96; sub.frequency.value = 192; filter.frequency.value = 1280;
+        } else if (type === 'Rolls-Royce') {
+          osc.type = 'sine'; sub.type = 'triangle'; osc.frequency.value = 54; sub.frequency.value = 108; filter.frequency.value = 310;
         } else if (type === 'Go-Kart') {
           osc.type = 'sawtooth'; sub.type = 'square'; osc.frequency.value = 112; sub.frequency.value = 224; filter.frequency.value = 820;
+        } else if (type === 'Dubai Sky-Taxi') {
+          osc.type = 'sine'; sub.type = 'triangle'; osc.frequency.value = 195; sub.frequency.value = 390; filter.frequency.value = 780;
         } else if (type === 'Helicopter') {
           osc.type = 'triangle'; sub.type = 'sine'; osc.frequency.value = 64; sub.frequency.value = 32; filter.frequency.value = 320;
         } else if (type === 'Superbike') {
@@ -207,7 +217,28 @@ window.KALUPUR = window.KALUPUR || {};
         const t = this.engineType;
         let baseFreq = 52, span = 120, vol = 0.036, cut = 380;
 
-        if (t === 'Scooter') {
+        if (t === 'F1 Car') {
+          // Authentic 8-speed sequential F1 gearbox RPM sawtooth curve (revs 9,500 -> 15,000 RPM per gear!)
+          const gearCount = 8;
+          const gFloat = Math.max(0, Math.min(gearCount - 0.01, r * (gearCount - 0.4)));
+          const gIdx = Math.floor(gFloat);
+          const inGear = gFloat - gIdx;
+          const gearRpmFrac = Math.min(1.0, 0.38 + inGear * 0.62 + (gIdx / gearCount) * 0.18);
+          baseFreq = 162;
+          span = 390 * gearRpmFrac / Math.max(0.18, r || 0.18);
+          const f1Freq = (162 + gearRpmFrac * 410) * (nitro ? 1.12 : 1.0);
+          const f1Vol = (throttle ? 0.042 : 0.018) * (nitro ? 1.18 : 1.0);
+          this.engineOsc.frequency.setTargetAtTime(f1Freq, now, 0.03);
+          this.engineSub.frequency.setTargetAtTime(f1Freq * 2.0, now, 0.03);
+          this.engineFilter.frequency.setTargetAtTime(1400 + gearRpmFrac * 2400, now, 0.04);
+          this.engineGain.gain.setTargetAtTime(f1Vol, now, 0.05);
+          return;
+        } else if (t === 'Porsche 911' || t === 'Ferrari' || t === 'Lamborghini' || t === 'Bugatti' || t === 'McLaren') {
+          baseFreq = (t === 'Porsche 911' || t === 'Ferrari') ? 108 : 92;
+          span = 315; vol = 0.038; cut = 950 + r * 1850;
+        } else if (t === 'Rolls-Royce') {
+          baseFreq = 52; span = 88; vol = 0.018; cut = 280 + r * 360;
+        } else if (t === 'Scooter') {
           baseFreq = 68; span = 145; vol = 0.026; cut = 460 + r * 620;
         } else if (t === 'KTR Turbo Rixa') {
           baseFreq = 60; span = 148; vol = 0.034; cut = 460 + r * 860;
@@ -338,24 +369,6 @@ window.KALUPUR = window.KALUPUR || {};
           osc.connect(g); g.connect(this.getOut());
           osc.start(now); osc.stop(now + 0.98);
         });
-      } catch (e) {}
-    },
-
-    meow(type) {
-      if (this.muted) return;
-      try {
-        const c = this.ensure();
-        if (!c) return;
-        const osc = c.createOscillator(), g = c.createGain();
-        osc.connect(g); g.connect(this.getOut());
-        const now = c.currentTime;
-        osc.type = type === 'purr' ? 'triangle' : 'sine';
-        osc.frequency.setValueAtTime(type === 'purr' ? 500 : 650, now);
-        osc.frequency.exponentialRampToValueAtTime(type === 'purr' ? 740 : 920, now + 0.13);
-        osc.frequency.exponentialRampToValueAtTime(420, now + 0.32);
-        g.gain.setValueAtTime(0.06, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
-        osc.start(now); osc.stop(now + 0.35);
       } catch (e) {}
     },
 
@@ -493,6 +506,144 @@ window.KALUPUR = window.KALUPUR || {};
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
         osc.connect(g); g.connect(this.getOut());
         osc.start(now); osc.stop(now + 0.16);
+      } catch (e) {}
+    },
+
+    // Sharp Bamboo/Hardwood Police Danda (Lathi) Whack + Body Thud!
+    ambulanceSiren() {
+      if (this.muted) return;
+      try {
+        const c = this.ensure(); if (!c) return;
+        const now = c.currentTime;
+        const notes = [660, 880, 660, 880];
+        notes.forEach((freq, idx) => {
+          const osc = c.createOscillator(), g = c.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.24);
+          g.gain.setValueAtTime(0.055, now + idx * 0.24);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.24 + 0.22);
+          osc.connect(g); g.connect(this.getOut());
+          osc.start(now + idx * 0.24); osc.stop(now + idx * 0.24 + 0.23);
+        });
+      } catch (e) {}
+    },
+
+    dandaWhack() {
+      if (this.muted) return;
+      try {
+        const c = this.ensure(); if (!c) return;
+        const now = c.currentTime;
+        // High wooden slap transient
+        const bufLen = Math.floor(c.sampleRate * 0.11);
+        const buf = c.createBuffer(1, bufLen, c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.022));
+        const src = c.createBufferSource(); src.buffer = buf;
+        const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1350; bp.Q.value = 1.6;
+        const ng = c.createGain(); ng.gain.value = 0.24;
+        src.connect(bp); bp.connect(ng); ng.connect(this.getOut()); src.start(now);
+        // Low chest thump
+        const osc = c.createOscillator(), og = c.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.exponentialRampToValueAtTime(48, now + 0.12);
+        og.gain.setValueAtTime(0.22, now);
+        og.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.connect(og); og.connect(this.getOut());
+        osc.start(now); osc.stop(now + 0.14);
+      } catch (e) {}
+    },
+
+    // Physically-Inspired Procedural Gunshot Synthesizer (Tailored per Firearm!)
+    gunshot(weaponId = 'pistol') {
+      if (this.muted) return;
+      try {
+        const c = this.ensure(); if (!c) return;
+        const now = c.currentTime;
+        const cfg = {
+          pistol:  { dur: 0.16, decay: 0.032, hp: 650, lp: 4200, gain: 0.24, punchF: 210, punchG: 0.18 },
+          deagle:  { dur: 0.28, decay: 0.068, hp: 280, lp: 3800, gain: 0.34, punchF: 135, punchG: 0.30 },
+          shotgun: { dur: 0.34, decay: 0.085, hp: 180, lp: 2400, gain: 0.34, punchF: 120, punchG: 0.30 },
+          smg:     { dur: 0.11, decay: 0.022, hp: 850, lp: 4600, gain: 0.19, punchF: 240, punchG: 0.14 },
+          m4a1:    { dur: 0.17, decay: 0.038, hp: 520, lp: 4400, gain: 0.25, punchF: 195, punchG: 0.20 },
+          ak47:    { dur: 0.22, decay: 0.048, hp: 380, lp: 3600, gain: 0.28, punchF: 165, punchG: 0.24 },
+          lmg:     { dur: 0.20, decay: 0.044, hp: 420, lp: 3900, gain: 0.27, punchF: 155, punchG: 0.24 },
+          sniper:  { dur: 0.38, decay: 0.095, hp: 320, lp: 5800, gain: 0.35, punchF: 145, punchG: 0.28 }
+        }[weaponId] || { dur: 0.16, decay: 0.035, hp: 600, lp: 4000, gain: 0.24, punchF: 200, punchG: 0.18 };
+
+        // 1. Muzzle Blast Noise Burst (Filtered)
+        const bufLen = Math.floor(c.sampleRate * cfg.dur);
+        const buf = c.createBuffer(1, bufLen, c.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * cfg.decay));
+        }
+        const src = c.createBufferSource(); src.buffer = buf;
+        const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = cfg.hp;
+        const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cfg.lp;
+        const ng = c.createGain(); ng.gain.value = cfg.gain;
+        src.connect(hp); hp.connect(lp); lp.connect(ng); ng.connect(this.getOut());
+        src.start(now);
+
+        // 2. Concussive Chamber Pressure Punch
+        const osc = c.createOscillator(), og = c.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(cfg.punchF, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.09);
+        og.gain.setValueAtTime(cfg.punchG, now);
+        og.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+        osc.connect(og); og.connect(this.getOut());
+        osc.start(now); osc.stop(now + 0.11);
+      } catch (e) {}
+    },
+
+    gunReload() {
+      if (this.muted) return;
+      try {
+        const c = this.ensure(); if (!c) return;
+        const now = c.currentTime;
+        [0, 0.28].forEach((off, idx) => {
+          const osc = c.createOscillator(), g = c.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(idx === 0 ? 420 : 680, now + off);
+          osc.frequency.exponentialRampToValueAtTime(idx === 0 ? 220 : 960, now + off + 0.055);
+          g.gain.setValueAtTime(0.06, now + off);
+          g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.065);
+          osc.connect(g); g.connect(this.getOut());
+          osc.start(now + off); osc.stop(now + off + 0.07);
+        });
+      } catch (e) {}
+    },
+
+    gunDryClick() {
+      if (this.muted) return;
+      try {
+        const c = this.ensure(); if (!c) return;
+        const now = c.currentTime;
+        const osc = c.createOscillator(), g = c.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(920, now);
+        g.gain.setValueAtTime(0.05, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+        osc.connect(g); g.connect(this.getOut());
+        osc.start(now); osc.stop(now + 0.035);
+      } catch (e) {}
+    },
+
+    weaponPickup() {
+      if (this.muted) return;
+      try {
+        const c = this.ensure(); if (!c) return;
+        const now = c.currentTime;
+        [520, 780].forEach((f, idx) => {
+          const osc = c.createOscillator(), g = c.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + idx * 0.075);
+          g.gain.setValueAtTime(0.08, now + idx * 0.075);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.075 + 0.10);
+          osc.connect(g); g.connect(this.getOut());
+          osc.start(now + idx * 0.075); osc.stop(now + idx * 0.075 + 0.11);
+        });
       } catch (e) {}
     },
 

@@ -23,6 +23,13 @@ window.KALUPUR = window.KALUPUR || {};
     'KTR Turbo Rixa': new THREE.Vector3(0, 1.52, 0.26),
     'Auto-Rickshaw': new THREE.Vector3(0, 1.52, 0.26),
     'Sports Car': new THREE.Vector3(-0.44, 1.24, -0.02),
+    'F1 Car': new THREE.Vector3(0, 0.96, -0.08),
+    'Porsche 911': new THREE.Vector3(-0.44, 1.14, -0.04),
+    'Lamborghini': new THREE.Vector3(-0.46, 1.06, 0.0),
+    'Ferrari': new THREE.Vector3(-0.45, 1.08, -0.02),
+    'Bugatti': new THREE.Vector3(-0.46, 1.12, -0.02),
+    'McLaren': new THREE.Vector3(-0.44, 1.08, -0.02),
+    'Rolls-Royce': new THREE.Vector3(-0.50, 1.66, -0.04),
     'Hypercar': new THREE.Vector3(-0.44, 1.14, 0.02),
     'Police Interceptor': new THREE.Vector3(-0.44, 1.28, -0.02),
     'Mini Tempo': new THREE.Vector3(-0.40, 1.66, 0.96),
@@ -31,8 +38,9 @@ window.KALUPUR = window.KALUPUR || {};
     'Jet Ski': new THREE.Vector3(0, 1.52, -0.10),
     'Speedboat': new THREE.Vector3(-0.46, 1.56, 0.04),
     'River Cruise': new THREE.Vector3(0, 4.48, 2.85),
-    'Express Train': new THREE.Vector3(0, 3.22, -6.2),
+    'Express Train': new THREE.Vector3(0, 3.22, 6.2),
     'Helicopter': new THREE.Vector3(-0.44, 2.02, 0.95),
+    'Dubai Sky-Taxi': new THREE.Vector3(0, 1.72, 0.55),
     'Go-Kart': new THREE.Vector3(0, 1.12, -0.16),
     'Dubai Taxi': new THREE.Vector3(-0.44, 1.24, -0.02),
     'Luxury SUV': new THREE.Vector3(-0.46, 1.62, -0.05),
@@ -255,7 +263,6 @@ window.KALUPUR = window.KALUPUR || {};
       const sp = pool[this.spotIndex];
       this.cancelAutopilot();
       K.Player.teleport(sp.x, sp.z);
-      K.Cat.callToPlayer(K.Player.position);
       if (K.Main && K.Main.setCameraYaw) K.Main.setCameraYaw(sp.yaw);
       K.UI.showToast(`Street View Panorama: ${sp.name}`);
     },
