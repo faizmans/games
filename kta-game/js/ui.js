@@ -71,6 +71,8 @@ window.KALUPUR = window.KALUPUR || {};
           shippedRixaUnlocked: K.Dubai ? K.Dubai.shippedRixaUnlocked : false,
           weapons: K.Weapons ? K.Weapons.exportSaveData() : {},
           ...(K.Luxury ? K.Luxury.exportSaveData() : {}),
+          sameerData: K.SameerTrading ? K.SameerTrading.exportSaveData() : null,
+          zyracStudioData: K.Zyrac ? K.Zyrac.exportSaveData() : null,
           perfMode: K.Perf ? K.Perf.mode : 'cool'
         };
         delete data.isFirstTime;
@@ -162,13 +164,15 @@ window.KALUPUR = window.KALUPUR || {};
         return;
       }
 
-      // 1B. Inside or right outside Sameer Trading -> Sameer Bhai replies live with 3D comic bubble!
+      // 1B. Inside or right outside Sameer Trading -> Sameer Bhai replies & bargains live with 3D comic bubble!
       if (!inDxb && K.SameerTrading && K.SameerTrading.isNearShop(pPos)) {
-        const lowS = msg.toLowerCase();
-        const sReply = lowS.includes('choco') || lowS.includes('cream') || lowS.includes('cake')
-          ? 'Fresh Dark Compound, Whipping Cream aur Premix wholesale rate mein ready hai!'
-          : 'Aao Faiz bhai! Sameer Trading mein bakery raw materials full stock mein hain!';
-        K.SameerTrading.sayOwner(sReply, 4.0);
+        K.SameerTrading.sendShopChat(msg);
+        return;
+      }
+
+      // 1C. Inside or right outside ZYRAC Software Studio HQ -> ZYRAC Developers reply live with 3D comic bubble!
+      if (!inDxb && K.Zyrac && K.Zyrac.isNearHQ(pPos)) {
+        K.Zyrac.sendStudioChat(msg);
         return;
       }
 
@@ -1037,7 +1041,7 @@ window.KALUPUR = window.KALUPUR || {};
         ctx.fillStyle = '#166534'; ctx.fillRect(zp1.mx, zp1.my, zp2.mx - zp1.mx, zp2.my - zp1.my);
         const fl1 = toD(29, 16), fl2 = toD(75, 52);
         ctx.fillStyle = '#0891B2'; ctx.fillRect(fl1.mx, fl1.my, fl2.mx - fl1.mx, fl2.my - fl1.my);
-        const m1 = toD(-12, -260), m2 = toD(-12, 250);
+        const m1 = toD(-12, -285), m2 = toD(-12, 265);
         ctx.save(); ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 2.6; ctx.setLineDash([5, 3]);
         ctx.beginPath(); ctx.moveTo(m1.mx, m1.my); ctx.lineTo(m2.mx, m2.my); ctx.stroke(); ctx.restore();
         K.DUBAI_ROADS.forEach((rd) => {
@@ -1048,18 +1052,27 @@ window.KALUPUR = window.KALUPUR || {};
           ctx.strokeStyle = '#1E2430'; ctx.lineWidth = rd.width * 0.36; ctx.stroke();
         });
         if (K.DubaiHospital && K.DubaiHospital.ambulance) {
-          const dam = toD(K.DubaiHospital.ambulance.position.x, K.DubaiHospital.ambulance.position.z);
-          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(dam.mx, dam.my, 4.6, 0, Math.PI * 2); ctx.fill();
+          const amb = K.DubaiHospital.ambulance;
+          const dam = toD(amb.position.x, amb.position.z);
+          if (amb.state === 'dispatch' && amb.targetPatient) {
+            const ptM = toD(amb.targetPatient.pos.x, amb.targetPatient.pos.z);
+            ctx.save(); ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+            ctx.beginPath(); ctx.moveTo(dam.mx, dam.my); ctx.lineTo(ptM.mx, ptM.my); ctx.stroke(); ctx.restore();
+          }
+          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(dam.mx, dam.my, 4.8, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 2.0; ctx.stroke();
         }
-        K.DUBAI_LANDMARKS.forEach((lm) => {
-          const m = toD(lm.x, lm.z);
-          ctx.fillStyle = lm.color; ctx.beginPath(); ctx.arc(m.mx, m.my, 4.6, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#F3F4F6'; ctx.font = '600 9px Inter, sans-serif'; ctx.fillText(lm.name, m.mx + 7, m.my + 3);
-        });
+        this.drawMapPoliceOverlay(ctx, toD, W / 1100);
+        this.drawDeoverlappedLabels(ctx, K.DUBAI_LANDMARKS, toD);
         // Toggleable Dubai Weapon Pickups Overlay!
         if (this.showMapWeapons && K.Weapons && K.Weapons.pickups) {
           this.drawMapWeaponPickups(ctx, 'dubai', toD);
+        }
+        if (K.Map.activeWaypoint) {
+          const wp = toD(K.Map.activeWaypoint.x, K.Map.activeWaypoint.z);
+          ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(wp.mx, wp.my, 7.5, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#E85D04'; ctx.beginPath(); ctx.arc(wp.mx, wp.my, 3.0, 0, Math.PI * 2); ctx.fill();
         }
         const pp = toD(K.Player.position.x, K.Player.position.z);
         ctx.fillStyle = '#38BDF8'; ctx.beginPath(); ctx.arc(pp.mx, pp.my, 6, 0, Math.PI * 2); ctx.fill();
@@ -1122,10 +1135,17 @@ window.KALUPUR = window.KALUPUR || {};
         ctx.closePath(); ctx.stroke(); ctx.restore();
       }
       if (K.MFClinic && K.MFClinic.ambulance) {
-        const am = toM(K.MFClinic.ambulance.position.x, K.MFClinic.ambulance.position.z);
-        ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(am.mx, am.my, 4.5, 0, Math.PI * 2); ctx.fill();
+        const amb = K.MFClinic.ambulance;
+        const am = toM(amb.position.x, amb.position.z);
+        if (amb.state === 'dispatch' && amb.targetPatient) {
+          const ptM = toM(amb.targetPatient.pos.x, amb.targetPatient.pos.z);
+          ctx.save(); ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(am.mx, am.my); ctx.lineTo(ptM.mx, ptM.my); ctx.stroke(); ctx.restore();
+        }
+        ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(am.mx, am.my, 4.8, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 2.0; ctx.stroke();
       }
+      this.drawMapPoliceOverlay(ctx, toM, W / 1020);
       if (K.Map.trainObj) {
         const tm = toM(K.Map.trainObj.position.x, K.Map.trainObj.position.z);
         ctx.save(); ctx.translate(tm.mx, tm.my); ctx.rotate(-K.Map.trainObj.rotationY);
@@ -1139,11 +1159,7 @@ window.KALUPUR = window.KALUPUR || {};
       K.KALUPUR_MAP_BORDER.forEach((pt, i) => { const m = toM(pt.x, pt.z); if (i === 0) ctx.moveTo(m.mx, m.my); else ctx.lineTo(m.mx, m.my); });
       ctx.stroke(); ctx.restore();
 
-      K.LANDMARKS.forEach((lm) => {
-        const m = toM(lm.x, lm.z);
-        ctx.fillStyle = lm.color; ctx.beginPath(); ctx.arc(m.mx, m.my, 4.4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#F3F4F6'; ctx.font = '600 9px Inter, sans-serif'; ctx.fillText(lm.name, m.mx + 7, m.my + 3);
-      });
+      this.drawDeoverlappedLabels(ctx, K.LANDMARKS, toM);
 
       // Toggleable Ahmedabad Weapon Pickups Overlay!
       if (this.showMapWeapons && K.Weapons && K.Weapons.pickups) {
@@ -1166,9 +1182,74 @@ window.KALUPUR = window.KALUPUR || {};
         ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.8; ctx.stroke();
       }
 
+      if (K.Map.activeWaypoint) {
+        const wp = toM(K.Map.activeWaypoint.x, K.Map.activeWaypoint.z);
+        ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(wp.mx, wp.my, 7.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#E85D04'; ctx.beginPath(); ctx.arc(wp.mx, wp.my, 3.0, 0, Math.PI * 2); ctx.fill();
+      }
       const pp = toM(K.Player.position.x, K.Player.position.z);
       ctx.fillStyle = '#E29B47'; ctx.beginPath(); ctx.arc(pp.mx, pp.my, 6, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.stroke();
+    },
+
+    // De-overlapped clean landmark labels on full map
+    drawDeoverlappedLabels(ctx, list, proj) {
+      const placed = [];
+      ctx.font = '600 9px Inter, sans-serif';
+      for (let i = 0; i < list.length; i++) {
+        const lm = list[i];
+        const m = proj(lm.x, lm.z);
+        ctx.fillStyle = lm.color;
+        ctx.beginPath(); ctx.arc(m.mx, m.my, 4.4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#09090B'; ctx.lineWidth = 1.2; ctx.stroke();
+        const shortName = lm.name.split('(')[0].split('·')[0].trim();
+        const lx = m.mx + 7;
+        let ly = m.my + 3;
+        for (let k = 0; k < placed.length; k++) {
+          if (Math.abs(lx - placed[k].x) < 76 && Math.abs(ly - placed[k].y) < 11) {
+            ly += 11;
+          }
+        }
+        placed.push({ x: lx, y: ly });
+        ctx.fillStyle = 'rgba(9, 9, 11, 0.72)';
+        ctx.fillRect(lx - 2, ly - 8, Math.min(110, ctx.measureText(shortName).width + 4), 10);
+        ctx.fillStyle = '#F3F4F6';
+        ctx.fillText(shortName, lx, ly);
+      }
+    },
+
+    // GTA 5 Style Police Vision Cones + Last Known Position (LKP) Search Circle!
+    drawMapPoliceOverlay(ctx, proj, pxScale) {
+      if (!K.PoliceSystem || K.PoliceSystem.wantedStars <= 0) return;
+      const ps = K.PoliceSystem;
+      ctx.save();
+      // 1. LKP Search Ring when evading
+      if (ps.evading && ps.lastKnownPos) {
+        const lkp = proj(ps.lastKnownPos.x, ps.lastKnownPos.z);
+        ctx.strokeStyle = ps.sirenPhase ? 'rgba(239,68,68,0.75)' : 'rgba(59,130,246,0.75)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.arc(lkp.mx, lkp.my, 38 * pxScale, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      // 2. Cruiser Vision Cones + Red/Blue Blips
+      for (let i = 0; i < ps.cruisers.length; i++) {
+        const pc = ps.cruisers[i];
+        const m = proj(pc.position.x, pc.position.z);
+        const rPx = (ps.visionRange || 38) * pxScale;
+        const dirAng = Math.atan2(Math.cos(pc.rotationY), Math.sin(pc.rotationY));
+        ctx.fillStyle = ps.sirenPhase ? 'rgba(239, 68, 68, 0.22)' : 'rgba(59, 130, 246, 0.22)';
+        ctx.beginPath();
+        ctx.moveTo(m.mx, m.my);
+        ctx.arc(m.mx, m.my, rPx, dirAng - (ps.visionHalfAngle || 0.7), dirAng + (ps.visionHalfAngle || 0.7));
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = ps.sirenPhase ? '#EF4444' : '#3B82F6';
+        ctx.beginPath(); ctx.arc(m.mx, m.my, 4.0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.0; ctx.stroke();
+      }
+      ctx.restore();
     },
 
     drawMapWeaponPickups(ctx, city, proj) {
@@ -1310,16 +1391,16 @@ window.KALUPUR = window.KALUPUR || {};
 
       if (isDxb) {
         if (K.DubaiHospital && K.DubaiHospital.ambulance) {
-          const dax = (K.DubaiHospital.ambulance.position.x - focusX) * sc;
-          const daz = (K.DubaiHospital.ambulance.position.z - focusZ) * sc;
+          const amb = K.DubaiHospital.ambulance;
+          const dax = (amb.position.x - focusX) * sc, daz = (amb.position.z - focusZ) * sc;
+          if (amb.state === 'dispatch' && amb.targetPatient) {
+            ctx.save(); ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 2]);
+            ctx.beginPath(); ctx.moveTo(dax, daz); ctx.lineTo((amb.targetPatient.pos.x - focusX) * sc, (amb.targetPatient.pos.z - focusZ) * sc); ctx.stroke(); ctx.restore();
+          }
           ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(dax, daz, 4.0, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = '#0EA5E9'; ctx.lineWidth = 1.8; ctx.stroke();
         }
-        K.PoliceSystem.cruisers.forEach((pc) => {
-          ctx.fillStyle = K.PoliceSystem.sirenPhase ? '#10B981' : '#3B82F6'; ctx.beginPath();
-          ctx.arc((pc.position.x - focusX) * sc, (pc.position.z - focusZ) * sc, 4.0, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1; ctx.stroke();
-        });
+        this.drawMapPoliceOverlay(ctx, (x, z) => ({ mx: (x - focusX) * sc, my: (z - focusZ) * sc }), sc);
         if (K.Map.activeWaypoint) {
           ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 2; ctx.beginPath();
           ctx.arc((K.Map.activeWaypoint.x - focusX) * sc, (K.Map.activeWaypoint.z - focusZ) * sc, 5.5, 0, Math.PI * 2); ctx.stroke();
@@ -1351,8 +1432,12 @@ window.KALUPUR = window.KALUPUR || {};
 
 
       if (K.MFClinic && K.MFClinic.ambulance) {
-        const ax = (K.MFClinic.ambulance.position.x - focusX) * sc;
-        const az = (K.MFClinic.ambulance.position.z - focusZ) * sc;
+        const amb = K.MFClinic.ambulance;
+        const ax = (amb.position.x - focusX) * sc, az = (amb.position.z - focusZ) * sc;
+        if (amb.state === 'dispatch' && amb.targetPatient) {
+          ctx.save(); ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 2]);
+          ctx.beginPath(); ctx.moveTo(ax, az); ctx.lineTo((amb.targetPatient.pos.x - focusX) * sc, (amb.targetPatient.pos.z - focusZ) * sc); ctx.stroke(); ctx.restore();
+        }
         ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(ax, az, 4.0, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 1.8; ctx.stroke();
       }
@@ -1391,11 +1476,7 @@ window.KALUPUR = window.KALUPUR || {};
         ctx.arc((n.pos.x - focusX) * sc, (n.pos.z - focusZ) * sc, 2.3, 0, Math.PI * 2); ctx.fill();
       });
 
-      K.PoliceSystem.cruisers.forEach((pc) => {
-        ctx.fillStyle = K.PoliceSystem.sirenPhase ? '#EF4444' : '#3B82F6'; ctx.beginPath();
-        ctx.arc((pc.position.x - focusX) * sc, (pc.position.z - focusZ) * sc, 4.0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1; ctx.stroke();
-      });
+      this.drawMapPoliceOverlay(ctx, (x, z) => ({ mx: (x - focusX) * sc, my: (z - focusZ) * sc }), sc);
 
       if (K.Multiplayer && K.Multiplayer.connected) {
         ctx.fillStyle = '#38BDF8'; ctx.beginPath();
@@ -1453,16 +1534,22 @@ window.KALUPUR = window.KALUPUR || {};
       const wPill = document.getElementById('wanted-pill');
       if (K.PoliceSystem.wantedStars > 0) {
         wPill.classList.remove('d-none');
+        const isEvading = !!K.PoliceSystem.evading;
+        wPill.classList.toggle('is-evading', isEvading);
         document.querySelectorAll('#wanted-stars-box .wanted-star').forEach((st, idx) => {
-          st.classList.toggle('active', idx < K.PoliceSystem.wantedStars);
-          st.classList.toggle('siren-alt', idx < K.PoliceSystem.wantedStars && K.PoliceSystem.sirenPhase);
+          const on = idx < K.PoliceSystem.wantedStars;
+          st.classList.toggle('active', on);
+          st.classList.toggle('siren-alt', on && !isEvading && K.PoliceSystem.sirenPhase);
+          st.classList.toggle('star-flash', on && isEvading && K.PoliceSystem.sirenPhase);
         });
         const mins = Math.floor(K.PoliceSystem.escapeTimer / 60);
         const secs = Math.floor(K.PoliceSystem.escapeTimer % 60);
-        document.getElementById('wanted-timer-text').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        const tStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        document.getElementById('wanted-timer-text').textContent = isEvading ? `EVADE ${tStr}` : 'SPOTTED';
         document.getElementById('wanted-units-text').textContent = `${K.PoliceSystem.cruisers.length}KTR${K.PoliceSystem.chopper ? '+AIR' : ''}`;
       } else {
         wPill.classList.add('d-none');
+        wPill.classList.remove('is-evading');
       }
 
       const speedo = document.getElementById('speedometer-card');
@@ -1561,9 +1648,13 @@ window.KALUPUR = window.KALUPUR || {};
         document.getElementById('hud-waypoint-dist').textContent = `${dist}m`;
         if (dist < 10 && !K.Missions.activeMission) {
           if (this.activeGig && !(K.World && K.World.isDubai()) && this.activeGig.title === K.Map.activeWaypoint.name) {
-            K.Player.addCash(this.activeGig.reward);
-            K.AudioFX.cash();
-            this.showToast(`Gig Completed! Earned +₹${this.activeGig.reward}`);
+            if (this.activeGig.id === 'sameer_delivery' && K.SameerTrading && K.SameerTrading.completeDelivery) {
+              K.SameerTrading.completeDelivery(this.activeGig);
+            } else {
+              K.Player.addCash(this.activeGig.reward);
+              K.AudioFX.cash();
+              this.showToast(`Gig Completed! Earned +₹${this.activeGig.reward}`);
+            }
             this.activeGig = null;
             this.saveGame();
           } else {
@@ -1606,14 +1697,16 @@ window.KALUPUR = window.KALUPUR || {};
 
         const canBoardNow = !!(nearVeh || nearFriendRide);
         const canActNow = !!(luxAct || nearHero || nearNpc || nearMinaret || nearManek || nearHosp || nearAtalCenter || nearZyrac || nearSameer || nearClinic || nearElev || nearKartRace || nearAmdGate || nearDxbGate || nearBurjLift || nearFrameLift || nearMotf || nearDxbHosp || nearZipline || nearDesertCamp || nearDxbFountain || nearKarak);
-        // Context-Aware Buttons: ONLY appear on screen when needed!
+        // Always-Reachable Fixed Thumb Buttons (stay stably anchored, glow bright when context is ready!)
         if (tRide) {
-          tRide.classList.toggle('d-none', !canBoardNow);
+          tRide.classList.remove('d-none');
           tRide.classList.toggle('t-highlight', canBoardNow);
+          tRide.classList.toggle('t-idle-dim', !canBoardNow);
         }
         if (tTalk) {
-          tTalk.classList.toggle('d-none', !canActNow);
+          tTalk.classList.remove('d-none');
           tTalk.classList.toggle('t-highlight', canActNow);
+          tTalk.classList.toggle('t-idle-dim', !canActNow);
         }
 
         const mob = this.touchVisible;
@@ -1674,14 +1767,18 @@ window.KALUPUR = window.KALUPUR || {};
         } else if (nearClinic) {
           setPrompt('T', 'FM / MF Hospital · Live Comic Chat, Doctor & 3-Bed ICU', 'FM Hospital · Chat');
         } else if (nearSameer) {
-          setPrompt('T', 'Shop Bakery & Cake Raw Materials at Sameer Trading Co.', 'Shop Sameer Trading');
+          const sp = K.SameerTrading.getContextPrompt ? K.SameerTrading.getContextPrompt(K.Player.position) : null;
+          setPrompt('T', sp ? sp.desktop : 'Shop Bakery & Cake Raw Materials at Sameer Trading Co.', sp ? sp.mobile : 'Shop Sameer Trading');
         } else if (nearZyrac) {
+          const ap = K.Zyrac.activeProject;
           const wc = K.Zyrac.walkinClient;
-          const payout = K.Zyrac.getNextPayout();
-          setPrompt('T',
-            wc ? `Ship Website for ${wc.name} (+₹${payout} & Unlock GT Liveries!)` : `ZYRAC Studio: Ship Custom Project (+₹${payout})`,
-            wc ? `Ship for ${wc.name} (+₹${payout})` : `Ship ZYRAC Project (+₹${payout})`
-          );
+          if (ap) {
+            setPrompt('T', `ZYRAC Live Sprint (${Math.round(ap.progress * 100)}%) · Boost ${ap.title} [I: Big Wall]`, `Boost ${ap.category} (${Math.round(ap.progress * 100)}%)`);
+          } else if (wc && wc.state !== 'leaving') {
+            setPrompt('T', `ZYRAC HQ: Accept ${wc.category} for ${wc.name} (+₹${wc.payout}) [I: Big Wall]`, `Build ${wc.category} (+₹${wc.payout})`);
+          } else {
+            setPrompt('T', 'Open ZYRAC Studio HQ · Dev Team & Big Portfolio Wall [I: Next Slide]', 'ZYRAC Studio HQ');
+          }
         } else if (nearAtalCenter) {
           setPrompt('T', 'Launch Atal Bridge Fountain & Kite Show! [I: LEDs]', 'Launch Fountain & Kite Show');
         } else if (nearVeh) {
@@ -1691,8 +1788,8 @@ window.KALUPUR = window.KALUPUR || {};
         }
       } else {
         prompt.classList.add('d-none');
-        if (tRide) { tRide.classList.add('d-none'); tRide.classList.remove('t-highlight'); }
-        if (tTalk) { tTalk.classList.add('d-none'); tTalk.classList.remove('t-highlight'); }
+        if (tRide) { tRide.classList.remove('t-highlight'); tRide.classList.add('t-idle-dim'); }
+        if (tTalk) { tTalk.classList.remove('t-highlight'); tTalk.classList.add('t-idle-dim'); }
       }
 
       const flyDownBtn = document.getElementById('t-fly-down');
@@ -1720,7 +1817,7 @@ window.KALUPUR = window.KALUPUR || {};
         if (Math.hypot(K.Player.position.x + 42, K.Player.position.z + 128) < 20) { K.Dubai.triggerMuseumTour(); return; }
         if (Math.hypot(K.Player.position.x - 240, K.Player.position.z + 40) < 16) { K.Dubai.eatKarakChai(); return; }
         if (Math.hypot(K.Player.position.x - 34, K.Player.position.z - 34) < 18) { K.Dubai.triggerFountainShow(); if (K.DubaiLife) K.DubaiLife.triggerSkyDroneShow(); return; }
-        this.showToast('Walk near Burj Khalifa Lift, Dubai Frame, Museum of the Future, Dubai Fountain, or DXB Terminal 3!');
+        this.showToast('Walk near Burj Khalifa Lift, Dubai Hospital ER 998, Penthouse, Dubai Frame, Museum, or Marina Zipline!');
         return;
       }
       if (Math.hypot(K.Player.position.x - 156, K.Player.position.z + 146) < 15 && K.World) {
@@ -1740,7 +1837,8 @@ window.KALUPUR = window.KALUPUR || {};
         K.MFClinic.openClinicModal(); return;
       }
       if (K.SameerTrading && K.SameerTrading.isNearShop(K.Player.position)) {
-        K.SameerTrading.openShopModal(); return;
+        const aisle = K.SameerTrading.getNearestAisle ? K.SameerTrading.getNearestAisle(K.Player.position) : null;
+        K.SameerTrading.openShopModal(aisle ? aisle.cat : null); return;
       }
       if (K.Zyrac && K.Zyrac.isNearHQ(K.Player.position)) {
         K.Zyrac.runClientSprint(); return;
@@ -1761,7 +1859,7 @@ window.KALUPUR = window.KALUPUR || {};
       if (Math.hypot(K.Player.position.x - 186, K.Player.position.z - 168) < 16) {
         K.Map.triggerMinaretShake(); return;
       }
-      this.showToast('Walk near a Local, Manek Chowk Stall, Civil Hospital, or Jhulta Minara!');
+      this.showToast('Walk near FM / MF Hospital, Sameer Trading, ZYRAC HQ, Kalupur Loft, or any Local/Hero!');
     },
 
     handleBoardOrExitKey() {
@@ -1772,7 +1870,7 @@ window.KALUPUR = window.KALUPUR || {};
       }
       const res = K.Player.toggleVehicle();
       if (res && res.action === 'enter') this.showToast(`Driving ${res.vehicle.label}`);
-      else if (!res) this.showToast('Move closer to a Vehicle, Platform 1 Train, or Friend’s Ride!');
+      else if (!res) this.showToast((K.World && K.World.isDubai()) ? 'Move closer to any Supercar, Sky-Taxi, Dubai Metro, or Yacht to board!' : 'Move closer to any Vehicle, Express Train, Metro, or Friend’s Ride to board!');
     },
 
     bindDOMEvents(scene) {
@@ -1912,6 +2010,29 @@ window.KALUPUR = window.KALUPUR || {};
         this.toggleMobileDrawer(false);
         this.renderFullMap(); if (this.mapModal) this.mapModal.show();
       });
+      // Interactive Click / Tap Anywhere on Full Map to Set a Live GPS Waypoint!
+      const fullMapCanvas = document.getElementById('fullmap-canvas');
+      if (fullMapCanvas) {
+        fullMapCanvas.style.cursor = 'crosshair';
+        fullMapCanvas.addEventListener('click', (e) => {
+          const rect = fullMapCanvas.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) return;
+          const u = (e.clientX - rect.left) / rect.width;
+          const v = (e.clientY - rect.top) / rect.height;
+          let wx, wz;
+          if (K.World && K.World.isDubai()) {
+            wx = u * 1100 - 530;
+            wz = v * 900 - 450;
+          } else {
+            wx = u * 1020 - 535;
+            wz = v * 670 - 195;
+          }
+          K.Map.setWaypoint('Custom GPS Pin', wx, wz);
+          this.renderFullMap();
+          this.showToast(`GPS Pin dropped at (${Math.round(wx)}, ${Math.round(wz)})!`);
+          if (K.AudioFX) K.AudioFX.cash();
+        });
+      }
       const mapGunToggle = document.getElementById('btn-map-toggle-weapons');
       if (mapGunToggle) {
         mapGunToggle.addEventListener('click', () => {
@@ -2358,6 +2479,38 @@ window.KALUPUR = window.KALUPUR || {};
       });
       const samDelBtn = document.getElementById('sameer-deliver-btn');
       if (samDelBtn) samDelBtn.addEventListener('click', () => { if (K.SameerTrading) K.SameerTrading.startBakeryDelivery(); });
+      const samCheckoutBtn = document.getElementById('sameer-checkout-btn');
+      if (samCheckoutBtn) samCheckoutBtn.addEventListener('click', () => { if (K.SameerTrading) K.SameerTrading.checkoutCart(); });
+      const samClearBtn = document.getElementById('sameer-clear-cart-btn');
+      if (samClearBtn) samClearBtn.addEventListener('click', () => { if (K.SameerTrading) K.SameerTrading.clearCart(); });
+      const samRestockBtn = document.getElementById('sameer-restock-btn');
+      if (samRestockBtn) samRestockBtn.addEventListener('click', () => { if (K.SameerTrading) K.SameerTrading.restockAll(true); });
+      ['catalog', 'orders', 'bag', 'chat'].forEach((tb) => {
+        const b = document.getElementById(`sameer-tab-${tb}`);
+        if (b) b.addEventListener('click', () => {
+          if (K.SameerTrading) { K.SameerTrading.activeTab = tb; K.SameerTrading.renderShopModal(); }
+        });
+      });
+      const samSearch = document.getElementById('sameer-search-input');
+      if (samSearch) samSearch.addEventListener('input', (e) => {
+        if (K.SameerTrading) { K.SameerTrading.searchQuery = e.target.value || ''; K.SameerTrading.renderShopModal(); }
+      });
+      const samChatForm = document.getElementById('sameer-chat-form');
+      if (samChatForm) {
+        samChatForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('sameer-chat-input');
+          if (inp && inp.value.trim() && K.SameerTrading) {
+            K.SameerTrading.sendShopChat(inp.value.trim());
+            inp.value = '';
+          }
+        });
+      }
+      document.querySelectorAll('[data-sameer-quick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (K.SameerTrading) K.SameerTrading.sendShopChat(btn.getAttribute('data-sameer-quick'));
+        });
+      });
       const mZBrand = document.getElementById('m-btn-zyrac-brand');
       if (mZBrand) mZBrand.addEventListener('click', openZyracShowcase);
       const openLegalNotice = () => {
@@ -2396,6 +2549,38 @@ window.KALUPUR = window.KALUPUR || {};
       if (zmVip) zmVip.addEventListener('click', () => {
         if (K.Cheats) K.Cheats.applyCode('ZYRACFREE');
         if (this.zyracModal) this.zyracModal.hide();
+      });
+
+      // ZYRAC Studio HQ Live Command Center Tabs, Project Sprint, Dev Upgrades, Big Display & Office Chat!
+      ['desk', 'devs', 'portfolio', 'chat'].forEach((tb) => {
+        const b = document.getElementById(`zm-tab-${tb}`);
+        if (b) b.addEventListener('click', () => {
+          if (K.Zyrac) { K.Zyrac.activeModalTab = tb; K.Zyrac.syncStudioModalUI(); }
+        });
+      });
+      const zmAcc = document.getElementById('zm-accept-project');
+      if (zmAcc) zmAcc.addEventListener('click', () => { if (K.Zyrac) K.Zyrac.acceptWalkinProject(); });
+      const zmUp = document.getElementById('zm-upgrade-devs');
+      if (zmUp) zmUp.addEventListener('click', () => { if (K.Zyrac) K.Zyrac.upgradeDevTeam(); });
+      const zmNextWall = document.getElementById('zm-next-wall-slide');
+      if (zmNextWall) zmNextWall.addEventListener('click', () => {
+        if (K.Zyrac) { K.Zyrac.cycleBigDisplay(); K.Zyrac.syncStudioModalUI(); }
+      });
+      const zmChatForm = document.getElementById('zm-chat-form');
+      if (zmChatForm) {
+        zmChatForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('zm-chat-input');
+          if (inp && inp.value.trim() && K.Zyrac) {
+            K.Zyrac.sendStudioChat(inp.value.trim());
+            inp.value = '';
+          }
+        });
+      }
+      document.querySelectorAll('[data-zm-quick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (K.Zyrac) K.Zyrac.sendStudioChat(btn.getAttribute('data-zm-quick'));
+        });
       });
 
       const mTime = document.getElementById('m-btn-time');
@@ -2837,24 +3022,44 @@ window.KALUPUR = window.KALUPUR || {};
       bindSwipeClose(document.getElementById('mobile-more-menu'), () => this.toggleMobileDrawer(false));
       bindSwipeClose(document.getElementById('smartphone-overlay'), () => { if (this.phoneOpen) this.togglePhone(false); });
 
+      // Unified Modern #interact-prompt Tap Handler (Zero stale coordinates — works for ALL Ahmedabad & Mega-Dubai spots!)
       document.getElementById('interact-prompt').addEventListener('click', () => {
         haptic(10);
         if (K.Player.currentVehicle) return;
         if (K.Multiplayer && K.Multiplayer.canBoardFriendRide()) { K.Multiplayer.togglePassenger(); return; }
         const nearVeh = K.Player.findNearestVehicle(4.5);
         if (nearVeh && nearVeh.isTrain) { this.handleBoardOrExitKey(); return; }
+        if (K.Luxury && K.Luxury.getContextAction(K.Player.position)) { this.triggerContextAction(); return; }
+        const inDxbTap = !!(K.World && K.World.isDubai());
+        if (inDxbTap) {
+          const p = K.Player.position;
+          const hasDxbAct = (K.DubaiHospital && K.DubaiHospital.isNearHospital(p)) ||
+            (K.DubaiLife && (K.DubaiLife.isNearZipline(p) || K.DubaiLife.isNearDesertCamp(p))) ||
+            Math.hypot(p.x - 265, p.z + 244) < 22 ||
+            ((p.y > 115 && Math.hypot(p.x - 88, p.z - 4) < 16) || Math.hypot(p.x - 58, p.z - 4) < 16) ||
+            ((p.y > 75 && Math.abs(p.x - 125) < 28 && Math.abs(p.z + 345) < 8) || Math.hypot(p.x - 125, p.z + 333) < 16) ||
+            Math.hypot(p.x + 42, p.z + 128) < 20 ||
+            Math.hypot(p.x - 240, p.z + 40) < 16 ||
+            Math.hypot(p.x - 34, p.z - 34) < 18;
+          if (hasDxbAct) { this.triggerContextAction(); return; }
+          this.handleBoardOrExitKey();
+          return;
+        }
         const nearHero = K.Superheroes ? K.Superheroes.findNearestWorldHero(K.Player.position, 4.8) : null;
         if (nearHero) { this.openHeroDialogue(nearHero); return; }
         const nearNpc = K.NPCs.findNearest(K.Player.position, 4.5);
         if (nearNpc) { this.openDialogue(nearNpc); return; }
-        const inDxbTap = !!(K.World && K.World.isDubai());
-        if ((!inDxbTap && Math.hypot(K.Player.position.x - 156, K.Player.position.z + 146) < 15) || (inDxbTap && (Math.hypot(K.Player.position.x - 235, K.Player.position.z + 218) < 16 || Math.hypot(K.Player.position.x - 56, K.Player.position.z - 4) < 15 || (K.Player.position.y > 100 && Math.hypot(K.Player.position.x - 82, K.Player.position.z - 4) < 15) || Math.hypot(K.Player.position.x - 222, K.Player.position.z + 40) < 15 || Math.hypot(K.Player.position.x - 34, K.Player.position.z - 32) < 18)) || (K.Zyrac && (K.Zyrac.isNearElevator(K.Player.position) || K.Zyrac.isNearHQ(K.Player.position))) || (K.Kankaria && K.Kankaria.isNearKartStart(K.Player.position)) ||
-            (K.Player.position.x > -436 && K.Player.position.x < -264 && Math.abs(K.Player.position.z - 22) < 10.5 && K.Player.position.y > 0.6) ||
-            Math.hypot(K.Player.position.x + 44, K.Player.position.z - 196) < 22 ||
-            Math.hypot(K.Player.position.x + 178, K.Player.position.z + 119) < 12 ||
-            Math.hypot(K.Player.position.x - 186, K.Player.position.z - 168) < 16) {
-          this.triggerContextAction(); return;
-        }
+        const p = K.Player.position;
+        const hasAmdAct = Math.hypot(p.x - 156, p.z + 146) < 15 ||
+          (K.MFClinic && K.MFClinic.isNearClinic(p)) ||
+          (K.SameerTrading && K.SameerTrading.isNearShop(p)) ||
+          (K.Zyrac && (K.Zyrac.isNearElevator(p) || K.Zyrac.isNearHQ(p))) ||
+          (K.Kankaria && K.Kankaria.isNearKartStart(p)) ||
+          (p.x > -436 && p.x < -264 && Math.abs(p.z - 22) < 10.5 && p.y > 0.6) ||
+          Math.hypot(p.x + 44, p.z - 196) < 22 ||
+          Math.hypot(p.x + 178, p.z + 119) < 12 ||
+          Math.hypot(p.x - 186, p.z - 168) < 16;
+        if (hasAmdAct) { this.triggerContextAction(); return; }
         this.handleBoardOrExitKey();
       });
 

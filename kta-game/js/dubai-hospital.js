@@ -497,7 +497,8 @@ window.KALUPUR = window.KALUPUR || {};
         return false;
       }
       tgt._ambClaimed = true;
-      tgt.deadTimer = Math.max(tgt.deadTimer || 0, 90);
+      tgt.deadTimer = Math.max(tgt.deadTimer || 0, 120);
+      if (!tgt.isDead) tgt.knockdownTimer = Math.max(tgt.knockdownTimer || 0, 45);
       amb.targetPatient = tgt;
       amb.state = 'dispatch';
       amb.sirenActive = true;
@@ -664,10 +665,17 @@ window.KALUPUR = window.KALUPUR || {};
       }
 
       amb.tripTimer = (amb.tripTimer || 0) + dt;
-      if (amb.tripTimer > 34.0 && distGoal < 22.0) {
-        amb.vel.set(0, 0, 0);
-        amb.tripTimer = 0;
-        return true;
+      if (amb.tripTimer > 20.0) {
+        if (distGoal < 28.0) {
+          const angG = Math.atan2(goalX - amb.position.x, goalZ - amb.position.z);
+          amb.position.x = goalX - Math.sin(angG) * Math.max(2.8, stopDist - 1.2);
+          amb.position.z = goalZ - Math.cos(angG) * Math.max(2.8, stopDist - 1.2);
+          amb.rotationY = angG; amb.vel.set(0, 0, 0); amb.tripTimer = 0;
+          return true;
+        } else if (amb.tripTimer > 32.0) {
+          const gSnap = (rg && rg.ready) ? rg.projectToRoad(goalX, goalZ, -1) : null;
+          if (gSnap) { amb.position.set(gSnap.x, 0.125, gSnap.z); amb.vel.set(0, 0, 0); amb.tripTimer = 10.0; }
+        }
       }
 
       let navX = goalX, navZ = goalZ;
@@ -814,12 +822,12 @@ window.KALUPUR = window.KALUPUR || {};
         let wantDoorsOpen = false;
         if (amb.state === 'dispatch') {
           const p = amb.targetPatient;
-          if (!p || (!p.isDead && p.knockdownTimer <= 0)) {
-            if (p) p._ambClaimed = false;
+          if (!p) {
             amb.targetPatient = null; amb.state = 'returning';
           } else {
-            p.deadTimer = Math.max(p.deadTimer || 0, 60);
-            if (this.driveAmbulanceToward(dt, p.pos.x, p.pos.z, 6.0)) {
+            p.deadTimer = Math.max(p.deadTimer || 0, 90);
+            if (!p.isDead) p.knockdownTimer = Math.max(p.knockdownTimer || 0, 12);
+            if (this.driveAmbulanceToward(dt, p.pos.x, p.pos.z, 6.2)) {
               amb.state = 'loading'; amb.stateTimer = 2.2;
             }
           }

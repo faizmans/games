@@ -615,9 +615,9 @@ window.KALUPUR = window.KALUPUR || {};
         spawned.position.set(res.driveOutPos.x, res.driveOutPos.y, res.driveOutPos.z);
         spawned.rotationY = res.driveOutYaw;
         if (spawned.mesh) { spawned.mesh.position.copy(spawned.position); spawned.mesh.rotation.set(0, res.driveOutYaw, 0, 'YXZ'); }
-        // Place player right beside door and board cleanly
+        // Board the exact newly spawned turntable supercar directly (never grabs a passing traffic car!)
         K.Player.position.set(res.driveOutPos.x + 1.4, res.driveOutPos.y, res.driveOutPos.z);
-        K.Player.toggleVehicle();
+        K.Player.toggleVehicle(spawned);
       }
       if (K.Main && K.Main.recenterCamera) K.Main.recenterCamera();
     },

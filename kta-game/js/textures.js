@@ -14,7 +14,17 @@ window.KALUPUR = window.KALUPUR || {};
     drawFn(ctx, w, h);
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = K.IS_MOBILE ? 4 : 8;
+    const isPOT = (w & (w - 1)) === 0 && (h & (h - 1)) === 0;
+    if (!isPOT) {
+      // Prevent iOS Safari / WebGL1 NPOT mipmap resize warnings & blurry comic speech bubbles!
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+    } else {
+      tex.anisotropy = K.IS_MOBILE ? 4 : 8;
+    }
     if (cacheKey) { tex._ktrShared = true; TEX_CACHE[cacheKey] = tex; }
     return tex;
   }

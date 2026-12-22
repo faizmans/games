@@ -230,6 +230,45 @@ window.KALUPUR = window.KALUPUR || {};
         return dhOk && mapOk && fltOk;
       });
 
+      check('Pinpoint 3D Crosshair Raycast, GTA 5 Police LOS/Cones, Multi-Harmonic Car Audio & Map GPS', () => {
+        const wpOk = !!(K.Weapons && typeof K.Weapons.computeCrosshairTargetPoint === 'function' && document.getElementById('gun-hitmarker'));
+        const poOk = !!(K.PoliceSystem && typeof K.PoliceSystem.checkUnitSight === 'function' && K.PoliceSystem.lastKnownPos);
+        const auOk = !!(K.AudioFX && typeof K.AudioFX.getEngineProfile === 'function' && typeof K.AudioFX.setDriftScreech === 'function');
+        const mapOk = !!(K.UI && typeof K.UI.drawMapPoliceOverlay === 'function' && typeof K.UI.drawDeoverlappedLabels === 'function');
+        return wpOk && poOk && auOk && mapOk;
+      });
+
+      check('Realistic 2026 Red Bull Ford RB22 #3, Max Verstappen Lion Helmet & WaveShaper Audio', () => {
+        const f1 = (K.Player.vehicles || []).find((v) => v.type === 'F1 Car');
+        const f1Ok = !!(f1 && f1.mesh && f1.mesh.userData && f1.mesh.userData.f1WheelPivot && f1.mesh.userData.brakeGlowMat);
+        const auOk = !!(K.AudioFX && typeof K.AudioFX.getEngineShaperCurve === 'function' && K.AudioFX.getEngineProfile('F1 Car').mgukRegen === true);
+        return f1Ok && auOk;
+      });
+
+      check('Unfrozen Dynamic World Animations, Dubai Mission Sync, Safari NPOT & Offline PWA', () => {
+        const animOk = !!(K.Riverfront && K.Riverfront.cruiseBoat && K.Riverfront.cruiseBoat.mesh && K.Riverfront.cruiseBoat.mesh.matrixAutoUpdate !== false)
+          && !!(K.Zyrac && K.Zyrac.doorLeft && K.Zyrac.doorLeft.matrixAutoUpdate !== false);
+        const m9 = (K.STORY_MISSIONS || []).find((m) => m.id === 'm9_burj_skydrop');
+        const mOk = !!(m9 && m9.steps && m9.steps[1] && m9.steps[1].x === -382);
+        const pwaOk = !!document.querySelector('link[rel="manifest"]');
+        return animOk && mOk && pwaOk;
+      });
+
+      check('Enhanced Sameer Trading Co. Wholesale POS, Cart/GST Bill, Orders, Bag & Bargain Chat', () => {
+        const sm = K.SameerTrading;
+        const okApi = !!(sm && sm.products && sm.products.length >= 16 && typeof sm.checkoutCart === 'function' && typeof sm.computeBill === 'function' && typeof sm.completeDelivery === 'function' && typeof sm.sendShopChat === 'function');
+        const okDom = !!(document.getElementById('sameer-checkout-btn') && document.getElementById('sameer-orders-list') && document.getElementById('sameer-chat-form'));
+        return okApi && okDom;
+      });
+
+      check('Realistic ZYRAC Office HQ: 4 Working Devs, Live Big Display Wall & Client Project Pipeline', () => {
+        const zy = K.Zyrac;
+        const okDevs = !!(zy && zy.devs && zy.devs.length === 4 && zy.devs.every((d) => d.rig && d.rig.root && d.rig.root.matrixAutoUpdate !== false));
+        const okWall = !!(zy && zy.bigDisplayTex && zy.shippedProjects && zy.shippedProjects.length >= 6 && typeof zy.acceptWalkinProject === 'function' && typeof zy.redrawBigDisplay === 'function');
+        const okDom = !!(document.getElementById('zm-accept-project') && document.getElementById('zm-devs-list') && document.getElementById('zm-portfolio-list') && document.getElementById('zm-chat-form'));
+        return okDevs && okWall && okDom;
+      });
+
       const passed = results.filter((r) => r.ok).length;
       const failed = results.length - passed;
       if (typeof console !== 'undefined' && console.table) console.table(results);

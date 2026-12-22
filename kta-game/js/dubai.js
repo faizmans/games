@@ -1645,7 +1645,7 @@ window.KALUPUR = window.KALUPUR || {};
         if (dSq > lodSq) { c.rig.root.visible = false; continue; }
         c.rig.root.visible = true;
         if (c.rig.setDetailLOD) c.rig.setDetailLOD(dSq < 484);
-        if (c.isDead || c.knockdownTimer > 0) { K.NPCs.stepKnockdown(c, dt); c.rig.root.position.copy(c.pos); continue; }
+        if (c.isDead || c.knockdownTimer > 0 || c._ambClaimed) { K.NPCs.stepKnockdown(c, dt); c.rig.root.position.copy(c.pos); continue; }
         const dx = c.goal.x - c.pos.x, dz = c.goal.z - c.pos.z, d = Math.hypot(dx, dz);
         if (d < 1.2) {
           const a = Math.random() * Math.PI * 2;

@@ -1433,16 +1433,30 @@ window.KALUPUR = window.KALUPUR || {};
   // =========================================================================
   function buildRedBullF1Mesh() {
     const g = new THREE.Group();
-    // 2026 RB22 Glossy Blue & Exposed Carbon Weave Livery
-    const rbBlueMat = new THREE.MeshStandardMaterial({ color: 0x0E296B, roughness: 0.12, metalness: 0.72, envMapIntensity: 1.65 });
-    const redMat = new THREE.MeshStandardMaterial({ color: 0xE11D48, roughness: 0.18, metalness: 0.50, envMapIntensity: 1.40 });
-    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xFACC15, roughness: 0.20, metalness: 0.42, envMapIntensity: 1.35 });
-    const carbonMat = new THREE.MeshStandardMaterial({ color: 0x0E1015, roughness: 0.30, metalness: 0.68 });
+    // Authentic 2026 RB22 Glossy Blue + Jacquard Pattern & Exposed Carbon Weave Livery!
+    const jacquardTex = K.Textures.makeCanvasTexture(128, 128, (ctx, W, H) => {
+      const gr = ctx.createLinearGradient(0, 0, W, H);
+      gr.addColorStop(0, '#133891'); gr.addColorStop(0.5, '#0D266B'); gr.addColorStop(1, '#081538');
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(147, 197, 253, 0.11)'; ctx.lineWidth = 2;
+      for (let d = -W; d < W * 2; d += 12) {
+        ctx.beginPath(); ctx.moveTo(d, 0); ctx.lineTo(d + H, H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(d, H); ctx.lineTo(d + H, 0); ctx.stroke();
+      }
+    }, 'rb22_jacquard_blue');
+    jacquardTex.wrapS = jacquardTex.wrapT = THREE.RepeatWrapping; jacquardTex.repeat.set(3, 3);
+
+    const rbBlueMat = new THREE.MeshStandardMaterial({ map: jacquardTex, color: 0xFFFFFF, roughness: 0.09, metalness: 0.76, envMapIntensity: 1.75 });
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xE11D48, roughness: 0.16, metalness: 0.52, envMapIntensity: 1.45 });
+    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xFACC15, roughness: 0.18, metalness: 0.44, envMapIntensity: 1.40 });
+    const carbonMat = new THREE.MeshStandardMaterial({ color: 0x0C0E13, roughness: 0.28, metalness: 0.70 });
+    const titaniumMat = new THREE.MeshStandardMaterial({ color: 0x94A3B8, metalness: 0.94, roughness: 0.22 });
     const slickMat = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.76 });
     const rimMat = new THREE.MeshStandardMaterial({ color: 0x1C1E26, metalness: 0.88, roughness: 0.20 });
     const redRingMat = new THREE.MeshBasicMaterial({ color: 0xFF3B30 });
     const rainLedMat = new THREE.MeshBasicMaterial({ color: 0xFF3B30 });
     const ersSafetyLedMat = new THREE.MeshBasicMaterial({ color: 0x30D158 }); // 2026 FIA Lateral ERS Status Light!
+    const brakeGlowMat = new THREE.MeshBasicMaterial({ color: 0x262626 });    // Glows bright orange-red under carbon-ceramic braking!
     const hlMat = new THREE.MeshBasicMaterial({ color: 0xFEF9C3 });
 
     const wheels = [], frontWheelPivots = [], headlights = [], brakeLights = [], lightBeams = [];
@@ -1486,21 +1500,32 @@ window.KALUPUR = window.KALUPUR || {};
     const noseSlash = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.045, 0.32), redMat);
     noseSlash.position.set(0, 0.365, 2.14); g.add(noseSlash);
 
-    // 3. 2026 Active-Aero Front Wing (Movable Front Flap opens flat in Straight Mode!)
-    const fwMain = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.055, 0.48), carbonMat);
-    fwMain.position.set(0, 0.15, 2.30); fwMain.castShadow = true; g.add(fwMain);
+    // 3. 2026 Twin-Pylon 3-Plane Active-Aero Front Wing (2 Active Flaps flatten in Straight Mode!)
+    [-0.12, 0.12].forEach((px) => {
+      const fPylon = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.14, 0.24), carbonMat);
+      fPylon.position.set(px, 0.21, 2.26); g.add(fPylon);
+    });
+    const fwMain = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.050, 0.46), carbonMat);
+    fwMain.position.set(0, 0.145, 2.30); fwMain.castShadow = true; g.add(fwMain);
     const fwFlapPivot = new THREE.Group();
-    fwFlapPivot.position.set(0, 0.21, 2.26);
-    const fwFlap = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.045, 0.26), rbBlueMat);
-    fwFlap.position.set(0, 0.01, -0.08);
-    const fwLip = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.025, 0.07), yellowMat);
-    fwLip.position.set(0, 0.035, -0.19);
-    fwFlapPivot.add(fwFlap, fwLip);
-    fwFlapPivot.rotation.x = -0.22; // Corner Mode default (high downforce)
+    fwFlapPivot.position.set(0, 0.205, 2.24);
+    const fwPlane2 = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.036, 0.16), rbBlueMat);
+    fwPlane2.position.set(0, 0.005, -0.04);
+    const fwPlane3 = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.030, 0.13), yellowMat);
+    fwPlane3.position.set(0, 0.038, -0.16);
+    fwFlapPivot.add(fwPlane2, fwPlane3);
+    fwFlapPivot.rotation.x = -0.22; // Corner Mode (Z-Mode) default
     g.add(fwFlapPivot);
-    [-0.97, 0.97].forEach((ex) => {
-      const ep = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.28, 0.58), redMat);
-      ep.position.set(ex, 0.26, 2.26); g.add(ep);
+    [-0.93, 0.93].forEach((ex) => {
+      const ep = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.28, 0.56), redMat);
+      ep.position.set(ex, 0.26, 2.25); g.add(ep);
+      const dive = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.025, 0.24), carbonMat);
+      dive.position.set(ex + Math.sign(ex) * 0.04, 0.24, 2.24); dive.rotation.x = -0.18; g.add(dive);
+    });
+    // 2026 In-Washing Bargeboards behind front wheels & floor edge winglets!
+    [-0.78, 0.78].forEach((bx) => {
+      const barge = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.52), carbonMat);
+      barge.position.set(bx, 0.32, 0.92); barge.rotation.y = Math.sign(bx) * -0.18; g.add(barge);
     });
 
     // 4. Sculpted Glossy Blue/Carbon 2026 Sidepods with RB22 · RED BULL FORD · #3 Livery!
@@ -1560,33 +1585,53 @@ window.KALUPUR = window.KALUPUR || {};
     haloRing.position.set(0, 0.73, 0.18); g.add(haloRing);
     const haloPost = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.29, 8), redMat);
     haloPost.position.set(0, 0.61, 0.49); haloPost.rotation.x = -0.35; g.add(haloPost);
-    const f1Wheel = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.13, 0.04), carbonMat);
-    f1Wheel.position.set(0, 0.62, 0.32); f1Wheel.rotation.x = -0.32; g.add(f1Wheel);
+    // Aerodynamic Wing Mirrors flanking the HALO + Rotating LED F1 Steering Wheel!
+    [-0.48, 0.48].forEach((mx) => {
+      const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 0.03), carbonMat);
+      stalk.position.set(mx * 0.82, 0.65, 0.28); g.add(stalk);
+      const mir = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.055, 0.07), rbBlueMat);
+      mir.position.set(mx, 0.68, 0.28); g.add(mir);
+    });
+    const f1WheelPivot = new THREE.Group();
+    f1WheelPivot.position.set(0, 0.62, 0.32);
+    f1WheelPivot.rotation.x = -0.32;
+    const f1Wheel = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.135, 0.042), carbonMat);
     const wheelScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.06), new THREE.MeshBasicMaterial({ color: 0x30D158 }));
-    wheelScreen.position.set(0, 0.625, 0.298); wheelScreen.rotation.y = Math.PI; g.add(wheelScreen);
+    wheelScreen.position.set(0, 0.005, -0.022); wheelScreen.rotation.y = Math.PI;
+    const revStrip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.014, 0.045), new THREE.MeshBasicMaterial({ color: 0xEF4444 }));
+    revStrip.position.set(0, 0.054, -0.002);
+    f1WheelPivot.add(f1Wheel, wheelScreen, revStrip);
+    g.add(f1WheelPivot);
 
-    // 6. 2026 Active-Aero 3-Element Rear Wing (Flap pivots open flat in Straight Mode!) + Diffuser + Rain/Harvest LED
-    const rearPylon = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.56, 0.22), carbonMat);
-    rearPylon.position.set(0, 0.76, -2.02); g.add(rearPylon);
-    const rwMain = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.065, 0.38), rbBlueMat);
-    rwMain.position.set(0, 1.01, -2.16); rwMain.rotation.x = -0.14; rwMain.castShadow = true; g.add(rwMain);
+    // 6. 2026 Twin-Pylon 3-Element Active Rear Wing (2 Active Flaps, NO lower beam wing per 2026 regs!)
+    [-0.14, 0.14].forEach((px) => {
+      const rPylon = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.56, 0.22), carbonMat);
+      rPylon.position.set(px, 0.76, -2.02); g.add(rPylon);
+    });
+    const rwMain = new THREE.Mesh(new THREE.BoxGeometry(1.40, 0.060, 0.36), rbBlueMat);
+    rwMain.position.set(0, 1.00, -2.16); rwMain.rotation.x = -0.14; rwMain.castShadow = true; g.add(rwMain);
 
     const rwFlapPivot = new THREE.Group();
-    rwFlapPivot.position.set(0, 1.15, -2.26);
-    const rwFlap = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.048, 0.24), yellowMat);
-    rwFlap.position.set(0, 0, 0.08);
-    rwFlapPivot.add(rwFlap);
-    rwFlapPivot.rotation.x = -0.34; // Corner Mode (high downforce) -> flattens to +0.02 in Straight Mode!
+    rwFlapPivot.position.set(0, 1.14, -2.26);
+    const rwFlap1 = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.036, 0.14), yellowMat);
+    rwFlap1.position.set(0, -0.02, 0.09);
+    const rwFlap2 = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.034, 0.13), redMat);
+    rwFlap2.position.set(0, 0.04, 0.02);
+    rwFlapPivot.add(rwFlap1, rwFlap2);
+    rwFlapPivot.rotation.x = -0.34; // Corner Mode -> flattens to +0.04 in Straight Mode!
     g.add(rwFlapPivot);
 
-    [-0.71, 0.71].forEach((ex) => {
-      const rep = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.54, 0.52), redMat);
+    [-0.70, 0.70].forEach((ex) => {
+      const rep = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.54, 0.52), redMat);
       rep.position.set(ex, 0.94, -2.14); g.add(rep);
     });
     const diffuser = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.24, 0.32), carbonMat);
     diffuser.position.set(0, 0.23, -2.14); g.add(diffuser);
+    // Center Titanium Turbo-Hybrid Exhaust Pipe + Flashing FIA Rain/Harvest LED
+    const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.072, 0.34, 12), titaniumMat);
+    exhaust.rotation.x = Math.PI / 2; exhaust.position.set(0, 0.56, -2.22); g.add(exhaust);
     const rainLight = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.18, 0.08), rainLedMat);
-    rainLight.position.set(0, 0.42, -2.32); g.add(rainLight); brakeLights.push(rainLight);
+    rainLight.position.set(0, 0.40, -2.32); g.add(rainLight); brakeLights.push(rainLight);
 
     const hl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.055, 0.055), hlMat);
     hl.position.set(0, 0.27, 2.52); g.add(hl); headlights.push(hl);
@@ -1621,6 +1666,10 @@ window.KALUPUR = window.KALUPUR || {};
       armTop.position.set(wx * 0.56, wr + 0.07, wz); g.add(armTop);
       const armBot = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.032, 0.10), carbonMat);
       armBot.position.set(wx * 0.56, wr - 0.07, wz); g.add(armBot);
+      // Carbon Brake Duct + Glowing Carbon-Ceramic Brake Rotor inside wheel hub!
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 14), brakeGlowMat);
+      disc.rotation.z = Math.PI / 2;
+      disc.position.set(wx - Math.sign(wx) * (ww * 0.42), wr, wz); g.add(disc);
 
       const piv = new THREE.Group();
       piv.position.set(wx, wr, wz);
@@ -1635,6 +1684,8 @@ window.KALUPUR = window.KALUPUR || {};
       wheels, frontWheelPivots, headlights, brakeLights, lightBeams,
       isF1: true,
       aeroFlaps: { front: fwFlapPivot, rear: rwFlapPivot },
+      f1WheelPivot,
+      brakeGlowMat,
       rainLight,
       ersSafetyLedMat
     };

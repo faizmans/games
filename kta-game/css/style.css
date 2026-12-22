@@ -4765,3 +4765,136 @@ body {
   background: rgba(255, 255, 255, 0.22);
   border-radius: 99px;
 }
+
+/* =========================================================================
+   PRECISION 3D CROSSHAIR LOCK & HITMARKER + GTA 5 EVADE STARS + FIXED MOBILE LAYOUT
+   ========================================================================= */
+.gun-crosshair {
+  transition: width 0.08s ease-out, height 0.08s ease-out, border-color 0.10s ease;
+}
+.gun-crosshair.is-enemy {
+  border-color: #EF4444 !important;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.75) !important;
+}
+.gun-crosshair.is-enemy span {
+  background: #EF4444 !important;
+}
+.gun-crosshair.is-veh {
+  border-color: #FACC15 !important;
+}
+.gun-hitmarker {
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+}
+.gun-hitmarker::before,
+.gun-hitmarker::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 2px;
+  background: #FFFFFF;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
+}
+.gun-hitmarker::before { transform: translate(-50%, -50%) rotate(45deg); }
+.gun-hitmarker::after  { transform: translate(-50%, -50%) rotate(-45deg); }
+.gun-hitmarker.is-kill::before,
+.gun-hitmarker.is-kill::after {
+  background: #EF4444;
+  width: 26px;
+  height: 2.5px;
+}
+
+/* GTA 5 Flashing Wanted Stars while Evading Out of Sight! */
+#wanted-pill.is-evading {
+  border-color: rgba(56, 189, 248, 0.72) !important;
+  background: rgba(14, 24, 38, 0.90) !important;
+}
+#wanted-stars-box .wanted-star.star-flash {
+  opacity: 0.28 !important;
+  color: #38BDF8 !important;
+}
+
+/* Always-Reachable Mobile Thumb Controls (Never vanish/jump unexpectedly, zero overlap!) */
+.t-ctx-row {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#touch-foot-right .t-btn.t-idle-dim {
+  opacity: 0.56 !important;
+  filter: saturate(0.65);
+}
+#touch-foot-right .t-btn.t-highlight {
+  opacity: 1 !important;
+  filter: none;
+  transform: scale(1.04);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35), 0 8px 20px rgba(232, 93, 4, 0.45) !important;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  #touch-foot-left {
+    left: calc(12px + var(--safe-left)) !important;
+    bottom: calc(14px + var(--safe-bottom)) !important;
+  }
+  #touch-foot-right {
+    right: calc(12px + var(--safe-right)) !important;
+    bottom: calc(14px + var(--safe-bottom)) !important;
+    max-width: 152px !important;
+    gap: 6px !important;
+  }
+  #touch-foot-right .t-btn {
+    width: 62px !important;
+    height: 50px !important;
+  }
+  /* Clean Driving Layout: Left steering stays neatly at bottom-left, Speedo floats safely above it! */
+  #touch-drive-left {
+    left: calc(10px + var(--safe-left)) !important;
+    bottom: calc(14px + var(--safe-bottom)) !important;
+  }
+  #touch-drive-right {
+    right: calc(10px + var(--safe-right)) !important;
+    bottom: calc(14px + var(--safe-bottom)) !important;
+    gap: 6px !important;
+  }
+  body.driving-mode #hud-bottom-right {
+    top: auto !important;
+    right: auto !important;
+    left: calc(10px + var(--safe-left)) !important;
+    bottom: calc(116px + var(--safe-bottom)) !important;
+    max-width: min(164px, 44vw) !important;
+  }
+  .drive-util-row {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(56px, 1fr)) !important;
+    gap: 5px !important;
+    max-width: 196px !important;
+  }
+  .drive-util-row .t-mini {
+    min-width: 0 !important;
+    width: 100% !important;
+    height: 31px !important;
+    padding: 0 4px !important;
+    font-size: 0.56rem !important;
+    justify-content: center;
+  }
+  .pedal-row {
+    gap: 8px !important;
+  }
+  .action-prompt {
+    bottom: calc(188px + var(--safe-bottom)) !important;
+  }
+}
+
+@media (max-height: 520px) and (pointer: coarse) {
+  body.driving-mode #hud-bottom-right {
+    bottom: calc(88px + var(--safe-bottom)) !important;
+  }
+  #touch-foot-right .t-btn {
+    width: 54px !important;
+    height: 44px !important;
+  }
+}

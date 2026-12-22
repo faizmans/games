@@ -159,7 +159,10 @@ window.KALUPUR = window.KALUPUR || {};
         K.Flood.summonWatercraft('Speedboat');
       } else if (e.code === 'KeyI') {
         if (K.World && K.World.isDubai() && K.Dubai) K.Dubai.cycleBurjLED();
-        else K.Riverfront.cycleLEDMode();
+        else if (K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) {
+          K.Zyrac.cycleBigDisplay();
+          K.UI.showToast('Switched ZYRAC Big Studio Display to next built project!');
+        } else K.Riverfront.cycleLEDMode();
       } else if (e.code === 'KeyR') {
         if (K.Weapons && K.Weapons.isGunEquipped() && !K.Player.currentVehicle) {
           K.Weapons.startReload();
@@ -214,6 +217,19 @@ window.KALUPUR = window.KALUPUR || {};
       K.Main.orbitCamera(dx, dy, 0.0055, 0.0045);
     });
     dom.addEventListener('wheel', (e) => K.Main.zoomCamera(e.deltaY * 0.008), { passive: true });
+
+    // iOS Safari & Mobile WebAudio Auto-Resume on Any User Gesture (Recovers cleanly after lock/tab switch!)
+    const resumeAudioOnGesture = () => {
+      try {
+        if (K.AudioFX && !K.AudioFX.muted) {
+          const c = K.AudioFX.ensure();
+          if (c && c.state === 'suspended') c.resume();
+        }
+      } catch (_) {}
+    };
+    window.addEventListener('touchstart', resumeAudioOnGesture, { passive: true });
+    window.addEventListener('pointerdown', resumeAudioOnGesture, { passive: true });
+    window.addEventListener('keydown', resumeAudioOnGesture, { passive: true });
   }
 
   async function initEngine() {
@@ -310,7 +326,10 @@ window.KALUPUR = window.KALUPUR || {};
 
     K.Zyrac.build(ahmedabadRoot);
     K.Zyrac.initProfile(profile);
-    if (K.SameerTrading) K.SameerTrading.build(ahmedabadRoot);
+    if (K.SameerTrading) {
+      K.SameerTrading.initProfile(profile);
+      K.SameerTrading.build(ahmedabadRoot);
+    }
     if (K.MFClinic) K.MFClinic.build(ahmedabadRoot);
     if (K.Luxury) K.Luxury.buildAhmedabad(ahmedabadRoot);
     if (K.Weapons) {
@@ -362,18 +381,39 @@ window.KALUPUR = window.KALUPUR || {};
           (K.Map.pigeons || []).forEach((p) => dynAmd.push(p.mesh));
           (K.Map.dogs || []).forEach((d) => dynAmd.push(d.mesh));
           (K.Map.clockHands || []).forEach((ch) => { dynAmd.push(ch.minPivot, ch.hrPivot); });
+          (K.Map.minarets || []).forEach((mn) => dynAmd.push(mn.pivot));
+          dynAmd.push(K.Map.templeFlag, K.Map.waypointGroup);
         }
-        if (K.Riverfront) dynAmd.push(K.Riverfront.waterMesh, K.Riverfront.cruiseObj && K.Riverfront.cruiseObj.mesh);
+        if (K.Riverfront) {
+          dynAmd.push(K.Riverfront.riverMesh, K.Riverfront.cruiseBoat && K.Riverfront.cruiseBoat.mesh);
+          (K.Riverfront.kites || []).forEach((k) => dynAmd.push(k.mesh));
+          (K.Riverfront.lanterns || []).forEach((lt) => dynAmd.push(lt.mesh));
+        }
         if (K.Flood) dynAmd.push(K.Flood.waterMesh);
-        if (K.Metro && K.Metro.metroTrain) dynAmd.push(K.Metro.metroTrain.mesh);
+        if (K.Metro) {
+          if (K.Metro.metroTrain) dynAmd.push(K.Metro.metroTrain.mesh);
+          (K.Metro.escalatorSteps || []).forEach((es) => dynAmd.push(es.mesh));
+          (K.Metro.turnstileFlaps || []).forEach((tf) => dynAmd.push(tf.pivot));
+        }
         if (K.Kankaria && K.Kankaria.atalTrain) dynAmd.push(K.Kankaria.atalTrain.mesh);
-        if (K.Zyrac) dynAmd.push(K.Zyrac.rotEmblem, K.Zyrac.walkinClient && K.Zyrac.walkinClient.rig && K.Zyrac.walkinClient.rig.root);
+        if (K.Zyrac) {
+          dynAmd.push(
+            K.Zyrac.rotEmblem, K.Zyrac.doorLeft, K.Zyrac.doorRight, K.Zyrac.holoRing, K.Zyrac.hqRing,
+            K.Zyrac.bigDisplayMesh,
+            K.Zyrac.airship && K.Zyrac.airship.group,
+            K.Zyrac.riverYacht && K.Zyrac.riverYacht.group,
+            K.Zyrac.walkinClient && K.Zyrac.walkinClient.rig && K.Zyrac.walkinClient.rig.root
+          );
+          (K.Zyrac.devs || []).forEach((dv) => dynAmd.push(dv.rig && dv.rig.root));
+          (K.Zyrac.deliveryDrones || []).forEach((dr) => dynAmd.push(dr.group));
+        }
         if (K.SameerTrading) {
           dynAmd.push(K.SameerTrading.buyRing, K.SameerTrading.ownerRig && K.SameerTrading.ownerRig.root);
+          (K.SameerTrading.aisleRings || []).forEach((ar) => dynAmd.push(ar));
           (K.SameerTrading.shoppers || []).forEach((s) => dynAmd.push(s.rig && s.rig.root));
         }
         if (K.MFClinic) {
-          dynAmd.push(K.MFClinic.consultRing, K.MFClinic.doctor && K.MFClinic.doctor.rig.root, K.MFClinic.compounder && K.MFClinic.compounder.rig.root, K.MFClinic.ambulance && K.MFClinic.ambulance.mesh);
+          dynAmd.push(K.MFClinic.consultRing, K.MFClinic.roofBeacon, K.MFClinic.doctor && K.MFClinic.doctor.rig.root, K.MFClinic.compounder && K.MFClinic.compounder.rig.root, K.MFClinic.ambulance && K.MFClinic.ambulance.mesh);
         }
         if (K.Luxury && K.Luxury.amdTurntables) K.Luxury.amdTurntables.forEach((tt) => dynAmd.push(tt.pivot));
         if (K.Weapons) (K.Weapons.pickups || []).forEach((pk) => dynAmd.push(pk.group));
@@ -528,6 +568,14 @@ window.KALUPUR = window.KALUPUR || {};
       } else {
         const target = _camTarget.copy(K.Player.position);
         target.y += K.Player.currentVehicle ? (K.Player.currentVehicle.isTrain ? 3.2 : 1.35) : 1.55;
+        // Over-the-shoulder tactical camera shift when holding a firearm so player torso NEVER blocks center crosshair!
+        if (!K.Player.currentVehicle && K.Weapons && K.Weapons.isGunEquipped() && !(K.UI && K.UI.streetViewMode)) {
+          const rShiftX = Math.cos(cameraYaw);
+          const rShiftZ = -Math.sin(cameraYaw);
+          target.x += rShiftX * 0.55;
+          target.z += rShiftZ * 0.55;
+          target.y += 0.08;
+        }
         if (K.Physics.cameraShake > 0.01) {
           target.x += (Math.random() - 0.5) * K.Physics.cameraShake * 0.45;
           target.y += (Math.random() - 0.5) * K.Physics.cameraShake * 0.45;
@@ -618,6 +666,9 @@ window.KALUPUR = window.KALUPUR || {};
     },
     getCameraPitch() {
       return cameraPitch;
+    },
+    getCamera() {
+      return camera;
     },
     recenterCamera() {
       cameraYaw = K.Player.rotationY + Math.PI;

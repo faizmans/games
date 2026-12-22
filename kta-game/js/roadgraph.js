@@ -165,6 +165,60 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
 
+      // 4B. Automatic Connected-Component Stitcher: guarantees 100% of road nodes form ONE connected graph
+      // so Police Cruisers & Ambulances NEVER stall on isolated sub-graphs!
+      if (this.nodes.length > 1) {
+        for (let iter = 0; iter < 18; iter++) {
+          const visited = new Uint8Array(this.nodes.length);
+          const comps = [];
+          for (let s = 0; s < this.nodes.length; s++) {
+            if (visited[s]) continue;
+            const comp = [];
+            const q = [s];
+            visited[s] = 1;
+            while (q.length > 0) {
+              const u = q.shift();
+              comp.push(u);
+              const adj = this.nodes[u].adj;
+              for (let k = 0; k < adj.length; k++) {
+                if (!visited[adj[k].to]) { visited[adj[k].to] = 1; q.push(adj[k].to); }
+              }
+            }
+            comps.push(comp);
+          }
+          if (comps.length <= 1) break;
+          comps.sort((a, b) => b.length - a.length);
+          const mainSet = comps[0];
+          const sub = comps[1];
+          let bestA = mainSet[0], bestB = sub[0], bestD = Infinity;
+          for (let a = 0; a < mainSet.length; a++) {
+            const na = this.nodes[mainSet[a]];
+            for (let b = 0; b < sub.length; b++) {
+              const nb = this.nodes[sub[b]];
+              const d = Math.hypot(na.x - nb.x, na.z - nb.z);
+              if (d < bestD) { bestD = d; bestA = mainSet[a]; bestB = sub[b]; }
+            }
+          }
+          const na = this.nodes[bestA], nb = this.nodes[bestB];
+          const dx = nb.x - na.x, dz = nb.z - na.z;
+          const len = Math.hypot(dx, dz) || 0.001;
+          const eid = this.edges.length;
+          const w = Math.max(10, Math.min(na.maxWidth || 10, nb.maxWidth || 10));
+          this.edges.push({
+            id: eid, a: bestA, b: bestB,
+            ax: na.x, az: na.z, bx: nb.x, bz: nb.z,
+            dx: dx / len, dz: dz / len, len,
+            width: w, halfWidth: w * 0.5,
+            name: 'Connector Link', style: 'city',
+            isBridge: false, isRoundabout: false, divider: false
+          });
+          na.adj.push({ to: bestB, edgeId: eid });
+          nb.adj.push({ to: bestA, edgeId: eid });
+          na.maxWidth = Math.max(na.maxWidth, w);
+          nb.maxWidth = Math.max(nb.maxWidth, w);
+        }
+      }
+
       // 5. Build Junction Apron Discs (for both seamless 3D intersection rendering & smooth corner driving!)
       for (let i = 0; i < this.nodes.length; i++) {
         const n = this.nodes[i];
@@ -266,49 +320,52 @@ window.KALUPUR = window.KALUPUR || {};
       const startNode = this.findNearestNode(startX, startZ, minWidth);
       const goalNode = this.findNearestNode(goalX, goalZ, minWidth);
       if (startNode === goalNode) return [goalNode];
-
-      const nCount = this.nodes.length;
-      const gScore = new Float32Array(nCount).fill(Infinity);
-      const fScore = new Float32Array(nCount).fill(Infinity);
-      const cameFrom = new Int16Array(nCount).fill(-1);
-      const closed = new Uint8Array(nCount);
-      const open = [startNode];
-
-      gScore[startNode] = 0;
-      const gx = this.nodes[goalNode].x, gz = this.nodes[goalNode].z;
-      fScore[startNode] = Math.hypot(this.nodes[startNode].x - gx, this.nodes[startNode].z - gz);
-
-      while (open.length > 0) {
-        let bestIdx = 0;
-        for (let i = 1; i < open.length; i++) {
-          if (fScore[open[i]] < fScore[open[bestIdx]]) bestIdx = i;
-        }
-        const cur = open.splice(bestIdx, 1)[0];
-        if (cur === goalNode) {
-          const path = [];
-          let u = cur;
-          while (u !== -1) { path.push(u); u = cameFrom[u]; }
-          path.reverse();
-          return path;
-        }
-        closed[cur] = 1;
-
-        const adj = this.nodes[cur].adj;
-        for (let i = 0; i < adj.length; i++) {
-          const nb = adj[i];
-          if (closed[nb.to]) continue;
-          const e = this.edges[nb.edgeId];
-          if (minWidth > 0 && e.width < minWidth) continue;
-          const tentG = gScore[cur] + e.len;
-          if (tentG < gScore[nb.to]) {
-            cameFrom[nb.to] = cur;
-            gScore[nb.to] = tentG;
-            fScore[nb.to] = tentG + Math.hypot(this.nodes[nb.to].x - gx, this.nodes[nb.to].z - gz);
-            if (!open.includes(nb.to)) open.push(nb.to);
+      const runAStar = (wLimit) => {
+        const nCount = this.nodes.length;
+        const gScore = new Float32Array(nCount).fill(Infinity);
+        const fScore = new Float32Array(nCount).fill(Infinity);
+        const cameFrom = new Int16Array(nCount).fill(-1);
+        const closed = new Uint8Array(nCount);
+        const open = [startNode];
+        gScore[startNode] = 0;
+        const gx = this.nodes[goalNode].x, gz = this.nodes[goalNode].z;
+        fScore[startNode] = Math.hypot(this.nodes[startNode].x - gx, this.nodes[startNode].z - gz);
+        while (open.length > 0) {
+          let bestIdx = 0;
+          for (let i = 1; i < open.length; i++) {
+            if (fScore[open[i]] < fScore[open[bestIdx]]) bestIdx = i;
+          }
+          const cur = open.splice(bestIdx, 1)[0];
+          if (cur === goalNode) {
+            const path = [];
+            let u = cur;
+            while (u !== -1) { path.push(u); u = cameFrom[u]; }
+            path.reverse();
+            return path;
+          }
+          closed[cur] = 1;
+          const adj = this.nodes[cur].adj;
+          for (let i = 0; i < adj.length; i++) {
+            const nb = adj[i];
+            if (closed[nb.to]) continue;
+            const e = this.edges[nb.edgeId];
+            if (wLimit > 0 && e.width < wLimit) continue;
+            const tentG = gScore[cur] + e.len;
+            if (tentG < gScore[nb.to]) {
+              cameFrom[nb.to] = cur;
+              gScore[nb.to] = tentG;
+              fScore[nb.to] = tentG + Math.hypot(this.nodes[nb.to].x - gx, this.nodes[nb.to].z - gz);
+              if (!open.includes(nb.to)) open.push(nb.to);
+            }
           }
         }
-      }
-      return [startNode];
+        return null;
+      };
+      return runAStar(minWidth) || (minWidth > 0 ? runAStar(0) : null) || [goalNode];
+    },
+
+    _unusedFindPathTail() {
+
     },
 
     getEdgeBetween(aId, bId) {
@@ -370,7 +427,12 @@ window.KALUPUR = window.KALUPUR || {};
         const d = Math.hypot(mx - refPos.x, mz - refPos.z);
         if (d < minDist || d > maxDist) continue;
         const lp = this.getLanePoint(e.a, e.b, e.id, 0.5, 0.24);
-        if (!K.Physics.isSpotClear(lp.x, lp.z, 2.2)) continue;
+        if (!K.Physics.isSpotClear(lp.x, lp.z, 2.2, 0, true)) continue;
+        if (this.activeCity === 'dubai' && K.Dubai && K.Dubai.isInGulfWater && K.Dubai.isInGulfWater(lp.x, lp.z)) continue;
+        if (K.Flood && K.Flood.getWaveHeight) {
+          const gSp = K.Riverfront ? K.Riverfront.getGroundInfo(lp.x, lp.z, 1.0).y : 0.125;
+          if (K.Flood.getWaveHeight(lp.x, lp.z) > gSp + 0.55) continue;
+        }
         const ideal = (minDist + maxDist) * 0.45;
         const score = 200 - Math.abs(d - ideal) + Math.random() * 14;
         if (score > bestScore) {

@@ -21,9 +21,21 @@ window.KALUPUR = window.KALUPUR || {};
     { id: 'tower', name: 'Kalupur Tower Chowk', x: -14, z: -54 }
   ];
 
+  // GTA 5 Style Cooldown Durations by Wanted Star Level (seconds out of sight to evade!)
+  const EVADE_SECONDS = [0, 18, 25, 33, 42, 52];
+
   const PoliceSystem = {
     wantedStars: 0,
     escapeTimer: 0,
+    evadeDuration: 18,
+    inSight: false,
+    evading: false,
+    sightLossGrace: 0,
+    lastKnownPos: new THREE.Vector3(),
+    lastKnownVeh: null,
+    carSwappedHidden: false,
+    visionRange: 38,
+    visionHalfAngle: 0.72, // ~41° half-cone (82° forward police radar cone!)
     cruisers: [],
     officers: [],
     roadblocks: [],
@@ -44,6 +56,12 @@ window.KALUPUR = window.KALUPUR || {};
       this.scene = scene;
       this.wantedStars = 0;
       this.escapeTimer = 0;
+      this.evadeDuration = 18;
+      this.inSight = false;
+      this.evading = false;
+      this.sightLossGrace = 0;
+      this.lastKnownVeh = null;
+      this.carSwappedHidden = false;
       this.bustHoldTimer = 0;
       this.bustProgress = 0;
       this.cruisers = [];
@@ -61,13 +79,26 @@ window.KALUPUR = window.KALUPUR || {};
       const wasZero = this.wantedStars === 0;
       const prevStars = this.wantedStars;
       this.wantedStars = Math.min(5, this.wantedStars + starAdd);
-      this.escapeTimer = 300;
+      this.evadeDuration = EVADE_SECONDS[this.wantedStars] || 25;
+      this.escapeTimer = this.evadeDuration;
+      this.inSight = true;
+      this.evading = false;
+      this.sightLossGrace = 3.2;
+      this.carSwappedHidden = false;
+      if (K.Player) {
+        this.lastKnownPos.copy(K.Player.position);
+        this.lastKnownVeh = K.Player.currentVehicle || null;
+      }
       if (wasZero) {
-        K.UI.showToast('WANTED! Evade KTR Rixa Patrol for 05:00 to clear stars!');
+        K.UI.showToast('1★ WANTED! Break Line-of-Sight & stay out of Police Cones to evade!');
+      } else if (prevStars < 2 && this.wantedStars >= 2) {
+        K.UI.showToast('2★ ALERT! KTR Patrol Cruisers engaging PIT pursuit!');
       } else if (prevStars < 3 && this.wantedStars >= 3) {
-        K.UI.showToast('3★ ALERT! KTR Patrol Roadblocks & Spike Strips deployed!');
+        K.UI.showToast('3★ ALERT! Armed Tactical Units & Spike Strip Roadblocks deployed!');
       } else if (prevStars < 4 && this.wantedStars >= 4) {
         K.UI.showToast('4★ ALERT! KTR Air Patrol Helicopter & Searchlight inbound!');
+      } else if (prevStars < 5 && this.wantedStars >= 5) {
+        K.UI.showToast('5★ MAX LOCKDOWN! Heavy Cruisers, Armed Units & Chopper sweeping city!');
       }
       this.syncCruiserCount();
       // Deploy an immediate nearby on-foot danda patrol officer when crime happens on foot!
@@ -84,6 +115,11 @@ window.KALUPUR = window.KALUPUR || {};
     clearWanted() {
       this.wantedStars = 0;
       this.escapeTimer = 0;
+      this.inSight = false;
+      this.evading = false;
+      this.sightLossGrace = 0;
+      this.lastKnownVeh = null;
+      this.carSwappedHidden = false;
       this.spotlightHitTime = 0;
       this.bustHoldTimer = 0;
       this.bustProgress = 0;
@@ -349,8 +385,42 @@ window.KALUPUR = window.KALUPUR || {};
       this.chopper = null;
     },
 
+    isPlayerSheltered() {
+      const p = K.Player && K.Player.position;
+      if (!p) return false;
+      return !!((K.Metro && K.Metro.isPlayerUnderground()) ||
+        (K.Zyrac && K.Zyrac.isInsideStudio(p)) ||
+        (K.SameerTrading && K.SameerTrading.isInsideShop(p)) ||
+        (K.MFClinic && K.MFClinic.isInsideClinic(p)) ||
+        (K.Dubai && K.Dubai.isInsideMuseum && K.Dubai.isInsideMuseum(p)) ||
+        (K.DubaiHospital && K.DubaiHospital.isInsideHospital(p)) ||
+        (K.Luxury && K.Luxury.isInsideResidence(p)));
+    },
+
+    // True GTA 5 Cone + Building Line-of-Sight Detection!
+    checkUnitSight(ux, uy, uz, uYaw, range, halfAngle) {
+      const p = K.Player.position;
+      const dx = p.x - ux, dz = p.z - uz;
+      const dist = Math.hypot(dx, dz);
+      // Reduced detection range if player swapped to a fresh unseen car while evading!
+      const effRange = this.carSwappedHidden ? range * 0.55 : range;
+      if (dist > effRange) return false;
+      if (Math.abs((p.y || 0) - uy) > 12) return false;
+      if (dist > 6.5) {
+        const angToP = Math.atan2(dx, dz);
+        let diff = angToP - uYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) > halfAngle) return false;
+      }
+      if (K.Physics && K.Physics.hasLineOfSight) {
+        if (!K.Physics.hasLineOfSight(ux, uy + 1.35, uz, p.x, (p.y || 0) + 1.25, p.z)) return false;
+      }
+      return true;
+    },
+
     syncCruiserCount() {
-      const desired = this.wantedStars === 0 ? 0 : (this.wantedStars === 1 ? 1 : (this.wantedStars === 2 ? 2 : 3));
+      const desired = this.wantedStars === 0 ? 0 : (this.wantedStars === 1 ? 1 : (this.wantedStars === 2 ? 2 : (this.wantedStars >= 5 ? 4 : 3)));
       while (this.cruisers.length < desired) this.spawnCruiser();
     },
 
@@ -402,17 +472,80 @@ window.KALUPUR = window.KALUPUR || {};
       }
 
       if (this.wantedStars > 0) {
-        this.escapeTimer = Math.max(0, this.escapeTimer - dt);
-        if (this.escapeTimer <= 0) {
-          this.clearWanted();
-          K.UI.showToast('ESCAPED! KTR Rixa Patrol lost your trail. Stars cleared!');
-          return;
+        const shelteredNow = this.isPlayerSheltered();
+        let spotted = false;
+
+        // 1. Check Cruisers' Forward Radar Vision Cones + Building LOS!
+        for (let i = 0; i < this.cruisers.length; i++) {
+          const pc = this.cruisers[i];
+          if (pc === K.Player.currentVehicle || (typeof pc.hp === 'number' && pc.hp <= 0)) continue;
+          if (this.checkUnitSight(pc.position.x, pc.position.y || 0, pc.position.z, pc.rotationY, this.visionRange, this.visionHalfAngle)) {
+            spotted = true; break;
+          }
         }
+        // 2. Check On-Foot Patrol Officers' Vision Cones + LOS!
+        if (!spotted) {
+          for (let i = 0; i < this.officers.length; i++) {
+            const o = this.officers[i];
+            if (o.isDead || o.knockdownTimer > 0) continue;
+            const oYaw = o.rig && o.rig.root ? o.rig.root.rotation.y : 0;
+            if (this.checkUnitSight(o.pos.x, o.pos.y || 0, o.pos.z, oYaw, 26, 0.85)) {
+              spotted = true; break;
+            }
+          }
+        }
+        // 3. Check 4★ Police Chopper Aerial Visual (Blocked by roofs/Metro/interiors!)
+        if (!spotted && !shelteredNow && this.chopper && this.chopper.hp > 0) {
+          const dCh = Math.hypot(K.Player.position.x - this.chopper.spotPos.x, K.Player.position.z - this.chopper.spotPos.z);
+          if (dCh < 15.5) spotted = true;
+        }
+
+        // Track Hidden Car Swap Bonus (just like GTA 5!)
+        if (!spotted && this.evading && K.Player.currentVehicle && K.Player.currentVehicle !== this.lastKnownVeh) {
+          if (!this.carSwappedHidden) {
+            this.carSwappedHidden = true;
+            if (K.UI) K.UI.showToast('Swapped car out of sight! Police vision reduced & evade speed 2×!');
+          }
+        }
+
+        if (spotted) {
+          if (this.evading && K.UI) K.UI.showToast('SPOTTED! Police re-acquired your position!');
+          this.inSight = true;
+          this.evading = false;
+          this.sightLossGrace = 2.6;
+          this.carSwappedHidden = false;
+          this.lastKnownPos.copy(K.Player.position);
+          this.lastKnownVeh = K.Player.currentVehicle || null;
+          this.evadeDuration = EVADE_SECONDS[this.wantedStars] || 25;
+          this.escapeTimer = this.evadeDuration;
+        } else {
+          if (this.sightLossGrace > 0) {
+            this.sightLossGrace -= dt;
+            // Brief grace window while turning a corner before stars begin flashing
+            this.lastKnownPos.lerp(K.Player.position, Math.min(1, dt * 1.4));
+          } else {
+            if (!this.evading) {
+              this.evading = true;
+              this.inSight = false;
+              if (K.UI) K.UI.showToast('OUT OF SIGHT! Stay clear of Police Cones while stars flash!');
+            }
+            const stealthMult = (shelteredNow || this.carSwappedHidden) ? 2.15 : 1.0;
+            this.escapeTimer = Math.max(0, this.escapeTimer - dt * stealthMult);
+            if (this.escapeTimer <= 0) {
+              this.clearWanted();
+              K.UI.showToast('ESCAPED! Police lost your trail — Wanted Stars cleared!');
+              return;
+            }
+          }
+        }
+
         this.sirenClock += dt;
         if (this.sirenClock >= 0.34) {
           this.sirenClock = 0;
           this.sirenPhase = !this.sirenPhase;
-          K.AudioFX.sirenTick(this.sirenPhase);
+          if (this.inSight || this.cruisers.some((c) => Math.hypot(c.position.x - K.Player.position.x, c.position.z - K.Player.position.z) < 58)) {
+            K.AudioFX.sirenTick(this.sirenPhase);
+          }
         }
       }
 
@@ -435,22 +568,26 @@ window.KALUPUR = window.KALUPUR || {};
       if (this.chopper && !(K.Anime && K.Anime.isFrozenAt(this.chopper.pos.x, this.chopper.pos.z))) {
         const ch = this.chopper;
         ch.orbitAngle += dt * 0.42;
-        const targetX = K.Player.position.x + Math.cos(ch.orbitAngle) * 26;
-        const targetZ = K.Player.position.z + Math.sin(ch.orbitAngle) * 26;
+        // GTA 5 Realism: Chopper orbits Last Known Position (LKP) when evading instead of cheating through roofs!
+        const chFocus = this.evading ? this.lastKnownPos : K.Player.position;
+        const orbitR = this.evading ? 38 : 26;
+        const targetX = chFocus.x + Math.cos(ch.orbitAngle) * orbitR;
+        const targetZ = chFocus.z + Math.sin(ch.orbitAngle) * orbitR;
         ch.pos.x += (targetX - ch.pos.x) * Math.min(1, dt * 1.4);
         ch.pos.z += (targetZ - ch.pos.z) * Math.min(1, dt * 1.4);
         ch.pos.y = 25 + Math.sin(t * 1.6) * 1.2;
 
         ch.mesh.position.copy(ch.pos);
-        ch.mesh.rotation.y = Math.atan2(K.Player.position.x - ch.pos.x, K.Player.position.z - ch.pos.z);
+        ch.mesh.rotation.y = Math.atan2(chFocus.x - ch.pos.x, chFocus.z - ch.pos.z);
         ch.mesh.rotation.x = 0.14;
         ch.mesh.userData.mainRotor.rotation.y += dt * 24;
         ch.mesh.userData.tailRotor.rotation.x += dt * 32;
         ch.mesh.userData.redStrobe.visible = this.sirenPhase;
         ch.mesh.userData.blueStrobe.visible = !this.sirenPhase;
 
-        const sweepX = K.Player.position.x + Math.sin(t * 1.35) * 4.5;
-        const sweepZ = K.Player.position.z + Math.cos(t * 1.1) * 4.5;
+        const sweepRad = this.evading ? 18.0 : 4.5;
+        const sweepX = chFocus.x + Math.sin(t * 1.15) * sweepRad;
+        const sweepZ = chFocus.z + Math.cos(t * 0.92) * sweepRad;
         ch.spotPos.x += (sweepX - ch.spotPos.x) * Math.min(1, dt * 2.2);
         ch.spotPos.z += (sweepZ - ch.spotPos.z) * Math.min(1, dt * 2.2);
         ch.groundSpot.position.set(ch.spotPos.x, 0.16, ch.spotPos.z);
@@ -507,10 +644,22 @@ window.KALUPUR = window.KALUPUR || {};
         const distracted = K.Combat && K.Combat.distractionTimer > 0 && K.Combat.distractionPos &&
           Math.hypot(K.Combat.distractionPos.x - pc.position.x, K.Combat.distractionPos.z - pc.position.z) < 75;
         const distToPlayer = Math.hypot(K.Player.position.x - pc.position.x, K.Player.position.z - pc.position.z);
-        // Lead-Target Intercept: predict moving player trajectory instead of chasing where they were!
-        const leadT = (!distracted && K.Player.speed > 4.0) ? Math.min(1.05, distToPlayer / 30.0) : 0;
-        const aimX = distracted ? K.Combat.distractionPos.x : (K.Player.position.x + (K.Player.vel ? K.Player.vel.x : 0) * leadT);
-        const aimZ = distracted ? K.Combat.distractionPos.z : (K.Player.position.z + (K.Player.vel ? K.Player.vel.z : 0) * leadT);
+        // GTA 5 Pursuit vs Search Mode: when evading, cruisers fan out and patrol around Last Known Position (LKP)!
+        let aimX, aimZ;
+        if (distracted) {
+          aimX = K.Combat.distractionPos.x;
+          aimZ = K.Combat.distractionPos.z;
+        } else if (this.evading) {
+          const searchAng = t * 0.35 + i * 2.1;
+          const searchR = 22 + (i % 3) * 16;
+          aimX = this.lastKnownPos.x + Math.cos(searchAng) * searchR;
+          aimZ = this.lastKnownPos.z + Math.sin(searchAng) * searchR;
+        } else {
+          // Lead-Target Intercept: predict moving player trajectory instead of chasing where they were!
+          const leadT = K.Player.speed > 4.0 ? Math.min(1.05, distToPlayer / 30.0) : 0;
+          aimX = K.Player.position.x + (K.Player.vel ? K.Player.vel.x : 0) * leadT;
+          aimZ = K.Player.position.z + (K.Player.vel ? K.Player.vel.z : 0) * leadT;
+        }
 
         // HYBRID A* ROAD + DYNAMIC OFF-ROAD PATROL PURSUIT!
         // Cruisers route cleanly via A* roads at long range, then jump curbs onto grass, promenades & desert sand to chase off-road players!
@@ -827,8 +976,9 @@ window.KALUPUR = window.KALUPUR || {};
         o.swingAnim = Math.max(0, (o.swingAnim || 0) - dt * 3.8);
         o.shootCooldown = Math.max(0, (o.shootCooldown || 0) - dt);
 
-        const toPx = K.Player.position.x - o.pos.x;
-        const toPz = K.Player.position.z - o.pos.z;
+        const oGoal = this.evading ? this.lastKnownPos : K.Player.position;
+        const toPx = oGoal.x - o.pos.x;
+        const toPz = oGoal.z - o.pos.z;
         let runYaw = Math.atan2(toPx, toPz);
 
         // Dual-whisker building & water avoidance for sprint pursuit

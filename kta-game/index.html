@@ -10,10 +10,11 @@
   <title>Kalupur Theft Rixa — By ZYRAC (@zyrac__) · Fictional Entertainment Sandbox</title>
   <link rel="icon" type="image/png" href="assets/zyrac-logo.png" />
   <link rel="apple-touch-icon" href="assets/zyrac-logo.png" />
+  <link rel="manifest" href="manifest.json" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?cb=20261221d" />
+  <link rel="stylesheet" href="css/style.css?cb=20261222d" />
 </head>
 <body class="preloader-active">
   <!-- KALUPUR THEFT RIXA — COLLECTOR'S EDITION GRAPHIC-NOVEL COMIC PRELOADER -->
@@ -770,7 +771,7 @@
   </div>
 
   <!-- Crisp Center Gun Crosshair (Visible Only When Firearm Equipped) -->
-  <div id="gun-crosshair" class="gun-crosshair d-none" aria-hidden="true"><span></span></div>
+  <div id="gun-crosshair" class="gun-crosshair d-none" aria-hidden="true"><span></span><div id="gun-hitmarker" class="gun-hitmarker d-none"></div></div>
 
   <!-- Compact Single-Line District Discovery Pill -->
   <div id="area-banner" class="district-banner" role="status" aria-live="polite">
@@ -916,10 +917,10 @@
         <button id="t-anime-transform" class="t-mini t-form-pill d-none" type="button"><i class="bi bi-fire"></i>FORM</button>
       </div>
 
-      <!-- Context-Aware Action Stack: RIDE & ACT appear ONLY when near a car or interactable! -->
+      <!-- Always-Reachable Fixed Action Stack: RIDE & ACT stay stably anchored & glow bright when ready! -->
       <div class="t-ctx-row">
-        <button id="t-ride" class="t-btn t-primary d-none" type="button"><i class="bi bi-car-front-fill"></i>RIDE</button>
-        <button id="t-talk" class="t-btn t-act d-none" type="button"><i class="bi bi-chat-dots-fill"></i>ACT</button>
+        <button id="t-ride" class="t-btn t-primary t-idle-dim" type="button"><i class="bi bi-car-front-fill"></i>RIDE</button>
+        <button id="t-talk" class="t-btn t-act t-idle-dim" type="button"><i class="bi bi-chat-dots-fill"></i>ACT</button>
       </div>
       <div class="t-base-row">
         <button id="t-jump" class="t-btn t-jump" type="button"><i class="bi bi-arrow-up-circle-fill"></i>JUMP</button>
@@ -1498,7 +1499,7 @@
             <div class="col-lg-7 text-center">
               <canvas id="fullmap-canvas" width="540" height="440" class="img-fluid rounded-3 border border-light border-opacity-10"></canvas>
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
-                <span class="small text-secondary">Diamonds show weapon pickups · White dot = Emergency Ambulance</span>
+                <span class="small text-secondary">Tap map to drop GPS Pin · Diamonds = Guns · White dot = Ambulance</span>
                 <button type="button" id="btn-map-toggle-weapons" class="btn btn-sm btn-sandstone py-1 px-2 font-mono" style="font-size:0.66rem;">
                   <i class="bi bi-crosshair2 me-1"></i>Weapons ON
                 </button>
@@ -1552,24 +1553,87 @@
     </div>
   </div>
 
-  <!-- MODAL 3B: SAMEER TRADING CO. — WHOLESALE BAKERY & CAKE RAW MATERIALS SHOP -->
+  <!-- MODAL 3B: SAMEER TRADING CO. — FULL WHOLESALE POS, CART, PAKKA BILL, ORDERS & COMIC CHAT -->
   <div class="modal fade" id="sameerModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content modal-surface" style="border-color:#F59E0B;background:#14100D;">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+      <div class="modal-content modal-surface" style="border-color:#F59E0B;background:#13100D;">
         <div class="modal-header border-light border-opacity-10">
           <div>
-            <h5 class="modal-title font-display fw-bold mb-0 text-warning">SAMEER TRADING CO.</h5>
-            <div class="font-mono text-secondary" style="font-size:0.68rem;">Beside Attarwala Complex · Wholesale Bakery &amp; Cake Raw Materials</div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <h5 class="modal-title font-display fw-bold mb-0 text-warning">SAMEER TRADING CO.</h5>
+              <span class="badge bg-secondary font-mono" style="font-size:0.56rem;" id="sameer-loyalty-badge">REGULAR BUYER</span>
+            </div>
+            <div class="font-mono text-secondary" style="font-size:0.64rem;">Shop No. 11, Cellar, Attarwala Chamber · Opp. Kalupur Tower</div>
           </div>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
-          <div class="d-flex justify-content-between align-items-center mb-2 px-2 py-1 rounded" style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);">
-            <span class="font-mono text-warning" style="font-size:0.66rem;" id="sameer-shop-stats">Shop Sales Today: 14 Buyers · ₹6,420</span>
-            <span class="font-mono text-success fw-bold" style="font-size:0.70rem;" id="sameer-player-cash">Wallet: ₹500</span>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 px-2 py-1 rounded" style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);">
+            <span class="font-mono text-warning" style="font-size:0.64rem;" id="sameer-shop-stats">14 Buyers · ₹6,420</span>
+            <div class="d-flex align-items-center gap-2">
+              <span class="font-mono text-success fw-bold" style="font-size:0.70rem;">Wallet: <span id="sameer-player-cash">₹500</span></span>
+              <button type="button" id="sameer-restock-btn" class="btn btn-sm btn-subtle py-0 px-2 font-mono" style="font-size:0.60rem;"><i class="bi bi-box-seam me-1"></i>Restock</button>
+            </div>
           </div>
-          <div id="sameer-products-list" class="d-flex flex-column gap-2 mb-3"></div>
-          <button type="button" id="sameer-deliver-btn" class="btn btn-sm btn-success w-100 fw-semibold py-2" disabled>Buy Raw Materials Above to Unlock Delivery Profit</button>
+
+          <!-- 4 Clean Wholesale Navigation Tabs -->
+          <div class="d-flex gap-1 mb-2" role="tablist">
+            <button type="button" id="sameer-tab-catalog" class="btn btn-sm btn-subtle flex-fill py-1 font-mono active" style="font-size:0.64rem;"><i class="bi bi-shop me-1"></i>Catalog</button>
+            <button type="button" id="sameer-tab-orders" class="btn btn-sm btn-subtle flex-fill py-1 font-mono" style="font-size:0.64rem;"><i class="bi bi-truck me-1"></i><span id="sameer-tab-ord-lbl">Orders (3)</span></button>
+            <button type="button" id="sameer-tab-bag" class="btn btn-sm btn-subtle flex-fill py-1 font-mono" style="font-size:0.64rem;"><i class="bi bi-bag-check me-1"></i><span id="sameer-tab-bag-lbl">My Bag (0)</span></button>
+            <button type="button" id="sameer-tab-chat" class="btn btn-sm btn-subtle flex-fill py-1 font-mono" style="font-size:0.64rem;"><i class="bi bi-chat-quote me-1"></i>Sameer Bhai</button>
+          </div>
+
+          <!-- PANE 1: WHOLESALE CATALOG + CART + PAKKA BILL -->
+          <div id="sameer-pane-catalog">
+            <div class="d-flex gap-1 mb-2">
+              <input type="text" id="sameer-search-input" class="form-control form-control-sm bg-dark border-secondary text-light" style="font-size:0.72rem;" placeholder="Search compound, cream, premix, glaze, colors..." autocomplete="off" />
+            </div>
+            <div id="sameer-cat-pills" class="d-flex flex-wrap gap-1 mb-2"></div>
+            <div id="sameer-products-list" class="d-flex flex-column gap-2 mb-2" style="max-height:245px;overflow-y:auto;padding-right:2px;"></div>
+
+            <div id="sameer-cart-summary" class="list-tile p-2 mb-2 d-none" style="border-color:rgba(245,158,11,0.55);background:rgba(245,158,11,0.08);"></div>
+            <div id="sameer-last-invoice" class="list-tile p-2 mb-2 d-none" style="border-color:rgba(74,222,128,0.55);background:rgba(34,197,94,0.08);"></div>
+
+            <div class="d-flex gap-2">
+              <button type="button" id="sameer-clear-cart-btn" class="btn btn-sm btn-outline-danger font-mono px-2 d-none" style="font-size:0.68rem;">Clear</button>
+              <button type="button" id="sameer-checkout-btn" class="btn btn-sm btn-sandstone flex-fill fw-semibold py-2" disabled>Add Items (+) to Checkout</button>
+            </div>
+          </div>
+
+          <!-- PANE 2: LIVE AHMEDABAD BAKERY CLIENT ORDERS -->
+          <div id="sameer-pane-orders" class="d-none">
+            <div class="small text-secondary mb-2" style="font-size:0.68rem;">
+              Buy required wholesale stock &amp; deliver to Ahmedabad bakeries for guaranteed 50%+ profit + Express Tip!
+            </div>
+            <div id="sameer-orders-list" class="d-flex flex-column gap-2"></div>
+          </div>
+
+          <!-- PANE 3: PLAYER CARRY BAG (CONSUME / RETURN / BULK DROP) -->
+          <div id="sameer-pane-bag" class="d-none">
+            <div id="sameer-bag-list" class="d-flex flex-column gap-2 mb-3" style="max-height:250px;overflow-y:auto;"></div>
+            <button type="button" id="sameer-deliver-btn" class="btn btn-sm btn-success w-100 fw-semibold py-2" disabled>Checkout Items Into Your Bag to Deliver for Profit</button>
+          </div>
+
+          <!-- PANE 4: LIVE COMIC BUBBLE CHAT & BARGAIN WITH SAMEER BHAI -->
+          <div id="sameer-pane-chat" class="d-none">
+            <div id="sameer-chat-box" class="mfc-comic-feed mb-2">
+              <div class="mfc-bubble mfc-bubble-doctor">
+                <span class="mfc-bubble-tag font-mono">SAMEER BHAI</span>
+                <span>Aao Faiz bhai! Shop No. 11 Attarwala Chamber — wholesale chocolate, cream, premix aur glaze fresh stock hai!</span>
+              </div>
+            </div>
+            <div class="comic-quick-row mb-2">
+              <button type="button" class="comic-chip font-mono" data-sameer-quick="Discount do bhai!">Bargain 8% Off!</button>
+              <button type="button" class="comic-chip font-mono" data-sameer-quick="Fresh stock restock karo!">Restock Shelves!</button>
+              <button type="button" class="comic-chip font-mono" data-sameer-quick="Bulk delivery profit batao?">Client Orders?</button>
+              <button type="button" class="comic-chip font-mono" data-sameer-quick="Dark compound aur whipping cream rate?">Wholesale Rate?</button>
+            </div>
+            <form id="sameer-chat-form" class="comic-chat-form">
+              <input type="text" id="sameer-chat-input" class="comic-chat-input" maxlength="72" placeholder="Chat or bargain live with Sameer Bhai..." autocomplete="off" />
+              <button type="submit" id="sameer-chat-send" class="comic-chat-send font-mono">SAY!</button>
+            </form>
+          </div>
         </div>
       </div>
     </div>
@@ -1766,60 +1830,96 @@
     </div>
   </div>
 
-  <!-- MODAL 4: ZYRAC SOFTWARE FIRM BY FAIZ — INTERACTIVE SHOWCASE -->
+  <!-- MODAL 4: ZYRAC SOFTWARE STUDIO HQ — LIVE CLIENTS, DEV TEAM, BIG DISPLAY & CHAT -->
   <div class="modal fade" id="zyracModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
       <div class="modal-content modal-surface" style="border-color: #E85D04; background: #111113;">
         <div class="modal-header border-light border-opacity-10">
           <div class="d-flex align-items-center gap-2">
             <img src="assets/zyrac-logo.png" alt="ZYRAC Logo" style="width:36px;height:36px;border-radius:8px;background:#FFFFFF;padding:3px;border:2px solid #E85D04;" />
             <div>
-              <h5 class="modal-title font-display fw-bold mb-0 text-white">ZYRAC · Software Studio by Faiz</h5>
-              <div class="font-mono" style="font-size:0.70rem;color:#FF7B29;">zyrac.in · @zyrac__ · Ahmedabad ↔ Dubai</div>
+              <h5 class="modal-title font-display fw-bold mb-0 text-white">ZYRAC · Software Studio HQ (by Faiz)</h5>
+              <div class="font-mono" style="font-size:0.66rem;color:#FF7B29;">zyrac.in · @zyrac__ · Websites, Software, Apps &amp; AI Lab</div>
             </div>
           </div>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
-          <p class="small text-secondary mb-3">
-            Handcrafted digital engineering with zero templates — custom-coded websites, mobile apps, desktop software, SaaS platforms, AI automations, and <strong class="text-light">AI Lab by ZYRAC</strong> coaching for Class 5–12 students.
-          </p>
-          <div class="row g-2 mb-3">
-            <div class="col-6">
-              <div class="list-tile h-100">
-                <div class="small fw-semibold text-info">Custom Engineering</div>
-                <div class="text-secondary" style="font-size:0.68rem;">Websites, iOS/Android Apps, Dashboards &amp; WhatsApp Workflows</div>
+          <div class="list-tile mb-2 py-1 px-2" style="border-color:rgba(232,93,4,0.55);background:rgba(232,93,4,0.10);">
+            <div class="font-mono fw-semibold" style="font-size:0.64rem;color:#FF7B29;" id="zm-agency-stats">Projects Built: 6 · Clients Shipped: 0 · Team Lv.1 · ZYRAC Signature Black &amp; Orange</div>
+          </div>
+
+          <!-- 4 Clean Studio Command Tabs -->
+          <div class="d-flex gap-1 mb-2" role="tablist">
+            <button type="button" id="zm-tab-desk" class="btn btn-sm btn-subtle flex-fill py-1 font-mono active" style="font-size:0.63rem;"><i class="bi bi-laptop me-1"></i>Live Desk</button>
+            <button type="button" id="zm-tab-devs" class="btn btn-sm btn-subtle flex-fill py-1 font-mono" style="font-size:0.63rem;"><i class="bi bi-people-fill me-1"></i>Dev Team (4)</button>
+            <button type="button" id="zm-tab-portfolio" class="btn btn-sm btn-subtle flex-fill py-1 font-mono" style="font-size:0.63rem;"><i class="bi bi-display me-1"></i>Big Display</button>
+            <button type="button" id="zm-tab-chat" class="btn btn-sm btn-subtle flex-fill py-1 font-mono" style="font-size:0.63rem;"><i class="bi bi-chat-quote me-1"></i>Office Chat</button>
+          </div>
+
+          <!-- TAB 1: LIVE CLIENT BRIEF, ACTIVE BUILD SPRINT & HQ CONTROLS -->
+          <div id="zm-pane-desk">
+            <div id="zm-live-client-box" class="list-tile p-2 mb-2" style="border-color:rgba(74,222,128,0.45);background:rgba(34,197,94,0.06);">
+              <div class="small text-secondary">Loading live client brief...</div>
+            </div>
+            <button type="button" id="zm-accept-project" class="btn btn-sm btn-sandstone w-100 fw-semibold py-2 mb-3">
+              <i class="bi bi-code-slash me-1"></i>Accept Client &amp; Assign Dev Team
+            </button>
+
+            <div class="d-grid gap-2">
+              <div class="d-flex gap-2">
+                <button id="zm-go-hq" class="btn btn-sm btn-subtle fw-semibold flex-fill"><i class="bi bi-door-open me-1"></i>Walk Inside HQ</button>
+                <button id="zm-go-helipad" class="btn btn-sm btn-outline-info fw-semibold flex-fill"><i class="bi bi-h-circle me-1"></i>Rooftop Helipad</button>
+              </div>
+              <div class="d-flex gap-2">
+                <button id="zm-summon-heli" class="btn btn-sm btn-outline-warning flex-fill"><i class="bi bi-airplane-engines-fill me-1"></i>Summon Chopper</button>
+                <button id="zm-spawn-gt" class="btn btn-sm btn-outline-info flex-fill"><i class="bi bi-lightning-charge-fill me-1"></i>Summon ZYRAC GT</button>
+              </div>
+              <div class="d-flex gap-2">
+                <button id="zm-cycle-livery" class="btn btn-sm btn-subtle flex-fill"><i class="bi bi-palette-fill me-1"></i>Cycle GT Livery</button>
+                <button id="zm-cycle-ads" class="btn btn-sm btn-subtle flex-fill"><i class="bi bi-tv me-1"></i>Cycle City Ads</button>
+              </div>
+              <button id="zm-vip-cheat" class="btn btn-sm btn-outline-success"><i class="bi bi-shield-check me-1"></i>Activate ZYRACFREE VIP (No Patrol + God + ₹5,000)</button>
+              <button id="btn-open-legal-zyrac" class="btn btn-sm btn-subtle"><i class="bi bi-info-circle me-1"></i>Legal &amp; Entertainment Disclaimer</button>
+            </div>
+          </div>
+
+          <!-- TAB 2: 4 LIVE ZYRAC DEVELOPERS & WORKSTATION UPGRADE -->
+          <div id="zm-pane-devs" class="d-none">
+            <div class="small text-secondary mb-2" style="font-size:0.68rem;">
+              Watch Rohan (Frontend), Priya (Django), Kabir (Flutter App) &amp; Aarav (Desktop/AI) coding live at their desks inside HQ!
+            </div>
+            <div id="zm-devs-list" class="d-flex flex-column gap-2 mb-3"></div>
+            <button type="button" id="zm-upgrade-devs" class="btn btn-sm btn-sandstone w-100 fw-semibold py-2">Upgrade All 4 Dev Workstations to Lv.2 (₹650)</button>
+          </div>
+
+          <!-- TAB 3: BIG STUDIO DISPLAY PORTFOLIO WALL (EVERY BUILT WEBSITE, SOFTWARE & APP) -->
+          <div id="zm-pane-portfolio" class="d-none">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="small text-secondary" style="font-size:0.68rem;">Every website, software &amp; app shipped appears live on the Big Display Wall!</span>
+              <button type="button" id="zm-next-wall-slide" class="btn btn-sm btn-outline-warning font-mono py-0 px-2" style="font-size:0.62rem;">Next Slide [I]</button>
+            </div>
+            <div id="zm-portfolio-list" class="d-flex flex-column gap-2" style="max-height:290px;overflow-y:auto;"></div>
+          </div>
+
+          <!-- TAB 4: LIVE COMIC OFFICE CHAT WITH ZYRAC DEVELOPERS -->
+          <div id="zm-pane-chat" class="d-none">
+            <div id="zm-chat-box" class="mfc-comic-feed mb-2">
+              <div class="mfc-bubble mfc-bubble-doctor">
+                <span class="mfc-bubble-tag font-mono">ROHAN · DEV</span>
+                <span>Welcome to ZYRAC HQ Faiz bhai! All 4 dev workstations &amp; Big Display Wall are online!</span>
               </div>
             </div>
-            <div class="col-6">
-              <div class="list-tile h-100">
-                <div class="small fw-semibold text-warning">AI Lab by ZYRAC</div>
-                <div class="text-secondary" style="font-size:0.68rem;">In-person practical AI &amp; smart study coaching (Classes 5–12)</div>
-              </div>
+            <div class="comic-quick-row mb-2">
+              <button type="button" class="comic-chip font-mono" data-zm-quick="Start building next client project!">Start Sprint!</button>
+              <button type="button" class="comic-chip font-mono" data-zm-quick="Switch Big Display portfolio wall!">Switch Wall!</button>
+              <button type="button" class="comic-chip font-mono" data-zm-quick="Kabir mobile app status?">App Status?</button>
+              <button type="button" class="comic-chip font-mono" data-zm-quick="Priya backend API status?">Server Status?</button>
             </div>
-          </div>
-          <div class="list-tile mb-2" style="border-color:rgba(74,222,128,0.45);background:rgba(34,197,94,0.08);">
-            <div class="font-mono fw-semibold" style="font-size:0.68rem;color:#FF7B29;" id="zm-agency-stats">Clients Shipped: 0 · Next Payout: ₹450 · Livery: ZYRAC Signature Black &amp; Orange</div>
-          </div>
-          <div class="d-grid gap-2 mb-3">
-            <div class="d-flex gap-2">
-              <button id="zm-go-hq" class="btn btn-sm btn-sandstone fw-semibold flex-fill"><i class="bi bi-door-open me-1"></i>Walk Inside HQ</button>
-              <button id="zm-go-helipad" class="btn btn-sm btn-outline-info fw-semibold flex-fill"><i class="bi bi-h-circle me-1"></i>Rooftop Helipad</button>
-            </div>
-            <div class="d-flex gap-2">
-              <button id="zm-summon-heli" class="btn btn-sm btn-outline-warning flex-fill"><i class="bi bi-airplane-engines-fill me-1"></i>Summon Chopper</button>
-              <button id="zm-spawn-gt" class="btn btn-sm btn-outline-info flex-fill"><i class="bi bi-lightning-charge-fill me-1"></i>Summon ZYRAC GT</button>
-            </div>
-            <div class="d-flex gap-2">
-              <button id="zm-cycle-livery" class="btn btn-sm btn-subtle flex-fill"><i class="bi bi-palette-fill me-1"></i>Cycle GT Livery</button>
-              <button id="zm-cycle-ads" class="btn btn-sm btn-subtle flex-fill"><i class="bi bi-tv me-1"></i>Cycle City Ads</button>
-            </div>
-            <button id="zm-vip-cheat" class="btn btn-sm btn-outline-success"><i class="bi bi-shield-check me-1"></i>Activate ZYRACFREE VIP (No Patrol + God + ₹5,000)</button>
-            <button id="btn-open-legal-zyrac" class="btn btn-sm btn-subtle"><i class="bi bi-info-circle me-1"></i>Entertainment &amp; Fictional Notice</button>
-          </div>
-          <div class="d-flex justify-content-between align-items-center pt-2 border-top border-light border-opacity-10 font-mono" style="font-size:0.68rem;">
-            <span class="text-secondary">Instagram: <strong class="text-light">@zyrac__</strong></span>
-            <a href="https://zyrac.in" target="_blank" rel="noopener noreferrer" class="text-info text-decoration-none fw-bold">Visit zyrac.in &rarr;</a>
+            <form id="zm-chat-form" class="comic-chat-form">
+              <input type="text" id="zm-chat-input" class="comic-chat-input" maxlength="72" placeholder="Chat live with Rohan, Priya, Kabir & Aarav..." autocomplete="off" />
+              <button type="submit" id="zm-chat-send" class="comic-chat-send font-mono">SAY!</button>
+            </form>
           </div>
         </div>
       </div>
@@ -1862,43 +1962,50 @@
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
   <!-- Clean Modular Game Scripts (31 Separated Modules) -->
-  <script src="js/config.js?cb=20261221d"></script>
-  <script src="js/preloader.js?cb=20261221d"></script>
-  <script src="js/perf.js?cb=20261221d"></script>
-  <script src="js/textures.js?cb=20261221d"></script>
-  <script src="js/audio.js?cb=20261221d"></script>
-  <script src="js/physics.js?cb=20261221d"></script>
-  <script src="js/roadgraph.js?cb=20261221d"></script>
-  <script src="js/weather.js?cb=20261221d"></script>
-  <script src="js/flood.js?cb=20261221d"></script>
-  <script src="js/vehicles.js?cb=20261221d"></script>
-  <script src="js/map.js?cb=20261221d"></script>
-  <script src="js/riverfront.js?cb=20261221d"></script>
-  <script src="js/streetview.js?cb=20261221d"></script>
-  <script src="js/metro.js?cb=20261221d"></script>
-  <script src="js/kankaria.js?cb=20261221d"></script>
-  <script src="js/zyrac.js?cb=20261221d"></script>
-  <script src="js/sameer.js?cb=20261221d"></script>
-  <script src="js/clinic.js?cb=20261221d"></script>
-  <script src="js/aviation.js?cb=20261221d"></script>
-  <script src="js/dubai.js?cb=20261221d"></script>
-  <script src="js/dubai-life.js?cb=20261221d"></script>
-  <script src="js/dubai-hospital.js?cb=20261221d"></script>
-  <script src="js/luxury.js?cb=20261221d"></script>
-  <script src="js/businesses.js?cb=20261221d"></script>
-  <script src="js/weapons.js?cb=20261221d"></script>
-  <script src="js/combat.js?cb=20261221d"></script>
-  <script src="js/police.js?cb=20261221d"></script>
-  <script src="js/cheats.js?cb=20261221d"></script>
-  <script src="js/characters.js?cb=20261221d"></script>
-  <script src="js/crowds.js?cb=20261221d"></script>
-  <script src="js/anime.js?cb=20261221d"></script>
-  <script src="js/superheroes.js?cb=20261221d"></script>
-  <script src="js/traffic.js?cb=20261221d"></script>
-  <script src="js/missions.js?cb=20261221d"></script>
-  <script src="js/multiplayer.js?cb=20261221d"></script>
-  <script src="js/ui.js?cb=20261221d"></script>
-  <script src="js/diagnostics.js?cb=20261221d"></script>
-  <script src="js/main.js?cb=20261221d"></script>
+  <script src="js/config.js?cb=20261222d"></script>
+  <script src="js/preloader.js?cb=20261222d"></script>
+  <script src="js/perf.js?cb=20261222d"></script>
+  <script src="js/textures.js?cb=20261222d"></script>
+  <script src="js/audio.js?cb=20261222d"></script>
+  <script src="js/physics.js?cb=20261222d"></script>
+  <script src="js/roadgraph.js?cb=20261222d"></script>
+  <script src="js/weather.js?cb=20261222d"></script>
+  <script src="js/flood.js?cb=20261222d"></script>
+  <script src="js/vehicles.js?cb=20261222d"></script>
+  <script src="js/map.js?cb=20261222d"></script>
+  <script src="js/riverfront.js?cb=20261222d"></script>
+  <script src="js/streetview.js?cb=20261222d"></script>
+  <script src="js/metro.js?cb=20261222d"></script>
+  <script src="js/kankaria.js?cb=20261222d"></script>
+  <script src="js/zyrac.js?cb=20261222d"></script>
+  <script src="js/sameer.js?cb=20261222d"></script>
+  <script src="js/clinic.js?cb=20261222d"></script>
+  <script src="js/aviation.js?cb=20261222d"></script>
+  <script src="js/dubai.js?cb=20261222d"></script>
+  <script src="js/dubai-life.js?cb=20261222d"></script>
+  <script src="js/dubai-hospital.js?cb=20261222d"></script>
+  <script src="js/luxury.js?cb=20261222d"></script>
+  <script src="js/businesses.js?cb=20261222d"></script>
+  <script src="js/weapons.js?cb=20261222d"></script>
+  <script src="js/combat.js?cb=20261222d"></script>
+  <script src="js/police.js?cb=20261222d"></script>
+  <script src="js/cheats.js?cb=20261222d"></script>
+  <script src="js/characters.js?cb=20261222d"></script>
+  <script src="js/crowds.js?cb=20261222d"></script>
+  <script src="js/anime.js?cb=20261222d"></script>
+  <script src="js/superheroes.js?cb=20261222d"></script>
+  <script src="js/traffic.js?cb=20261222d"></script>
+  <script src="js/missions.js?cb=20261222d"></script>
+  <script src="js/multiplayer.js?cb=20261222d"></script>
+  <script src="js/ui.js?cb=20261222d"></script>
+  <script src="js/diagnostics.js?cb=20261222d"></script>
+  <script src="js/main.js?cb=20261222d"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>

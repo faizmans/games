@@ -11,9 +11,21 @@ window.KALUPUR = window.KALUPUR || {};
     radioTimer: null,
     engineOsc: null,
     engineSub: null,
+    engineHarm: null,
+    engineShaper: null,
+    engineTurbo: null,
+    engineTurboGain: null,
+    engineNoise: null,
+    engineNoiseGain: null,
     engineFilter: null,
     engineGain: null,
     engineType: null,
+    _lastGear: 1,
+    _wasThrottle: false,
+    _revBeepAccum: 0,
+    _driftNoise: null,
+    _driftGain: null,
+    _shaperCurve: null,
     rainNode: null,
     rainGain: null,
     waveNode: null,
@@ -92,203 +104,283 @@ window.KALUPUR = window.KALUPUR || {};
       }
     },
 
-    // Realistic Continuous Engine RPM Synthesizer tailored per Vehicle Class
+    getEngineShaperCurve() {
+      if (this._shaperCurve) return this._shaperCurve;
+      const n = 256, curve = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        curve[i] = Math.tanh(x * 2.4); // Warm analog exhaust saturation!
+      }
+      this._shaperCurve = curve;
+      return curve;
+    },
+
+    // Authentic Real-World Engine Acoustic Profiles (Firing-Order Harmonics + Exhaust Saturation + 2026 MGU-K Hybrid Whine!)
+    getEngineProfile(type) {
+      const P = {
+        // 2026 Red Bull Ford DM01 1.6L 90° V6 Turbo (no MGU-H -> deeper throatier ~625 Hz peak growl + strong 350kW MGU-K whine!)
+        'F1 Car':             { w1: 'sawtooth', w2: 'sawtooth', w3: 'triangle', base: 138, span: 445, subM: 0.5,  h3M: 1.5,  gears: 8, cut: 1350, cutS: 2650, vol: 0.044, turbo: 0.017, tBase: 760,  tSpan: 1750, noise: 0.013, pop: true,  mgukRegen: true,  drive: true },
+        // Bugatti Chiron SS: 8.0L Quad-Turbo W16 (seismic baritone thunder + rushing quad-turbo induction!)
+        'Bugatti':            { w1: 'sawtooth', w2: 'sawtooth', w3: 'triangle', base: 56,  span: 215, subM: 0.5,  h3M: 2.0,  gears: 7, cut: 580,  cutS: 1550, vol: 0.045, turbo: 0.022, tBase: 980,  tSpan: 1850, noise: 0.015, pop: true,  mgukRegen: false, drive: true },
+        // Lamborghini Aventador SVJ: 6.5L NA V12 (soaring 12-cyl musical wail, zero turbo, huge overrun crackle!)
+        'Lamborghini':        { w1: 'sawtooth', w2: 'sawtooth', w3: 'sawtooth', base: 94,  span: 360, subM: 1.5,  h3M: 2.0,  gears: 7, cut: 1050, cutS: 2400, vol: 0.043, turbo: 0.0,   tBase: 700,  tSpan: 0,    noise: 0.012, pop: true,  mgukRegen: false, drive: true },
+        // Ferrari SF90 Stradale: 4.0L Twin-Turbo Flat-Plane V8 + Front E-Axle hybrid hum!
+        'Ferrari':            { w1: 'sawtooth', w2: 'triangle', w3: 'sawtooth', base: 112, span: 345, subM: 2.0,  h3M: 1.5,  gears: 8, cut: 1180, cutS: 2300, vol: 0.041, turbo: 0.011, tBase: 920,  tSpan: 1500, noise: 0.010, pop: true,  mgukRegen: true,  drive: true },
+        // Porsche 911 GT3 RS: 4.0L Naturally Aspirated Flat-6 (metallic 9,000 RPM boxer rasp, zero turbo!)
+        'Porsche 911':        { w1: 'sawtooth', w2: 'square',   w3: 'triangle', base: 96,  span: 328, subM: 1.5,  h3M: 2.0,  gears: 7, cut: 1020, cutS: 2150, vol: 0.041, turbo: 0.0,   tBase: 700,  tSpan: 0,    noise: 0.010, pop: true,  mgukRegen: false, drive: true },
+        // McLaren 720S: 4.0L Twin-Turbo V8 (snappy twin-scroll boost + crisp wastegate flutter!)
+        'McLaren':            { w1: 'sawtooth', w2: 'sawtooth', w3: 'triangle', base: 82,  span: 290, subM: 0.5,  h3M: 1.5,  gears: 7, cut: 880,  cutS: 1920, vol: 0.041, turbo: 0.018, tBase: 1080, tSpan: 1700, noise: 0.011, pop: true,  mgukRegen: false, drive: true },
+        // Rolls-Royce Cullinan VIP: Silky 6.75L V12 whisper (ultra-refined low torque purr!)
+        'Rolls-Royce':        { w1: 'sine',     w2: 'triangle', w3: 'sine',     base: 42,  span: 72,  subM: 0.5,  h3M: 2.0,  gears: 8, cut: 230,  cutS: 320,  vol: 0.019, turbo: 0.0,   tBase: 400,  tSpan: 0,    noise: 0.002, pop: false, mgukRegen: false, drive: false },
+        'Hypercar':           { w1: 'sawtooth', w2: 'sawtooth', w3: 'triangle', base: 74,  span: 260, subM: 0.5,  h3M: 1.5,  gears: 6, cut: 780,  cutS: 1650, vol: 0.040, turbo: 0.010, tBase: 960,  tSpan: 1400, noise: 0.010, pop: true,  mgukRegen: false, drive: true },
+        'Sports Car':         { w1: 'sawtooth', w2: 'triangle', w3: 'sawtooth', base: 64,  span: 210, subM: 0.5,  h3M: 1.5,  gears: 6, cut: 620,  cutS: 1320, vol: 0.038, turbo: 0.007, tBase: 860,  tSpan: 1200, noise: 0.008, pop: true,  mgukRegen: false, drive: true },
+        'Dubai Super Patrol': { w1: 'sawtooth', w2: 'sawtooth', w3: 'triangle', base: 70,  span: 235, subM: 0.5,  h3M: 1.5,  gears: 6, cut: 720,  cutS: 1480, vol: 0.038, turbo: 0.009, tBase: 900,  tSpan: 1350, noise: 0.009, pop: true,  mgukRegen: false, drive: true },
+        'Police Interceptor': { w1: 'sawtooth', w2: 'sawtooth', w3: 'triangle', base: 52,  span: 175, subM: 0.5,  h3M: 1.5,  gears: 5, cut: 480,  cutS: 1020, vol: 0.038, turbo: 0.005, tBase: 760,  tSpan: 1100, noise: 0.008, pop: false, mgukRegen: false, drive: true },
+        'Luxury SUV':         { w1: 'sawtooth', w2: 'sine',     w3: 'triangle', base: 36,  span: 115, subM: 0.5,  h3M: 1.5,  gears: 6, cut: 300,  cutS: 660,  vol: 0.042, turbo: 0.006, tBase: 680,  tSpan: 950,  noise: 0.009, pop: false, mgukRegen: false, drive: true },
+        'KTR Turbo Rixa':     { w1: 'sawtooth', w2: 'square',   w3: 'triangle', base: 56,  span: 158, subM: 0.5,  h3M: 2.0,  gears: 4, cut: 480,  cutS: 920,  vol: 0.035, turbo: 0.012, tBase: 960,  tSpan: 1400, noise: 0.012, pop: true,  mgukRegen: false, drive: true },
+        'Auto-Rickshaw':      { w1: 'sawtooth', w2: 'square',   w3: 'triangle', base: 42,  span: 84,  subM: 0.5,  h3M: 2.0,  gears: 4, cut: 300,  cutS: 460,  vol: 0.033, turbo: 0.0,   tBase: 400,  tSpan: 0,    noise: 0.013, pop: false, mgukRegen: false, drive: true },
+        'Scooter':            { w1: 'triangle', w2: 'sawtooth', w3: 'sine',     base: 66,  span: 142, subM: 2.0,  h3M: 1.0,  gears: 1, cut: 450,  cutS: 600,  vol: 0.026, turbo: 0.0,   tBase: 400,  tSpan: 0,    noise: 0.005, pop: false, mgukRegen: false, drive: false },
+        'Superbike':          { w1: 'sawtooth', w2: 'triangle', w3: 'sawtooth', base: 100, span: 335, subM: 2.0,  h3M: 1.5,  gears: 6, cut: 880,  cutS: 1850, vol: 0.036, turbo: 0.0,   tBase: 700,  tSpan: 0,    noise: 0.007, pop: true,  mgukRegen: false, drive: true },
+        'AMTS Bus':           { w1: 'sawtooth', w2: 'square',   w3: 'sine',     base: 32,  span: 74,  subM: 0.5,  h3M: 1.5,  gears: 5, cut: 240,  cutS: 400,  vol: 0.044, turbo: 0.006, tBase: 620,  tSpan: 850,  noise: 0.015, pop: false, mgukRegen: false, drive: true, revBeep: true },
+        'Mini Tempo':         { w1: 'sawtooth', w2: 'square',   w3: 'triangle', base: 38,  span: 82,  subM: 0.5,  h3M: 1.5,  gears: 4, cut: 280,  cutS: 440,  vol: 0.036, turbo: 0.0,   tBase: 500,  tSpan: 0,    noise: 0.014, pop: false, mgukRegen: false, drive: true, revBeep: true },
+        'Desert Buggy':       { w1: 'sawtooth', w2: 'square',   w3: 'sawtooth', base: 74,  span: 185, subM: 0.5,  h3M: 2.0,  gears: 5, cut: 580,  cutS: 1050, vol: 0.036, turbo: 0.008, tBase: 860,  tSpan: 1200, noise: 0.013, pop: true,  mgukRegen: false, drive: true },
+        'Dubai Sky-Taxi':     { w1: 'sine',     w2: 'triangle', w3: 'sine',     base: 195, span: 210, subM: 2.0,  h3M: 1.5,  gears: 1, cut: 780,  cutS: 1100, vol: 0.022, turbo: 0.006, tBase: 1400, tSpan: 900,  noise: 0.004, pop: false, mgukRegen: false, drive: false },
+        'Riverfront Buggy':   { w1: 'sine',     w2: 'triangle', w3: 'sine',     base: 185, span: 210, subM: 2.0,  h3M: 1.5,  gears: 1, cut: 880,  cutS: 920,  vol: 0.018, turbo: 0.0,   tBase: 900,  tSpan: 0,    noise: 0.002, pop: false, mgukRegen: false, drive: false },
+        'Dubai Taxi':         { w1: 'sawtooth', w2: 'triangle', w3: 'sine',     base: 48,  span: 138, subM: 0.5,  h3M: 1.5,  gears: 5, cut: 410,  cutS: 800,  vol: 0.031, turbo: 0.0,   tBase: 600,  tSpan: 0,    noise: 0.006, pop: false, mgukRegen: false, drive: false }
+      };
+      return P[type] || { w1: 'sawtooth', w2: 'triangle', w3: 'sine', base: 48, span: 115, subM: 0.5, h3M: 1.5, gears: 4, cut: 360, cutS: 680, vol: 0.034, turbo: 0.0, tBase: 600, tSpan: 0, noise: 0.007, pop: false, mgukRegen: false, drive: false };
+    },
+
+    // Realistic Continuous Multi-Harmonic Engine + Exhaust + Turbo Synthesizer!
     startEngine(type) {
       try {
         const c = this.ensure();
         if (!c) return;
         this.stopEngine();
 
+        const prof = this.getEngineProfile(type);
         const osc = c.createOscillator();
         const sub = c.createOscillator();
+        const harm = c.createOscillator();
+        const hGain = c.createGain();
         const filter = c.createBiquadFilter();
         const gain = c.createGain();
 
+        osc.type = prof.w1; osc.frequency.value = prof.base;
+        sub.type = prof.w2; sub.frequency.value = prof.base * prof.subM;
+        harm.type = prof.w3; harm.frequency.value = prof.base * prof.h3M;
+        hGain.gain.value = 0.28;
+
         filter.type = 'lowpass';
-
-        if (type === 'Scooter') {
-          osc.type = 'triangle';
-          sub.type = 'sawtooth';
-          osc.frequency.value = 68;
-          sub.frequency.value = 136;
-          filter.frequency.value = 420;
-        } else if (type === 'KTR Turbo Rixa') {
-          osc.type = 'sawtooth';
-          sub.type = 'triangle';
-          osc.frequency.value = 62;
-          sub.frequency.value = 31;
-          filter.frequency.value = 480;
-        } else if (type === 'Auto-Rickshaw') {
-          osc.type = 'sawtooth';
-          sub.type = 'square';
-          osc.frequency.value = 44;
-          sub.frequency.value = 22;
-          filter.frequency.value = 290;
-        } else if (type === 'F1 Car') {
-          osc.type = 'sawtooth'; sub.type = 'triangle'; osc.frequency.value = 168; sub.frequency.value = 336; filter.frequency.value = 1850;
-        } else if (type === 'Porsche 911' || type === 'Ferrari') {
-          osc.type = 'sawtooth'; sub.type = 'triangle'; osc.frequency.value = 112; sub.frequency.value = 224; filter.frequency.value = 1180;
-        } else if (type === 'Lamborghini' || type === 'Bugatti' || type === 'McLaren') {
-          osc.type = 'sawtooth'; sub.type = 'sawtooth'; osc.frequency.value = 96; sub.frequency.value = 192; filter.frequency.value = 1280;
-        } else if (type === 'Rolls-Royce') {
-          osc.type = 'sine'; sub.type = 'triangle'; osc.frequency.value = 54; sub.frequency.value = 108; filter.frequency.value = 310;
-        } else if (type === 'Go-Kart') {
-          osc.type = 'sawtooth'; sub.type = 'square'; osc.frequency.value = 112; sub.frequency.value = 224; filter.frequency.value = 820;
-        } else if (type === 'Dubai Sky-Taxi') {
-          osc.type = 'sine'; sub.type = 'triangle'; osc.frequency.value = 195; sub.frequency.value = 390; filter.frequency.value = 780;
-        } else if (type === 'Helicopter') {
-          osc.type = 'triangle'; sub.type = 'sine'; osc.frequency.value = 64; sub.frequency.value = 32; filter.frequency.value = 320;
-        } else if (type === 'Superbike') {
-          osc.type = 'sawtooth';
-          sub.type = 'triangle';
-          osc.frequency.value = 92;
-          sub.frequency.value = 184;
-          filter.frequency.value = 640;
-        } else if (type === 'Jet Ski') {
-          osc.type = 'sawtooth';
-          sub.type = 'triangle';
-          osc.frequency.value = 105;
-          sub.frequency.value = 210;
-          filter.frequency.value = 720;
-        } else if (type === 'Riverfront Buggy') {
-          osc.type = 'sine';
-          sub.type = 'triangle';
-          osc.frequency.value = 180;
-          sub.frequency.value = 360;
-          filter.frequency.value = 900;
-        } else if (type === 'River Cruise') {
-          osc.type = 'triangle';
-          sub.type = 'sine';
-          osc.frequency.value = 46;
-          sub.frequency.value = 23;
-          filter.frequency.value = 280;
-        } else if (type === 'Speedboat') {
-          osc.type = 'sawtooth';
-          sub.type = 'sine';
-          osc.frequency.value = 56;
-          sub.frequency.value = 28;
-          filter.frequency.value = 410;
-        } else if (type === 'Express Train') {
-          osc.type = 'sine';
-          sub.type = 'triangle';
-          osc.frequency.value = 54;
-          sub.frequency.value = 108;
-          filter.frequency.value = 260;
-        } else if (type === 'Luxury SUV') {
-          osc.type = 'sawtooth'; sub.type = 'sine'; osc.frequency.value = 38; sub.frequency.value = 19; filter.frequency.value = 290;
-        } else if (type === 'Desert Buggy') {
-          osc.type = 'sawtooth'; sub.type = 'square'; osc.frequency.value = 78; sub.frequency.value = 156; filter.frequency.value = 640;
-        } else if (type === 'Police Interceptor' || type === 'Dubai Super Patrol' || type === 'Hypercar' || type === 'Sports Car' || type === 'Dubai Taxi') {
-          osc.type = 'sawtooth';
-          sub.type = 'sawtooth';
-          osc.frequency.value = 52;
-          sub.frequency.value = 26;
-          filter.frequency.value = 380;
-        } else {
-          osc.type = 'sawtooth';
-          sub.type = 'triangle';
-          osc.frequency.value = 48;
-          sub.frequency.value = 24;
-          filter.frequency.value = 320;
-        }
-
+        filter.Q.value = 2.2;
+        filter.frequency.value = prof.cut;
         gain.gain.value = 0.001;
+
         osc.connect(filter);
         sub.connect(filter);
-        filter.connect(gain);
+        harm.connect(hGain); hGain.connect(filter);
+
+        // Filtered Exhaust Rumble Noise Layer (authentic combustion texture!)
+        let noiseSrc = null, noiseGain = null;
+        if (prof.noise > 0) {
+          const nLen = Math.floor(c.sampleRate * 1.0);
+          const nBuf = c.createBuffer(1, nLen, c.sampleRate);
+          const nData = nBuf.getChannelData(0);
+          for (let i = 0; i < nLen; i++) nData[i] = Math.random() * 2 - 1;
+          noiseSrc = c.createBufferSource(); noiseSrc.buffer = nBuf; noiseSrc.loop = true;
+          const nBp = c.createBiquadFilter(); nBp.type = 'bandpass'; nBp.frequency.value = 180; nBp.Q.value = 1.1;
+          noiseGain = c.createGain(); noiseGain.gain.value = 0.001;
+          noiseSrc.connect(nBp); nBp.connect(noiseGain); noiseGain.connect(filter);
+          noiseSrc.start();
+        }
+
+        // High-Frequency Turbo / MGU-K Spool Whistle Oscillator!
+        let turboOsc = null, turboGain = null;
+        if (prof.turbo > 0) {
+          turboOsc = c.createOscillator(); turboOsc.type = 'sine'; turboOsc.frequency.value = prof.tBase;
+          turboGain = c.createGain(); turboGain.gain.value = 0.0001;
+          turboOsc.connect(turboGain); turboGain.connect(this.getOut());
+          turboOsc.start();
+        }
+
+        let shaper = null;
+        if (prof.drive && c.createWaveShaper) {
+          shaper = c.createWaveShaper();
+          shaper.curve = this.getEngineShaperCurve();
+          shaper.oversample = 'none';
+          filter.connect(shaper);
+          shaper.connect(gain);
+        } else {
+          filter.connect(gain);
+        }
         gain.connect(this.getOut());
-        osc.start();
-        sub.start();
+        osc.start(); sub.start(); harm.start();
 
         this.engineOsc = osc;
         this.engineSub = sub;
+        this.engineHarm = harm;
+        this.engineShaper = shaper;
+        this.engineTurbo = turboOsc;
+        this.engineTurboGain = turboGain;
+        this.engineNoise = noiseSrc;
+        this.engineNoiseGain = noiseGain;
         this.engineFilter = filter;
         this.engineGain = gain;
         this.engineType = type;
+        this._lastGear = 1;
+        this._wasThrottle = false;
+        this._revBeepAccum = 0;
       } catch (e) {}
     },
 
-    updateEngine(speedRatio, throttle, nitro) {
+    // Crisp Exhaust Backfire Pop / Turbo Blow-Off Hiss on Gear Upshifts & Throttle Lift!
+    exhaustPop(isTurbo = false) {
+      if (this.muted || !this.ctx) return;
+      try {
+        const c = this.ctx, now = c.currentTime;
+        const dur = isTurbo ? 0.14 : 0.09;
+        const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * (isTurbo ? 0.045 : 0.018)));
+        const src = c.createBufferSource(); src.buffer = buf;
+        const f = c.createBiquadFilter();
+        f.type = isTurbo ? 'highpass' : 'bandpass';
+        f.frequency.value = isTurbo ? 2400 : 280;
+        const g = c.createGain();
+        g.gain.setValueAtTime(isTurbo ? 0.045 : 0.085, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(f); f.connect(g); g.connect(this.getOut());
+        src.start(now); src.stop(now + dur + 0.01);
+      } catch (_) {}
+    },
+
+    updateEngine(speedRatio, throttle, nitro, reversing = false, braking = false) {
       if (!this.engineOsc || !this.ctx) return;
       try {
         const now = this.ctx.currentTime;
-        const r = Math.max(0, Math.min(1.4, speedRatio));
-        const boost = nitro ? 1.28 : 1.0;
+        const r = Math.max(0, Math.min(1.45, speedRatio));
+        const boost = nitro ? 1.16 : 1.0;
         const t = this.engineType;
-        let baseFreq = 52, span = 120, vol = 0.036, cut = 380;
+        const prof = this.getEngineProfile(t);
 
-        if (t === 'F1 Car') {
-          // Authentic 8-speed sequential F1 gearbox RPM sawtooth curve (revs 9,500 -> 15,000 RPM per gear!)
-          const gearCount = 8;
-          const gFloat = Math.max(0, Math.min(gearCount - 0.01, r * (gearCount - 0.4)));
-          const gIdx = Math.floor(gFloat);
-          const inGear = gFloat - gIdx;
-          const gearRpmFrac = Math.min(1.0, 0.38 + inGear * 0.62 + (gIdx / gearCount) * 0.18);
-          baseFreq = 162;
-          span = 390 * gearRpmFrac / Math.max(0.18, r || 0.18);
-          const f1Freq = (162 + gearRpmFrac * 410) * (nitro ? 1.12 : 1.0);
-          const f1Vol = (throttle ? 0.042 : 0.018) * (nitro ? 1.18 : 1.0);
-          this.engineOsc.frequency.setTargetAtTime(f1Freq, now, 0.03);
-          this.engineSub.frequency.setTargetAtTime(f1Freq * 2.0, now, 0.03);
-          this.engineFilter.frequency.setTargetAtTime(1400 + gearRpmFrac * 2400, now, 0.04);
-          this.engineGain.gain.setTargetAtTime(f1Vol, now, 0.05);
-          return;
-        } else if (t === 'Porsche 911' || t === 'Ferrari' || t === 'Lamborghini' || t === 'Bugatti' || t === 'McLaren') {
-          baseFreq = (t === 'Porsche 911' || t === 'Ferrari') ? 108 : 92;
-          span = 315; vol = 0.038; cut = 950 + r * 1850;
-        } else if (t === 'Rolls-Royce') {
-          baseFreq = 52; span = 88; vol = 0.018; cut = 280 + r * 360;
-        } else if (t === 'Scooter') {
-          baseFreq = 68; span = 145; vol = 0.026; cut = 460 + r * 620;
-        } else if (t === 'KTR Turbo Rixa') {
-          baseFreq = 60; span = 148; vol = 0.034; cut = 460 + r * 860;
-        } else if (t === 'Auto-Rickshaw') {
-          baseFreq = 42; span = 78; vol = 0.032; cut = 280 + r * 420;
-        } else if (t === 'Superbike') {
-          baseFreq = 95; span = 290; vol = 0.034; cut = 680 + r * 1400;
-        } else if (t === 'Jet Ski') {
-          baseFreq = 108; span = 240; vol = 0.030; cut = 760 + r * 1150;
-        } else if (t === 'Riverfront Buggy') {
-          baseFreq = 190; span = 220; vol = 0.016; cut = 900 + r * 950;
-        } else if (t === 'River Cruise') {
-          baseFreq = 44; span = 72; vol = 0.036; cut = 260 + r * 420;
-        } else if (t === 'Speedboat') {
-          baseFreq = 54; span = 150; vol = 0.038; cut = 420 + r * 860;
-        } else if (t === 'Express Train') {
-          baseFreq = 50; span = 90; vol = 0.038; cut = 260 + r * 450;
-        } else if (t === 'Hypercar') {
-          baseFreq = 62; span = 220; vol = 0.04; cut = 520 + r * 1200;
-        } else if (t === 'Luxury SUV') {
-          baseFreq = 36; span = 115; vol = 0.042; cut = 300 + r * 640;
-        } else if (t === 'Desert Buggy') {
-          baseFreq = 78; span = 180; vol = 0.034; cut = 580 + r * 980;
-        } else if (t === 'Police Interceptor' || t === 'Dubai Super Patrol' || t === 'Sports Car' || t === 'Dubai Taxi') {
-          baseFreq = 50; span = 165; vol = 0.038; cut = 420 + r * 920;
+        // Realistic Discrete Gearbox RPM Sawtooth + Idle Lope + Rev-Matched Downshift Blip!
+        const gears = prof.gears || 5;
+        let curGear = 1, rpmFrac = r;
+        if (gears > 1) {
+          const gFloat = Math.max(0, Math.min(gears - 0.01, r * (gears - 0.35)));
+          curGear = Math.floor(gFloat) + 1;
+          const inGear = gFloat - Math.floor(gFloat);
+          rpmFrac = Math.min(1.06, 0.24 + inGear * 0.72 + ((curGear - 1) / gears) * 0.16);
         } else {
-          baseFreq = 44; span = 88; vol = 0.03; cut = 320 + r * 480;
+          rpmFrac = Math.min(1.1, 0.18 + r * 0.85);
+        }
+        const idleLope = r < 0.03 ? (Math.sin(now * 28) * 0.018) : 0;
+        if (r < 0.03) rpmFrac = (throttle ? 0.28 : 0.08) + idleLope;
+
+        // Trigger authentic exhaust bark/pop on upshifts, rev-matched downshift blip under braking, & throttle lift!
+        let downshiftBlip = 1.0;
+        if (prof.pop && curGear > this._lastGear && throttle && r > 0.20) {
+          this.exhaustPop(prof.turbo > 0.010);
+        } else if (prof.pop && curGear < this._lastGear && (braking || !throttle) && r > 0.18) {
+          downshiftBlip = 1.14;
+          this.exhaustPop(false);
+        } else if (prof.pop && this._wasThrottle && !throttle && r > 0.48) {
+          this.exhaustPop(prof.turbo > 0.010);
+        }
+        this._lastGear = curGear;
+        this._wasThrottle = !!throttle;
+
+        const freq = (prof.base + rpmFrac * prof.span) * boost * downshiftBlip;
+        const cut = (prof.cut + rpmFrac * prof.cutS) * boost;
+        const harvestingNow = !!(prof.mgukRegen && (braking || !throttle) && r > 0.14);
+        const vol = prof.vol * (throttle ? (nitro ? 1.28 : 1.12) : (harvestingNow ? 0.74 : 0.52)) + r * 0.012;
+
+        this.engineOsc.frequency.setTargetAtTime(freq, now, 0.032);
+        this.engineSub.frequency.setTargetAtTime(freq * prof.subM, now, 0.032);
+        if (this.engineHarm) this.engineHarm.frequency.setTargetAtTime(freq * prof.h3M, now, 0.036);
+        this.engineFilter.frequency.setTargetAtTime(Math.min(5800, cut), now, 0.042);
+        this.engineGain.gain.setTargetAtTime(vol, now, 0.050);
+
+        if (this.engineNoiseGain) {
+          this.engineNoiseGain.gain.setTargetAtTime(prof.noise * (throttle ? (0.85 + rpmFrac) : 0.28), now, 0.055);
+        }
+        if (this.engineTurbo && this.engineTurboGain) {
+          const tSpan = prof.tSpan || 1450;
+          // 2026 F1 / SF90 MGU-K Hybrid Whine sings under BOTH full-throttle boost AND braking energy harvesting!
+          const tFreq = harvestingNow
+            ? (prof.tBase * 1.15 + r * tSpan * 0.92)
+            : (prof.tBase + rpmFrac * tSpan * boost);
+          this.engineTurbo.frequency.setTargetAtTime(tFreq, now, 0.05);
+          const tVol = (throttle && r > 0.14)
+            ? prof.turbo * Math.min(1.35, rpmFrac * boost)
+            : (harvestingNow ? prof.turbo * 0.85 * Math.min(1.0, r * 1.4) : 0.0001);
+          this.engineTurboGain.gain.setTargetAtTime(tVol, now, 0.065);
         }
 
-        // Simulated 4-gear shift pitch sawtooth for cars/bikes
-        const gearSaw = (t === 'Scooter' || t === 'Express Train') ? r : ((r * 3.2) % 1) * 0.55 + r * 0.5;
-        const freq = (baseFreq + gearSaw * span) * boost;
-        const subMult = (t === 'Scooter' || t === 'Superbike') ? 2.0 : 0.5;
-
-        this.engineOsc.frequency.setTargetAtTime(freq, now, 0.06);
-        this.engineSub.frequency.setTargetAtTime(freq * subMult, now, 0.06);
-        this.engineFilter.frequency.setTargetAtTime(cut * boost, now, 0.07);
-        this.engineGain.gain.setTargetAtTime(vol * (throttle ? 1.15 : 0.65) + r * 0.014, now, 0.08);
+        // Authentic Reverse Warning Beep for AMTS Bus & Cargo Tempo!
+        if (prof.revBeep && reversing && r > 0.02) {
+          this._revBeepAccum = (this._revBeepAccum || 0) + 0.016;
+          if (this._revBeepAccum >= 0.55) {
+            this._revBeepAccum = 0;
+            const bo = this.ctx.createOscillator(), bg = this.ctx.createGain();
+            bo.type = 'square'; bo.frequency.value = 1120;
+            bg.gain.setValueAtTime(0.035, now); bg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            bo.connect(bg); bg.connect(this.getOut()); bo.start(now); bo.stop(now + 0.18);
+          }
+        }
       } catch (e) {}
+    },
+
+    // Live Continuous Tire Screech Synthesizer while Drifting!
+    setDriftScreech(intensity) {
+      try {
+        if (intensity <= 0.02 || this.muted) {
+          if (this._driftGain && this.ctx) {
+            this._driftGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+          }
+          return;
+        }
+        const c = this.ensure();
+        if (!c) return;
+        if (!this._driftNoise) {
+          const len = Math.floor(c.sampleRate * 1.2);
+          const buf = c.createBuffer(1, len, c.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+          const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1480; bp.Q.value = 6.5;
+          const g = c.createGain(); g.gain.value = 0.0001;
+          src.connect(bp); bp.connect(g); g.connect(this.getOut());
+          src.start();
+          this._driftNoise = src;
+          this._driftGain = g;
+        }
+        this._driftGain.gain.setTargetAtTime(Math.min(0.055, intensity * 0.05), c.currentTime, 0.04);
+      } catch (_) {}
     },
 
     stopEngine() {
       try {
         if (this.engineOsc) { this.engineOsc.stop(); this.engineOsc.disconnect(); }
         if (this.engineSub) { this.engineSub.stop(); this.engineSub.disconnect(); }
+        if (this.engineHarm) { this.engineHarm.stop(); this.engineHarm.disconnect(); }
+        if (this.engineShaper) this.engineShaper.disconnect();
+        if (this.engineTurbo) { this.engineTurbo.stop(); this.engineTurbo.disconnect(); }
+        if (this.engineTurboGain) this.engineTurboGain.disconnect();
+        if (this.engineNoise) { this.engineNoise.stop(); this.engineNoise.disconnect(); }
+        if (this.engineNoiseGain) this.engineNoiseGain.disconnect();
         if (this.engineFilter) this.engineFilter.disconnect();
         if (this.engineGain) this.engineGain.disconnect();
+        this.setDriftScreech(0);
       } catch (e) {}
       this.engineOsc = null;
       this.engineSub = null;
+      this.engineHarm = null;
+      this.engineShaper = null;
+      this.engineTurbo = null;
+      this.engineTurboGain = null;
+      this.engineNoise = null;
+      this.engineNoiseGain = null;
       this.engineFilter = null;
       this.engineGain = null;
       this.engineType = null;

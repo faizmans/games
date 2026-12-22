@@ -782,7 +782,8 @@ window.KALUPUR = window.KALUPUR || {};
       }
 
       target._ambClaimed = true;
-      target.deadTimer = Math.max(target.deadTimer || 0, 90); // Keep patient alive/present until ambulance rescues them!
+      target.deadTimer = Math.max(target.deadTimer || 0, 120); // Keep patient present until ambulance rescues them!
+      if (!target.isDead) target.knockdownTimer = Math.max(target.knockdownTimer || 0, 45);
       amb.targetPatient = target;
       amb.state = 'dispatch';
       amb.sirenActive = true;
@@ -987,11 +988,21 @@ window.KALUPUR = window.KALUPUR || {};
       }
 
       amb.tripTimer = (amb.tripTimer || 0) + dt;
-      // 34s emergency failsafe: if blocked by extreme traffic pileup, complete curbside arrival cleanly!
-      if (amb.tripTimer > 34.0 && distGoal < 18.0) {
-        amb.vel.set(0, 0, 0);
-        amb.tripTimer = 0;
-        return true;
+      // Emergency Rescue Guarantee: if jammed by traffic/narrow pol alley after 20s, glide smoothly to curbside!
+      if (amb.tripTimer > 20.0) {
+        if (distGoal < 26.0) {
+          const angG = Math.atan2(goalX - amb.position.x, goalZ - amb.position.z);
+          amb.position.x = goalX - Math.sin(angG) * Math.max(2.6, stopDist - 1.2);
+          amb.position.z = goalZ - Math.cos(angG) * Math.max(2.6, stopDist - 1.2);
+          amb.rotationY = angG;
+          amb.vel.set(0, 0, 0);
+          amb.tripTimer = 0;
+          return true;
+        } else if (amb.tripTimer > 32.0) {
+          // Teleport onto nearest clear road near incident if completely gridlocked across town!
+          const gSnap = (rg && rg.ready) ? rg.projectToRoad(goalX, goalZ, -1) : null;
+          if (gSnap) { amb.position.set(gSnap.x, 0.125, gSnap.z); amb.vel.set(0, 0, 0); amb.tripTimer = 10.0; }
+        }
       }
 
       let navX = goalX, navZ = goalZ;
@@ -1178,13 +1189,13 @@ window.KALUPUR = window.KALUPUR || {};
         let wantDoorsOpen = false;
         if (amb.state === 'dispatch') {
           const p = amb.targetPatient;
-          if (!p || (!p.isDead && p.knockdownTimer <= 0)) {
-            if (p) p._ambClaimed = false;
+          if (!p) {
             amb.targetPatient = null;
             amb.state = 'returning';
           } else {
-            p.deadTimer = Math.max(p.deadTimer || 0, 60);
-            const arrived = this.driveAmbulanceToward(dt, p.pos.x, p.pos.z, 6.0);
+            p.deadTimer = Math.max(p.deadTimer || 0, 90);
+            if (!p.isDead) p.knockdownTimer = Math.max(p.knockdownTimer || 0, 12);
+            const arrived = this.driveAmbulanceToward(dt, p.pos.x, p.pos.z, 6.2);
             if (arrived) {
               amb.state = 'loading';
               amb.stateTimer = 2.4;
@@ -1351,6 +1362,10 @@ window.KALUPUR = window.KALUPUR || {};
             p._ambClaimed = false;
             p.pos.set(DOOR_OUT.x, 0.125, DOOR_OUT.z);
             p.rig.root.position.copy(p.pos);
+            p.isDead = false; p.hp = 100; p.knockdownTimer = 0; p.deadTimer = 0;
+            if (K.UI && Math.hypot(K.Player.position.x - CLINIC_X, K.Player.position.z - CLINIC_Z) < 42) {
+              K.UI.showToast('Patient revived & walking out of FM / MF Hospital healthy!');
+            }
             if (p.isShopper) {
               // Discharged bakery shoppers stroll cleanly away down Kalupur street instead of clipping back through walls!
               p.state = 'leave';

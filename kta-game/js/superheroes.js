@@ -176,55 +176,125 @@ window.KALUPUR = window.KALUPUR || {};
 
     // Hero-Specific Signature Props, Emblems & Armor Details
     if (hero.id === 'max_verstappen') {
-      // 2026 Oracle Red Bull Racing Race Suit + White/Blue/Red/Gold Max Verstappen #3 Helmet!
-      const suitBlue = new THREE.MeshStandardMaterial({ color: 0x0E296B, roughness: 0.34, metalness: 0.25 });
-      const suitRed = new THREE.MeshStandardMaterial({ color: 0xE11D48, roughness: 0.32 });
-      const suitYel = new THREE.MeshStandardMaterial({ color: 0xFACC15, roughness: 0.30 });
-      const helmWhite = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.14, metalness: 0.45 });
-      const visorGold = new THREE.MeshStandardMaterial({ color: 0xF59E0B, roughness: 0.08, metalness: 0.94, envMapIntensity: 1.6 });
-      const carbonH = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.35, metalness: 0.65 });
+      // Authentic 2026 Oracle Red Bull Racing Fireproof Suit + Sculpted Max Verstappen #3 Dutch Lion Helmet!
+      const suitBlue = new THREE.MeshStandardMaterial({ color: 0x10307E, roughness: 0.26, metalness: 0.34, envMapIntensity: 1.45 });
+      const suitRed = new THREE.MeshStandardMaterial({ color: 0xE11D48, roughness: 0.28, metalness: 0.25 });
+      const suitYel = new THREE.MeshStandardMaterial({ color: 0xFACC15, roughness: 0.24, metalness: 0.45 });
+      const helmWhite = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.10, metalness: 0.55, envMapIntensity: 1.65 });
+      const visorIridescent = new THREE.MeshStandardMaterial({ color: 0xFF8C1A, roughness: 0.05, metalness: 0.96, envMapIntensity: 1.85 });
+      const carbonH = new THREE.MeshStandardMaterial({ color: 0x101218, roughness: 0.30, metalness: 0.72 });
+      const gloveMat = new THREE.MeshStandardMaterial({ color: 0x0B1A44, roughness: 0.45 });
+      const bootMat = new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.38 });
 
-      // Red Bull Racing side torso piping & yellow shoulder flashes
+      // Red Bull Racing side torso piping, yellow shoulder flashes & Mobil 1 sleeve cuffs
       [-0.21, 0.21].forEach((sx) => {
-        const pipe = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.46, 0.14), suitRed);
+        const pipe = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.48, 0.145), suitRed);
         pipe.position.set(sx, 1.28, 0); body.add(pipe);
-        const shFlash = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.04, 0.16), suitYel);
+        const shFlash = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.042, 0.165), suitYel);
         shFlash.position.set(sx * 1.15, 1.54, 0); body.add(shFlash);
       });
+      // Fireproof Racing Belt + Harness Shoulder Straps
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.075, 0.26), suitRed);
+      belt.position.set(0, 1.03, 0); body.add(belt);
 
-      // Chest & Back Red Bull Racing #3 Print
-      const chestTex = K.Textures.makeCanvasTexture(128, 128, (ctx, W, H) => {
-        ctx.fillStyle = '#0E296B'; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = '#FACC15';
-        ctx.beginPath(); ctx.arc(W / 2, 34, 18, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#E11D48'; ctx.fillRect(14, 30, W - 28, 10);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = '800 50px "Space Grotesk", sans-serif';
+      // High-Detail 2026 Oracle Red Bull Ford #3 Chest & Back Suit Graphics!
+      const chestTex = K.Textures.makeCanvasTexture(192, 192, (ctx, W, H) => {
+        const gr = ctx.createLinearGradient(0, 0, W, H);
+        gr.addColorStop(0, '#123488'); gr.addColorStop(1, '#091536');
+        ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+        // Subtle 2026 jacquard diagonal weave
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 2;
+        for (let d = -H; d < W; d += 14) { ctx.beginPath(); ctx.moveTo(d, H); ctx.lineTo(d + H, 0); ctx.stroke(); }
+        // ORACLE Chest Script
+        ctx.fillStyle = '#E11D48'; ctx.fillRect(18, 12, W - 36, 26);
+        ctx.fillStyle = '#FFFFFF'; ctx.font = '800 18px "Space Grotesk", sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('3', W / 2, 86);
-      }, 'max_verstappen_suit_3');
-      const chestBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.26), new THREE.MeshBasicMaterial({ map: chestTex }));
-      chestBadge.position.set(0, 1.37, 0.175); body.add(chestBadge);
+        ctx.fillText('ORACLE', W / 2, 25);
+        // Yellow Sun + Red Bull Slash
+        ctx.fillStyle = '#FACC15';
+        ctx.beginPath(); ctx.arc(W / 2, 72, 24, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#E11D48'; ctx.fillRect(26, 66, W - 52, 12);
+        // Driver #3 + Red Bull Ford
+        ctx.fillStyle = '#FFFFFF'; ctx.font = '800 54px "Space Grotesk", sans-serif';
+        ctx.fillText('3', W / 2, 134);
+        ctx.fillStyle = '#38BDF8'; ctx.font = '700 13px "JetBrains Mono", monospace';
+        ctx.fillText('RED BULL FORD', W / 2, 174);
+      }, 'max_verstappen_2026_suit');
+      const chestBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.34), new THREE.MeshBasicMaterial({ map: chestTex }));
+      chestBadge.position.set(0, 1.33, 0.176); body.add(chestBadge);
       const backBadge = chestBadge.clone();
-      backBadge.position.set(0, 1.37, -0.175); backBadge.rotation.y = Math.PI; body.add(backBadge);
+      backBadge.position.set(0, 1.33, -0.176); backBadge.rotation.y = Math.PI; body.add(backBadge);
 
-      // Carbon HANS Device Collar around neck
-      const hans = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.028, 8, 14), carbonH);
+      // Alpinestars Nomex Racing Gloves & High-Top F1 Racing Boots!
+      [rig.leftArm.elbow, rig.rightArm.elbow].forEach((elb) => {
+        const glove = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.125, 0.056), gloveMat);
+        glove.position.set(0, -0.255, 0);
+        const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.070, 0.025, 0.060), suitRed);
+        cuff.position.set(0, -0.195, 0);
+        elb.add(glove, cuff);
+      });
+      [rig.leftLeg.ankle, rig.rightLeg.ankle].forEach((ank) => {
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.095, 0.24), bootMat);
+        boot.position.set(0, 0.01, 0.04);
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.122, 0.024, 0.09), suitRed);
+        strap.position.set(0, 0.04, 0.06);
+        ank.add(boot, strap);
+      });
+
+      // Carbon HANS Device Collar + Shoulder Tether Yoke
+      const hans = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.030, 8, 16), carbonH);
       hans.rotation.x = Math.PI / 2 + 0.15; hans.position.set(0, 1.56, 0.01); body.add(hans);
+      [-0.10, 0.10].forEach((hx) => {
+        const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.14, 0.03), carbonH);
+        yoke.position.set(hx, 1.49, 0.155); body.add(yoke);
+      });
 
-      // Authentic Sculpted Max Verstappen 2026 Racing Helmet (White Shell + Red/Blue Geometric Sides + Gold Lion Crown + Gold Visor!)
-      const hShell = new THREE.Mesh(new THREE.SphereGeometry(0.152, 16, 14), helmWhite);
-      hShell.scale.set(0.98, 1.02, 1.12); hShell.position.set(0, 0.02, 0.005); hShell.castShadow = true; rig.headGrp.add(hShell);
-      const chinBar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.095, 0.14), suitBlue);
-      chinBar.position.set(0, -0.055, 0.095); rig.headGrp.add(chinBar);
-      const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.148, 0.088, 16, 1, true, -Math.PI * 0.36, Math.PI * 0.72), visorGold);
-      visor.position.set(0, 0.022, 0.028); rig.headGrp.add(visor);
-      const visorStrip = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.024, 0.03), suitRed);
-      visorStrip.position.set(0, 0.072, 0.148); rig.headGrp.add(visorStrip);
-      const lionCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.022, 12), suitYel);
-      lionCrown.position.set(0, 0.168, 0.0); rig.headGrp.add(lionCrown);
-      const rearSpoiler = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.04, 0.07), suitRed);
-      rearSpoiler.position.set(0, 0.06, -0.155); rearSpoiler.rotation.x = 0.25; rig.headGrp.add(rearSpoiler);
+      // Authentic Sculpted Schuberth SF4 Max Verstappen 2026 Racing Helmet!
+      const lionCrownTex = K.Textures.makeCanvasTexture(128, 128, (ctx, W, H) => {
+        ctx.fillStyle = '#F8FAFC'; ctx.fillRect(0, 0, W, H);
+        // Sculpted Dutch Lion Crest in Metallic Gold & Crimson
+        ctx.fillStyle = '#FACC15';
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, 46, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#E11D48'; ctx.lineWidth = 6; ctx.stroke();
+        ctx.fillStyle = '#0E296B';
+        ctx.beginPath();
+        ctx.moveTo(W * 0.30, H * 0.34); ctx.lineTo(W * 0.50, H * 0.20); ctx.lineTo(W * 0.70, H * 0.34);
+        ctx.lineTo(W * 0.64, H * 0.74); ctx.lineTo(W * 0.50, H * 0.84); ctx.lineTo(W * 0.36, H * 0.74);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#FACC15'; ctx.font = '800 32px "Space Grotesk", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('MV3', W / 2, H * 0.54);
+      }, 'max_lion_crown_2026');
+
+      const cheekTex = K.Textures.makeCanvasTexture(96, 64, (ctx, W, H) => {
+        ctx.fillStyle = '#F8FAFC'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#10307E';
+        ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(W, H * 0.2); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(W * 0.45, H * 0.48, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#E11D48'; ctx.fillRect(10, H * 0.42, W - 20, 10);
+      }, 'max_cheek_rb');
+
+      const hShell = new THREE.Mesh(new THREE.SphereGeometry(0.156, 18, 16), helmWhite);
+      hShell.scale.set(0.98, 1.03, 1.14); hShell.position.set(0, 0.022, 0.005); hShell.castShadow = true; rig.headGrp.add(hShell);
+      const chinBar = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.095, 0.14), suitBlue);
+      chinBar.position.set(0, -0.056, 0.102); rig.headGrp.add(chinBar);
+      const chinLip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.05), carbonH);
+      chinLip.position.set(0, -0.098, 0.148); rig.headGrp.add(chinLip);
+      const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.088, 18, 1, true, -Math.PI * 0.37, Math.PI * 0.74), visorIridescent);
+      visor.position.set(0, 0.024, 0.030); rig.headGrp.add(visor);
+      const visorStrip = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.026, 0.032), suitRed);
+      visorStrip.position.set(0, 0.074, 0.152); rig.headGrp.add(visorStrip);
+      // 3D Top Dutch Lion Crest Disc + Side Cheek Graphics + Rear Aero Diffuser Winglet + 4-Star Gold Plate!
+      const lionDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.098, 0.018, 16), [suitYel, new THREE.MeshBasicMaterial({ map: lionCrownTex }), suitYel]);
+      lionDisc.position.set(0, 0.172, -0.005); rig.headGrp.add(lionDisc);
+      [-0.148, 0.148].forEach((cx) => {
+        const ch = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.09), new THREE.MeshBasicMaterial({ map: cheekTex }));
+        ch.position.set(cx, -0.015, 0.01); ch.rotation.y = cx > 0 ? Math.PI / 2 : -Math.PI / 2; rig.headGrp.add(ch);
+      });
+      const rearSpoiler = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.036, 0.08), suitRed);
+      rearSpoiler.position.set(0, 0.062, -0.162); rearSpoiler.rotation.x = 0.28; rig.headGrp.add(rearSpoiler);
+      const starsPlate = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.024, 0.015), suitYel);
+      starsPlate.position.set(0, -0.02, -0.172); rig.headGrp.add(starsPlate);
     } else if (hero.id === 'ironman') {
       const arc = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 12), new THREE.MeshBasicMaterial({ color: 0x38BDF8 }));
       arc.rotation.x = Math.PI / 2; arc.position.set(0, 1.34, 0.17); body.add(arc);
@@ -594,8 +664,11 @@ window.KALUPUR = window.KALUPUR || {};
         }
         if (f1) f1.ersBattery = 100;
         this.spawnPulseRing(new THREE.Vector3(tmp.x, gi.y, tmp.z), 0xE11D48, 6.5);
-        if (K.AudioFX) K.AudioFX.missionComplete();
-        K.UI.showToast('Max Verstappen: Red Bull RB22 #3 ready with 100% ERS! Press E / RIDE!');
+        if (K.AudioFX) {
+          if (K.AudioFX.exhaustPop) K.AudioFX.exhaustPop(false);
+          K.AudioFX.missionComplete();
+        }
+        K.UI.showToast('Max Verstappen: 2026 Red Bull Ford RB22 #3 ready (100% 350kW ERS)! Press E / RIDE!');
         return;
       }
 

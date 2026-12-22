@@ -271,8 +271,8 @@ window.KALUPUR = window.KALUPUR || {};
       timeLimit: 150,
       reward: 950,
       steps: [
-        { label: 'Ride the Burj Khalifa Sky-Deck Lift [T]', x: 56, z: 4, radius: 14 },
-        { label: 'Touch down at Palm Jumeirah Crescent Arch', x: -285, z: -10, radius: 22 }
+        { label: 'Ride the Burj Khalifa Sky-Deck Lift [T]', x: 58, z: 4, radius: 16 },
+        { label: 'Touch down at Atlantis Palm Crescent Arch', x: -382, z: -10, radius: 26 }
       ]
     },
     {
@@ -284,7 +284,7 @@ window.KALUPUR = window.KALUPUR || {};
       reward: 1100,
       onStartCrime: 3,
       steps: [
-        { label: 'Blaze past Deira Gold Souk & SZR under 3★ pursuit', x: 135, z: 65, radius: 18 },
+        { label: 'Blaze past Deira Gold Souk & SZR under 3★ pursuit', x: 135, z: 70, radius: 20 },
         { label: 'Escape to Dubai Marina Pier & JBR Beachfront', x: -105, z: 175, radius: 18, clearWantedOnComplete: true }
       ]
     }

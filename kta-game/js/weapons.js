@@ -520,6 +520,12 @@ window.KALUPUR = window.KALUPUR || {};
     recoilAnim: 0,
     aimPitchAngle: 0,
     muzzleFlashTimer: 0,
+    hitmarkerTimer: 0,
+    lockedTargetKind: null,
+    _aimRayOrigin: new THREE.Vector3(),
+    _aimRayDir: new THREE.Vector3(),
+    _aimEndPt: new THREE.Vector3(),
+    _aimHitPt: new THREE.Vector3(),
     heldMeshes: {},
     bullets: [],
     casings: [],
@@ -758,63 +764,115 @@ window.KALUPUR = window.KALUPUR || {};
       this.syncHUD();
     },
 
-    getAimDirection(cameraYaw, cameraPitch) {
-      const pitch = typeof cameraPitch === 'number'
-        ? cameraPitch
-        : (K.Main && K.Main.getCameraPitch ? K.Main.getCameraPitch() : 0.25);
-
-      // True 3D vertical aim vector from camera pitch!
-      // In 3rd-person orbit (cameraPitch default ~0.28 looking slightly down), bias neutral pitch ~0.28 -> horizontal aim!
-      const isSV = !!(K.UI && K.UI.streetViewMode);
-      const aimElev = isSV ? -pitch : Math.max(-0.85, Math.min(0.85, 0.24 - pitch));
-      const cosE = Math.cos(aimElev);
-      const camFwdX = -Math.sin(cameraYaw) * cosE;
-      const camFwdY = Math.sin(aimElev);
-      const camFwdZ = -Math.cos(cameraYaw) * cosE;
-      const baseDir = new THREE.Vector3(camFwdX, camFwdY, camFwdZ).normalize();
-      this.aimPitchAngle = aimElev;
-
+    // True 3D Crosshair Raycast: traces directly from exact center of screen through camera to find
+    // exact 3D world point under the crosshair (walls, vehicles, chopper, officers, citizens, ground) -> ZERO parallax!
+    computeCrosshairTargetPoint(cameraYaw, cameraPitch) {
+      const cam = (K.Main && K.Main.getCamera) ? K.Main.getCamera() : null;
+      const spec = this.getActiveSpec();
+      const maxRange = spec ? Math.max(90, spec.range || 120) : 120;
       const pPos = K.Player.position;
-      const muzzleY = pPos.y + 1.38;
 
-      // Soft aim-assist (14° 3D cone, 46m range) toward nearest patrol officer, civilian, or police chopper!
-      let bestDir = baseDir.clone();
-      let bestScore = Infinity;
+      const rayO = this._aimRayOrigin;
+      const rayD = this._aimRayDir;
+      if (cam) {
+        cam.getWorldPosition(rayO);
+        cam.getWorldDirection(rayD).normalize();
+      } else {
+        const pitch = typeof cameraPitch === 'number' ? cameraPitch : 0.25;
+        const elev = Math.max(-0.85, Math.min(0.85, -pitch));
+        rayO.set(pPos.x, pPos.y + 1.55, pPos.z);
+        rayD.set(-Math.sin(cameraYaw) * Math.cos(elev), Math.sin(elev), -Math.cos(cameraYaw) * Math.cos(elev)).normalize();
+      }
 
+      // Skip hits behind the player along the camera-to-player ray so camera never shoots behind Faiz!
+      const playerDistAlongRay = Math.max(0, (pPos.x - rayO.x) * rayD.x + ((pPos.y + 1.35) - rayO.y) * rayD.y + (pPos.z - rayO.z) * rayD.z);
+      const minT = Math.min(0.45, (playerDistAlongRay + 0.45) / maxRange);
+
+      const rayE = this._aimEndPt.copy(rayO).addScaledVector(rayD, maxRange);
+      let bestT = 1.0;
+      let hitKind = null;
+
+      // 1. Walls & Buildings (ignore vehicleOnly doorway stoppers)
+      const aabbs = K.Physics ? K.Physics.aabbs : [];
+      for (let i = 0; i < aabbs.length; i++) {
+        if (aabbs[i].vehicleOnly) continue;
+        const t = segmentAABB(rayO, rayE, aabbs[i]);
+        if (t !== null && t > minT && t < bestT) { bestT = t; hitKind = 'wall'; }
+      }
+
+      // 2. Ground Plane Intersection (when aiming downward)
+      if (rayD.y < -0.015) {
+        const gApprox = pPos.y || 0;
+        const tG = (gApprox - rayO.y) / (rayD.y * maxRange);
+        if (tG > minT && tG < bestT) { bestT = tG; hitKind = 'ground'; }
+      }
+
+      // 3. Vehicles (cars, cruisers, ambulances)
       const inDubai = !!(K.World && K.World.isDubai());
-      const targets = [];
-      if (K.PoliceSystem && K.PoliceSystem.officers) {
-        for (let i = 0; i < K.PoliceSystem.officers.length; i++) {
-          const o = K.PoliceSystem.officers[i];
-          if (!o.isDead && o.hp > 0) targets.push({ x: o.pos.x, y: (o.pos.y || 0) + 1.28, z: o.pos.z, priority: 0.60 });
-        }
+      const cityVehs = K.Player.getActiveCityVehicles ? K.Player.getActiveCityVehicles() : K.Player.vehicles;
+      const ambArr = (!inDubai && K.MFClinic && K.MFClinic.ambulance) ? [K.MFClinic.ambulance] : (inDubai && K.DubaiHospital && K.DubaiHospital.ambulance ? [K.DubaiHospital.ambulance] : []);
+      const allVehs = cityVehs.concat(K.Traffic ? K.Traffic.vehicles : []).concat(K.PoliceSystem ? K.PoliceSystem.cruisers : []).concat(ambArr);
+      for (let i = 0; i < allVehs.length; i++) {
+        const v = allVehs[i];
+        if (v.isTrain || v === K.Player.currentVehicle) continue;
+        const t = segmentSphere3D(rayO, rayE, { x: v.position.x, y: (v.position.y || 0) + 1.05, z: v.position.z }, 1.85);
+        if (t !== null && t > minT && t < bestT) { bestT = t; hitKind = 'vehicle'; }
       }
-      if (K.PoliceSystem && K.PoliceSystem.chopper && K.PoliceSystem.chopper.hp > 0) {
-        const chp = K.PoliceSystem.chopper.pos;
-        targets.push({ x: chp.x, y: chp.y, z: chp.z, priority: 0.55, maxR: 115 });
+
+      // 4. 4★ Police Helicopter (generous 3.5m sphere)
+      const chopper = (K.PoliceSystem && K.PoliceSystem.chopper && K.PoliceSystem.chopper.hp > 0) ? K.PoliceSystem.chopper : null;
+      if (chopper) {
+        const t = segmentSphere3D(rayO, rayE, chopper.pos, 3.6);
+        if (t !== null && t > minT && t < bestT) { bestT = t; hitKind = 'enemy'; }
       }
+
+      // 5. Patrol Officers (exact torso/head hit sphere, magnetized gently inside 0.72m radius!)
+      const officers = (K.PoliceSystem && K.PoliceSystem.officers) ? K.PoliceSystem.officers : [];
+      for (let i = 0; i < officers.length; i++) {
+        const o = officers[i];
+        if (o.isDead || o.hp <= 0) continue;
+        const t = segmentSphere3D(rayO, rayE, { x: o.pos.x, y: (o.pos.y || 0) + 1.24, z: o.pos.z }, 0.72);
+        if (t !== null && t > minT && t < bestT) { bestT = t; hitKind = 'enemy'; }
+      }
+
+      // 6. Civilians (exact torso hit sphere)
       const civs = inDubai
         ? (K.Dubai && K.Dubai.citizens ? K.Dubai.citizens : [])
         : K.NPCs.list.concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []).concat(K.SameerTrading ? K.SameerTrading.shoppers : []);
       for (let i = 0; i < civs.length; i++) {
         const c = civs[i];
-        if (!c.inVehicle && !c.isDead) targets.push({ x: c.pos.x, y: (c.pos.y || 0) + 1.26, z: c.pos.z, priority: 1.0 });
+        if (c.inVehicle || c.isDead || c._inAmbulance || c._inClinicBed) continue;
+        const t = segmentSphere3D(rayO, rayE, { x: c.pos.x, y: (c.pos.y || 0) + 1.22, z: c.pos.z }, 0.66);
+        if (t !== null && t > minT && t < bestT) { bestT = t; hitKind = 'person'; }
       }
 
-      for (let i = 0; i < targets.length; i++) {
-        const tg = targets[i];
-        const dx = tg.x - pPos.x, dy = tg.y - muzzleY, dz = tg.z - pPos.z;
-        const dist = Math.hypot(dx, dy, dz);
-        if (dist < 1.2 || dist > (tg.maxR || 46)) continue;
-        const dot = (dx * baseDir.x + dy * baseDir.y + dz * baseDir.z) / dist;
-        if (dot < 0.955) continue;
-        const score = dist * tg.priority * (1.2 - dot);
-        if (score < bestScore) {
-          bestScore = score;
-          bestDir.set(dx, dy, dz).normalize();
-        }
+      this.lockedTargetKind = hitKind;
+      return this._aimHitPt.copy(rayO).addScaledVector(rayD, bestT * maxRange);
+    },
+
+    getAimDirection(cameraYaw, cameraPitch, muzzleOrigin) {
+      const targetPt = this.computeCrosshairTargetPoint(cameraYaw, cameraPitch);
+      const pPos = K.Player.position;
+      const fromX = muzzleOrigin ? muzzleOrigin.x : pPos.x;
+      const fromY = muzzleOrigin ? muzzleOrigin.y : (pPos.y + 1.38);
+      const fromZ = muzzleOrigin ? muzzleOrigin.z : pPos.z;
+      const dir = new THREE.Vector3(targetPt.x - fromX, targetPt.y - fromY, targetPt.z - fromZ);
+      if (dir.lengthSq() < 0.04) {
+        dir.copy(this._aimRayDir);
+      } else {
+        dir.normalize();
       }
-      return bestDir;
+      this.aimPitchAngle = Math.asin(Math.max(-0.92, Math.min(0.92, dir.y)));
+      return dir;
+    },
+
+    flashHitmarker(isKill = false) {
+      this.hitmarkerTimer = isKill ? 0.24 : 0.16;
+      const hm = document.getElementById('gun-hitmarker');
+      if (hm) {
+        hm.classList.remove('d-none');
+        hm.classList.toggle('is-kill', !!isKill);
+      }
     },
 
     spawnShellCasing(origin, yaw, rightX, rightZ) {
@@ -861,16 +919,20 @@ window.KALUPUR = window.KALUPUR || {};
       this.recoilAnim = Math.min(0.68, this.recoilAnim + spec.recoilKick);
       this.muzzleFlashTimer = 0.055;
 
-      const aimDir = this.getAimDirection(cameraYaw, cameraPitch);
-      K.Player.rotationY = Math.atan2(aimDir.x, aimDir.z);
-
+      // 1. Face player toward exact 3D crosshair hit point, compute muzzle position, then aim muzzle directly at hit point!
       const pPos = K.Player.position;
-      const rightX = Math.cos(K.Player.rotationY), rightZ = -Math.sin(K.Player.rotationY);
+      const targetPt = this.computeCrosshairTargetPoint(cameraYaw, cameraPitch);
+      const faceYaw = Math.atan2(targetPt.x - pPos.x, targetPt.z - pPos.z);
+      K.Player.rotationY = faceYaw;
+
+      const fwdX = Math.sin(faceYaw), fwdZ = Math.cos(faceYaw);
+      const rightX = Math.cos(faceYaw), rightZ = -Math.sin(faceYaw);
       const origin = new THREE.Vector3(
-        pPos.x + aimDir.x * 0.72 + rightX * 0.22,
-        pPos.y + 1.38 + aimDir.y * 0.28,
-        pPos.z + aimDir.z * 0.72 + rightZ * 0.22
+        pPos.x + fwdX * 0.68 + rightX * 0.22,
+        pPos.y + 1.38,
+        pPos.z + fwdZ * 0.68 + rightZ * 0.22
       );
+      const aimDir = this.getAimDirection(cameraYaw, cameraPitch, origin);
 
       // Movement & Airborne Physics Spread Penalty (Standing still = pinpoint accuracy!)
       const moveBloom = !K.Player.isGrounded ? 0.065 : (K.Player.speed > 4.6 ? 0.038 : (K.Player.speed > 0.5 ? 0.014 : 0));
@@ -1002,10 +1064,32 @@ window.KALUPUR = window.KALUPUR || {};
 
       this.syncHeldMeshes();
 
-      // Track vertical aim pitch smoothly for gun arm elevation
-      if (this.isGunEquipped() && typeof cameraPitch === 'number') {
-        const isSV = !!(K.UI && K.UI.streetViewMode);
-        this.aimPitchAngle = isSV ? -cameraPitch : Math.max(-0.85, Math.min(0.85, 0.24 - cameraPitch));
+      // Update live crosshair lock color, dynamic bloom ring, hitmarker decay & vertical gun arm elevation!
+      if (this.hitmarkerTimer > 0) {
+        this.hitmarkerTimer -= dt;
+        if (this.hitmarkerTimer <= 0) {
+          const hm = document.getElementById('gun-hitmarker');
+          if (hm) hm.classList.add('d-none');
+        }
+      }
+      if (this.isGunEquipped() && !K.Player.currentVehicle && !(K.Combat && K.Combat.droneActive)) {
+        const liveDir = this.getAimDirection(cameraYaw, cameraPitch);
+        // Smoothly rotate player toward camera look yaw while aiming/standing so gun aligns with crosshair!
+        if (K.Player.speed < 0.35) {
+          const wantYaw = Math.atan2(liveDir.x, liveDir.z);
+          let yDiff = wantYaw - K.Player.rotationY;
+          while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+          while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+          K.Player.rotationY += yDiff * Math.min(1, dt * 10);
+        }
+        const xh = document.getElementById('gun-crosshair');
+        if (xh) {
+          xh.classList.toggle('is-enemy', this.lockedTargetKind === 'enemy' || this.lockedTargetKind === 'person');
+          xh.classList.toggle('is-veh', this.lockedTargetKind === 'vehicle');
+          const gap = Math.round(16 + Math.min(18, (this.bloom * 180) + (K.Player.speed > 4.5 ? 6 : K.Player.speed > 0.5 ? 3 : 0)));
+          xh.style.width = `${gap}px`;
+          xh.style.height = `${gap}px`;
+        }
       }
 
       const spec = this.getActiveSpec();
@@ -1228,11 +1312,13 @@ window.KALUPUR = window.KALUPUR || {};
             K.Physics.spawnDust(hx, hy, hz, 0xFACC15);
           } else if (hitKind === 'chopper' && hitTarget) {
             K.Physics.spawnDust(hx, hy, hz, 0xF97316);
+            if (b.fromPlayer) this.flashHitmarker(false);
             if (K.PoliceSystem && K.PoliceSystem.damageChopper) {
               K.PoliceSystem.damageChopper(Math.round(effDmg * 0.85));
             }
           } else if (hitKind === 'vehicle' && hitTarget) {
             K.Physics.spawnDust(hx, hy, hz, 0xFACC15);
+            if (b.fromPlayer) this.flashHitmarker(false);
             if (!hitTarget.isAmbulance) {
               K.Physics.damageVehicle(hitTarget, Math.max(2, Math.round(b.vehDmg * dmgMult)), 'Gunfire');
               if (hitY < (hitTarget.position.y || 0) + 0.55 && !hitTarget.flatTires) {
@@ -1246,9 +1332,11 @@ window.KALUPUR = window.KALUPUR || {};
           } else if (hitKind === 'officer' && hitTarget) {
             const isHead = hitY > (hitTarget.pos.y || 0) + 1.42;
             const dmg = Math.round(effDmg * (isHead ? 1.85 : 1.0));
+            const wasAlive = !hitTarget.isDead;
             if (K.PoliceSystem && K.PoliceSystem.damageOfficer) {
               K.PoliceSystem.damageOfficer(hitTarget, dmg, dirN, effForce * (isHead ? 1.35 : 1.0), isHead);
             }
+            if (b.fromPlayer) this.flashHitmarker(wasAlive && hitTarget.isDead);
           } else if (hitKind === 'person' && hitTarget) {
             const isHead = hitY > (hitTarget.pos.y || 0) + 1.42;
             const force = effForce * (isHead ? 1.35 : 1.0);
@@ -1257,6 +1345,7 @@ window.KALUPUR = window.KALUPUR || {};
               lethal: isHead || dmg >= 60,
               cash: (isHead ? 55 : 30) + Math.floor(Math.random() * 35)
             });
+            if (b.fromPlayer) this.flashHitmarker(killed);
             if (K.PoliceSystem) K.PoliceSystem.reportCrime(killed ? 2 : 1);
             if (isHead && K.UI && K.UI.triggerStuntBonus) K.UI.triggerStuntBonus('HEADSHOT', 40);
           } else if (hitKind === 'player') {

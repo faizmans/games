@@ -660,7 +660,7 @@ window.KALUPUR = window.KALUPUR || {};
       return best;
     },
 
-    toggleVehicle() {
+    toggleVehicle(forcedVehicle = null) {
       if (this.currentVehicle) {
         const v = this.currentVehicle;
         let safePos = null;
@@ -760,7 +760,7 @@ window.KALUPUR = window.KALUPUR || {};
         K.UI.syncMobileControlMode();
         return { action: 'exit', vehicle: v };
       } else {
-        const near = this.findNearestVehicle(4.6);
+        const near = forcedVehicle || this.findNearestVehicle(4.6);
         if (!near) return null;
         if (near.isPolice && near.cops) {
           near.cops.forEach((c) => { if (K.Perf) K.Perf.disposeObject(c.root); else near.mesh.remove(c.root); });
@@ -1110,9 +1110,11 @@ window.KALUPUR = window.KALUPUR || {};
           } else {
             effBoost = 1.0;
           }
-          // Straight Mode (X-Mode) flattens front & rear wing flaps on high-speed straights; Corner Mode (Z-Mode) snaps flaps shut!
-          const straightAero = !brakeOrRev && !handbrake && (wantErs || (fwdVel > 36 && Math.abs(v.steerAngle || 0) < 0.12));
+          // 2026 FIA Active Aero: Straight Mode (X-Mode) opens BOTH front & rear flaps (-55% drag -> 345+ km/h!);
+          // Corner Mode (Z-Mode) snaps flaps closed for massive cornering downforce!
+          const straightAero = !brakeOrRev && !handbrake && (wantErs || (fwdVel > 34 && Math.abs(v.steerAngle || 0) < 0.13));
           v.f1AeroMode = straightAero ? 'STRAIGHT' : 'CORNER';
+          if (straightAero && !wantErs && gas) effBoost = Math.max(effBoost, 1.10);
           v.f1Harvesting = false;
         }
 
@@ -1198,9 +1200,36 @@ window.KALUPUR = window.KALUPUR || {};
             fl.front.rotation.x += (tgtFront - fl.front.rotation.x) * Math.min(1, dt * 14);
             fl.rear.rotation.x += (tgtRear - fl.rear.rotation.x) * Math.min(1, dt * 14);
           }
-          if (v.mesh && v.mesh.userData && v.mesh.userData.rainLight) {
-            const flashOn = v.f1Harvesting && Math.sin(performance.now() * 0.024) > 0;
-            v.mesh.userData.rainLight.material.color.setHex((braking || flashOn) ? 0xFF2A2A : 0x5A0A0A);
+          if (v.mesh && v.mesh.userData) {
+            const ud = v.mesh.userData;
+            if (ud.rainLight) {
+              const flashOn = v.f1Harvesting && Math.sin(performance.now() * 0.024) > 0;
+              ud.rainLight.material.color.setHex((braking || flashOn) ? 0xFF2A2A : 0x5A0A0A);
+            }
+            // Rotate the 3D F1 cockpit steering wheel in sync with front wheel steer angle!
+            if (ud.f1WheelPivot) {
+              ud.f1WheelPivot.rotation.z = -(v.steerAngle || 0) * 1.35;
+            }
+            // Glowing hot carbon-ceramic brake discs under heavy F1 braking!
+            if (ud.brakeGlowMat) {
+              const hot = braking && Math.abs(fwdVel) > 12;
+              v._brakeHeat = Math.max(0, Math.min(1, (v._brakeHeat || 0) + (hot ? dt * 3.8 : -dt * 1.4)));
+              if (v._brakeHeat > 0.15) {
+                const rC = Math.round(60 + v._brakeHeat * 195);
+                const gC = Math.round(28 + v._brakeHeat * 92);
+                const bC = Math.round(20 + v._brakeHeat * 10);
+                ud.brakeGlowMat.color.setRGB(rC / 255, gC / 255, bC / 255);
+              } else {
+                ud.brakeGlowMat.color.setHex(0x262626);
+              }
+            }
+            if (ud.ersSafetyLedMat) {
+              ud.ersSafetyLedMat.color.setHex(v.f1Harvesting ? 0xFACC15 : (effBoost > 1.15 ? 0x38BDF8 : 0x30D158));
+            }
+          }
+          // Authentic F1 underfloor titanium skid-block sparks above 215 km/h!
+          if (Math.abs(fwdVel) > 59 && Math.random() < 0.42) {
+            K.Physics.spawnDust(v.position.x - fwdX * 1.9 + (Math.random() - 0.5) * 0.5, (v.position.y || 0) + 0.16, v.position.z - fwdZ * 1.9 + (Math.random() - 0.5) * 0.5, Math.random() < 0.6 ? 0xFEF08A : 0xF97316);
           }
         }
         latVel *= Math.pow(lateralGrip, dt * 60);
@@ -1232,8 +1261,12 @@ window.KALUPUR = window.KALUPUR || {};
         const wobble = v.flatTires && Math.abs(fwdVel) > 3 ? Math.sin(performance.now() * 0.015) * 0.14 : 0;
         const analogSteer = (touchInput && typeof touchInput.steerAnalog === 'number' && Math.abs(touchInput.steerAnalog) > 0.04) ? -touchInput.steerAnalog : 0;
         const rawSteerInput = Math.abs(analogSteer) > 0.04 ? analogSteer : (left - right);
-        const targetSteer = rawSteerInput * 0.56 + wobble;
-        v.steerAngle += (targetSteer - v.steerAngle) * Math.min(1, dt * 9.5);
+        // Smooth speed-sensitive steering + gentle drift counter-steer assist so every car feels planted & fun!
+        const speedSteerCap = isF1 ? (Math.abs(fwdVel) > 48 ? 0.34 : 0.56) : (Math.abs(fwdVel) > 36 ? 0.40 : 0.56);
+        const counterAssist = (v.isDrifting && Math.abs(rawSteerInput) < 0.05) ? Math.max(-0.22, Math.min(0.22, -latVel * 0.035)) : 0;
+        const targetSteer = rawSteerInput * speedSteerCap + counterAssist + wobble;
+        const steerResp = isF1 ? 13.0 : (isExotic ? 11.2 : 9.5);
+        v.steerAngle += (targetSteer - v.steerAngle) * Math.min(1, dt * steerResp);
         if (Math.abs(fwdVel) > 0.35) {
           const dir = fwdVel >= 0 ? 1 : -1;
           const lowSpdBoost = Math.min(1, Math.abs(fwdVel) / 4.5);
@@ -1405,8 +1438,15 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
 
-        // Live Engine RPM Synthesizer Update
-        K.AudioFX.updateEngine(this.speed / v.maxSpeed, gas || brakeOrRev, boost > 1);
+        // Live Engine RPM Synthesizer & Tire Drift Screech Update!
+        const isReversing = fwdVel < -0.5;
+        K.AudioFX.updateEngine(this.speed / v.maxSpeed, gas || brakeOrRev, boost > 1, isReversing, braking);
+        if (K.AudioFX.setDriftScreech) {
+          const screechAmt = (v.isDrifting && Math.abs(latVel) > 2.0 && !v.isFloating)
+            ? Math.min(1.0, (Math.abs(latVel) - 1.8) * 0.18)
+            : 0;
+          K.AudioFX.setDriftScreech(screechAmt);
+        }
         return;
       }
 
@@ -2074,6 +2114,10 @@ window.KALUPUR = window.KALUPUR || {};
       } else if (hum.pA) {
         hum.pos.copy(hum.pA);
         hum.toB = true;
+      } else if (hum.isShopper) {
+        hum.pos.set(-46, 0.125, -76);
+        hum.state = 'leave';
+        hum.exitStreet = new THREE.Vector3(-64, 0.125, -75);
       }
       const gInf = K.Riverfront ? K.Riverfront.getGroundInfo(hum.pos.x, hum.pos.z, 1.0) : { y: 0.125 };
       hum.pos.y = gInf.y;
@@ -2099,6 +2143,10 @@ window.KALUPUR = window.KALUPUR || {};
         hum.vel.multiplyScalar(Math.pow(0.55, dt));
       }
 
+      // Hold injured/unconscious victim stable while an Emergency Ambulance is en route!
+      if (hum._ambClaimed && !hum.isDead) {
+        hum.knockdownTimer = Math.max(hum.knockdownTimer || 0, 8.0);
+      }
       if (hum.isDead) {
         hum.knockdownTimer = Math.max(0, (hum.knockdownTimer || 0) - dt);
         const speedNow = Math.hypot(hum.vel.x, hum.vel.z);
@@ -2254,7 +2302,8 @@ window.KALUPUR = window.KALUPUR || {};
         if (!npc.inVehicle) npc.rig.root.position.copy(npc.pos);
       }
       for (let i = 0; i < this.ambientList.length; i++) {
-        this.ambientList[i].rig.root.position.copy(this.ambientList[i].pos);
+        const ambH = this.ambientList[i];
+        if (!ambH._inAmbulance && !ambH._inClinicBed) ambH.rig.root.position.copy(ambH.pos);
       }
     }
   };
