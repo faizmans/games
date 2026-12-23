@@ -5,7 +5,7 @@ window.KALUPUR = window.KALUPUR || {};
 
   // Iconic Ahmedabad Street View Panorama Spots for Quick Hopping
   const PANORAMA_SPOTS = [
-    { name: 'ZYRAC Software HQ (by Faiz)', x: 10, z: -38, yaw: -Math.PI / 2 },
+    { name: 'ZYRAC Software HQ (by Faiz)', x: 28, z: -38, yaw: -Math.PI / 2 },
     { name: 'Kalupur Tower Chowk', x: -14, z: -54, yaw: Math.PI },
     { name: 'Atal Bridge Glass Deck', x: -350, z: 22, yaw: Math.PI / 2 },
     { name: 'Sabarmati Riverfront East', x: -252, z: 22, yaw: Math.PI / 2 },

@@ -2072,6 +2072,66 @@ window.KALUPUR = window.KALUPUR || {};
     return g;
   }
 
+  // 4★–5★ MILITARY-GRADE ARMORED TACTICAL PATROL TRUCK (Humvee / SWAT Interceptor!)
+  function buildMilitaryTruckMesh() {
+    const g = new THREE.Group();
+    const oliveMat = new THREE.MeshStandardMaterial({ color: 0x2F3B27, roughness: 0.62, metalness: 0.35 });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x16191D, roughness: 0.45, metalness: 0.68 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x090D16, roughness: 0.12, metalness: 0.90 });
+    const tireMat = K.Perf ? K.Perf.getMat('milTire', () => new THREE.MeshStandardMaterial({ color: 0x0D0E12, roughness: 0.88 })) : new THREE.MeshStandardMaterial({ color: 0x0D0E12, roughness: 0.88 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x374151, metalness: 0.75, roughness: 0.35 });
+
+    const wheels = [], frontWheelPivots = [], headlights = [], brakeLights = [], lightBeams = [];
+
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.56, 4.95), armorMat);
+    chassis.position.set(0, 0.62, 0); chassis.castShadow = true; g.add(chassis);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.88, 4.65), oliveMat);
+    body.position.set(0, 1.24, -0.05); body.castShadow = true; g.add(body);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.72, 2.75), oliveMat);
+    cab.position.set(0, 1.98, -0.25); cab.castShadow = true; g.add(cab);
+
+    const wind = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.42, 0.12), glassMat);
+    wind.position.set(0, 1.98, 1.12); wind.rotation.x = -0.18; g.add(wind);
+    const bullbar = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.72, 0.24), armorMat);
+    bullbar.position.set(0, 0.96, 2.54); g.add(bullbar);
+
+    const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 0.24, 12), armorMat);
+    turret.position.set(0, 2.42, -0.45); g.add(turret);
+    const redBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.24), new THREE.MeshBasicMaterial({ color: 0xFF2A2A }));
+    redBeacon.position.set(-0.52, 2.42, 0.85); g.add(redBeacon);
+    const blueBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.24), new THREE.MeshBasicMaterial({ color: 0x3B82F6 }));
+    blueBeacon.position.set(0.52, 2.42, 0.85); g.add(blueBeacon);
+    const redHalo = K.Textures.createGlowSprite('#EF4444');
+    redHalo.position.set(-0.52, 2.55, 0.85); redHalo.scale.set(3.4, 3.4, 1); g.add(redHalo);
+    const blueHalo = K.Textures.createGlowSprite('#3B82F6');
+    blueHalo.position.set(0.52, 2.55, 0.85); blueHalo.scale.set(3.4, 3.4, 1); g.add(blueHalo);
+
+    [-0.78, 0.78].forEach((hx) => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), new THREE.MeshBasicMaterial({ color: 0xFEF9C3 }));
+      hl.position.set(hx, 1.18, 2.44); g.add(hl); headlights.push(hl);
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), new THREE.MeshBasicMaterial({ color: 0x7F1D1D }));
+      bl.position.set(hx, 1.18, -2.44); g.add(bl); brakeLights.push(bl);
+    });
+
+    const milBoard = K.Textures.createShopBoard('KTR MILITARY SWAT', 'ARMORED TACTICAL RESPONSE', '#16191D', '#FACC15', 2.4, 0.48);
+    milBoard.position.set(-1.12, 1.28, -0.1); milBoard.rotation.y = -Math.PI / 2; g.add(milBoard);
+    const milBoardR = milBoard.clone(); milBoardR.position.x = 1.12; milBoardR.rotation.y = Math.PI / 2; g.add(milBoardR);
+
+    [[-1.12, 1.58, true], [1.12, 1.58, true], [-1.12, -1.52, false], [1.12, -1.52, false]].forEach(([wx, wz, isF]) => {
+      const piv = new THREE.Group(); piv.position.set(wx, 0.46, wz);
+      const wg = new THREE.Group();
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.34, 14), tireMat);
+      tire.rotation.z = Math.PI / 2; tire.castShadow = true;
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.36, 10), rimMat);
+      rim.rotation.z = Math.PI / 2;
+      wg.add(tire, rim); piv.add(wg); g.add(piv); wheels.push(wg);
+      if (isF) frontWheelPivots.push(piv);
+    });
+
+    g.userData = { wheels, frontWheelPivots, headlights, brakeLights, lightBeams, redBeacon, blueBeacon, redHalo, blueHalo };
+    return g;
+  }
+
   K.Vehicles = {
     buildDetailedVehicleMesh,
     buildRedBullF1Mesh,
@@ -2085,6 +2145,7 @@ window.KALUPUR = window.KALUPUR || {};
     buildKtrTurboRixaMesh,
     buildPoliceInterceptorMesh,
     buildPoliceChopperMesh,
+    buildMilitaryTruckMesh,
     buildExpressTrainMesh,
     buildJetSkiMesh,
     buildSpeedboatMesh,

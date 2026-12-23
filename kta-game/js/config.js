@@ -55,32 +55,28 @@ window.KALUPUR = window.KALUPUR || {};
   ];
 
   K.KALUPUR_ROADS = [
-    { name: 'Kalupur Rd', style: 'arterial', width: 17, divider: true, pts: [[134, -158], [152, -88], [168, -26], [174, 16], [176, 84], [166, 168]] },
-    { name: 'Central Spine · Relief Link', style: 'arterial', width: 13, pts: [[-212, 18], [-156, -4], [-66, -12], [44, 4], [174, 16]] },
-    { name: 'Tankshal Rd', style: 'city', width: 11.5, pts: [[-182, 142], [-116, 66], [-56, -8], [-13.5, -60.5]] },
+    { name: 'Kalupur Rd', style: 'arterial', width: 16, divider: true, pts: [[134, -142], [144, -118], [156, -72], [168, -26], [174, 16], [176, 84], [166, 168]] },
+    { name: 'Central Spine · Relief Link', style: 'arterial', width: 13, pts: [[-244, 22], [-212, 18], [-156, -4], [-66, -12], [44, 4], [124, 14], [174, 16]] },
+    { name: 'Tankshal Rd', style: 'city', width: 11.5, pts: [[-212, 146], [-182, 142], [-116, 66], [-56, -8], [-13.5, -60.5]] },
     { name: 'Kalupur Tower Roundabout', style: 'roundabout', width: 9.5, isRoundabout: true, pts: [[4.6, -68], [1.5, -60.5], [-6, -57.4], [-13.5, -60.5], [-16.6, -68], [-13.5, -75.5], [-6, -78.6], [1.5, -75.5], [4.6, -68]] },
-    { name: 'Tankshal Rd East', style: 'city', width: 11.5, pts: [[4.6, -68], [88, -110], [142, -118]] },
-    { name: 'Gandhi Rd', style: 'arterial', width: 13, pts: [[-212, 146], [-115, 137], [-44, 132], [-15, 129], [76, 122]] },
-    { name: 'Manek Chowk Plaza Rd', style: 'city', width: 12, pts: [[-44, 132], [-44, 196]] },
-    { name: 'Manek Chowk Night Bazaar Loop', style: 'lane', width: 10, pts: [[-84, 196], [-44, 196], [-4, 196]] },
+    { name: 'Tankshal Rd East', style: 'city', width: 11.5, pts: [[4.6, -68], [88, -110], [144, -118]] },
+    { name: 'Gandhi Rd', style: 'arterial', width: 13, pts: [[-244, 146], [-212, 146], [-115, 137], [-44, 132], [-4, 128], [76, 122]] },
+    { name: 'Manek Chowk Plaza Loop', style: 'city', width: 11, pts: [[-84, 135], [-84, 196], [-44, 196], [-4, 196], [-4, 128]] },
+    { name: 'Manek Chowk Center Ave', style: 'city', width: 11, pts: [[-44, 132], [-44, 196]] },
     { name: 'Reid Rd', style: 'city', width: 11, pts: [[76, 122], [124, 82], [176, 40]] },
     { name: 'Revdi Bazar Rd', style: 'city', width: 9.5, pts: [[120, 152], [124, 82], [124, 14]] },
-    { name: 'Sindhi Market Lane', style: 'lane', width: 8.5, pts: [[124, 108], [170, 108]] },
-    { name: 'Jhulta Minara Rd · Sarangpur Link', style: 'city', width: 11, pts: [[120, 152], [166, 168], [176, 168]] },
-    { name: 'Panchpatti · Chokha Bazar Rd', style: 'city', width: 9.5, pts: [[-62, -156], [-52, -138], [-12, -88], [-6, -78.6]] },
-    { name: 'Shak Market Loop', style: 'lane', width: 9.5, pts: [[-92, -156], [-32, -156]] },
-    { name: 'Civil Hospital Relief Lane', style: 'city', width: 9.5, pts: [[-178, -114], [-174, -68], [-144, -62]] },
-    { name: 'Moti Baluchwad Rd', style: 'lane', width: 8.5, pts: [[1.5, -75.5], [18, -138]] },
-    { name: 'Pole Rd', style: 'lane', width: 9, pts: [[94, -144], [110, -112], [144, -118]] },
-    { name: 'Jayanti Dalal Rd', style: 'city', width: 10, pts: [[-212, 146], [-212, 18]] },
-    { name: 'Swaminarayan Mandir Lane', style: 'lane', width: 8.0, pts: [[-144, -62], [-128, -42], [-124, -6]] },
-    { name: 'Riverfront East Drive', style: 'arterial', width: 16, divider: true, pts: [[-244, -172], [-244, -60], [-244, 22], [-244, 146], [-244, 220]] },
-    { name: 'Riverfront West Drive', style: 'arterial', width: 16, divider: true, pts: [[-462, -172], [-462, -60], [-462, 22], [-462, 146], [-462, 220]] },
-    { name: 'Relief–Atal Bridge Link', style: 'arterial', width: 13, pts: [[-244, 22], [-212, 18]] },
-    { name: 'Gandhi Rd–Riverfront Link', style: 'arterial', width: 13, pts: [[-244, 146], [-212, 146]] },
-    { name: 'Shahpur–Riverfront North Link', style: 'city', width: 11, pts: [[-244, -114], [-178, -114]] },
+    { name: 'Sindhi Market Lane', style: 'lane', width: 9.0, pts: [[122, 124], [172, 124]] },
+    { name: 'Jhulta Minara Rd · Sarangpur Link', style: 'city', width: 11, pts: [[120, 152], [166, 168]] },
+    { name: 'Panchpatti · Chokha Bazar Rd', style: 'city', width: 9.5, pts: [[-6, -78.6], [-6, -96], [-32, -142]] },
+    { name: 'North Kalupur Ring Rd', style: 'city', width: 10.5, pts: [[-244, -106], [-178, -106], [-92, -142], [-32, -142], [18, -142], [94, -142], [134, -142]] },
+    { name: 'Moti Baluchwad Rd', style: 'lane', width: 9.0, pts: [[1.5, -75.5], [18, -142]] },
+    { name: 'Pole Rd', style: 'lane', width: 9.0, pts: [[94, -142], [110, -113]] },
+    { name: 'Swaminarayan Mandir Rd', style: 'city', width: 9.5, pts: [[-178, -106], [-174, -64], [-144, -62], [-128, -42], [-124, -6]] },
+    { name: 'Jayanti Dalal Rd', style: 'city', width: 10.5, pts: [[-212, 146], [-212, 18], [-212, -106]] },
+    { name: 'Riverfront East Drive', style: 'arterial', width: 15, divider: true, pts: [[-244, -172], [-244, -106], [-244, 22], [-244, 146], [-244, 210]] },
+    { name: 'Riverfront West Drive', style: 'arterial', width: 15, divider: true, pts: [[-462, -172], [-462, -60], [-462, 22], [-462, 146], [-462, 210]] },
     { name: 'Gandhi–Riverfront Arch Bridge', style: 'bridge', width: 14.5, isBridge: true, pts: [[-244, 146], [-462, 146]] },
-    { name: 'Kankaria Lake Link Rd', style: 'city', width: 12.5, pts: [[166, 168], [178, 224], [174, 266], [170, 312]] }
+    { name: 'Kankaria Lake Link Rd', style: 'city', width: 12.5, pts: [[166, 168], [176, 224], [174, 266], [170, 312]] }
   ];
 
   K.LANDMARKS = [
@@ -89,9 +85,9 @@ window.KALUPUR = window.KALUPUR || {};
     { id: 'balvatika', name: 'Balvatika Glass Tower', area: 'Balvatika Glass Tower · Kankaria', x: 166, z: 376, spawnX: 184, spawnZ: 368, color: '#F472B6', desc: 'Illuminated glass observation tower on Kankaria Lake SW rim' },
     { id: 'gokart', name: 'Kankaria Go-Karting Arena', area: 'Kankaria Go-Karting Arena', x: 408, z: 282, spawnX: 374, spawnZ: 282, color: '#F97316', desc: 'Drivable ZYRAC Turbo Go-Karts & 3-Lap Time Trial (+₹500)!' },
     { id: 'amd_airport', name: 'SVPI Airport Express Gate (Fly to Dubai!)', area: 'SVPI Airport Gate · AMD → DXB', x: 166, z: -146, spawnX: 152, spawnZ: -146, color: '#4ADE80', desc: 'Board a direct flight from Kalupur (AMD) to Dubai (DXB) & Air-Cargo your KTR Turbo Rixa [T]!' },
-    { id: 'mf_clinic', name: 'FM / MF Hospital (Doctor, Compounder & 108 Ambulance)', area: 'FM / MF Hospital · Near Kalupur Tower', x: 2, z: -40, spawnX: 2, spawnZ: -49, color: '#22C55E', desc: 'Walkable 24×7 enhanced hospital near Kalupur Tower — 3 ICU beds, female Doctor & black-outfit Compounder, live comic chat & 108 Ambulance rescue!' },
+    { id: 'mf_clinic', name: 'FM / MF Hospital (Doctor, Compounder & 108 Ambulance)', area: 'FM / MF Hospital · Near Kalupur Tower', x: -4, z: -40, spawnX: -4, spawnZ: -49, color: '#22C55E', desc: 'Walkable 24×7 enhanced hospital near Kalupur Tower — 3 ICU beds, female Doctor & black-outfit Compounder, live comic chat & 108 Ambulance rescue!' },
     { id: 'kalupur_loft', name: 'Kalupur Tower Rooftop Loft (Buyable)', area: 'Kalupur Tower Rooftop Loft', x: -48, z: -56, spawnX: -48, spawnZ: -45, color: '#D4AF37', desc: 'Buyable glass rooftop loft overlooking Kalupur Tower — 3-Car Rotating Turntable, Luxury Wardrobe, Weapon Rack & Safe [T]!' },
-    { id: 'zyrac', name: 'ZYRAC Software HQ (by Faiz)', area: 'ZYRAC Studio & AI Lab · Kalupur', x: 24, z: -40, spawnX: 14, spawnZ: -36, color: '#38BDF8', desc: 'Software firm by Faiz (zyrac.in) — press T to ship Client Sprints (+₹300) & drive ZYRAC Edition GT!' },
+    { id: 'zyrac', name: 'ZYRAC Software HQ (by Faiz)', area: 'ZYRAC Studio & AI Lab · Kalupur', x: 44, z: -40, spawnX: 31, spawnZ: -36, color: '#38BDF8', desc: 'Software firm by Faiz (zyrac.in) — press T to ship Client Sprints (+₹300) & drive ZYRAC Edition GT!' },
     { id: 'atal', name: 'Atal Foot Overbridge', area: 'Atal Bridge · Sabarmati Riverfront', x: -350, z: 22, spawnX: -252, spawnZ: 22, color: '#38BDF8', desc: 'Iconic kite-truss glass-floor bridge — press T for Fountain & Kite Show, L for LED Modes!' },
     { id: 'riverfront_east', name: 'Sabarmati Riverfront East', area: 'Sabarmati Riverfront · East Promenade', x: -252, z: 22, spawnX: -244, spawnZ: 22, color: '#06B6D4', desc: 'Two-tier riverside promenade, palm boulevard & Marina Jetty' },
     { id: 'flower_park', name: 'Riverfront Flower Park (West)', area: 'Sabarmati Flower Park · West Bank', x: -486, z: 22, spawnX: -460, spawnZ: 22, color: '#F472B6', desc: 'Vibrant floral arches, West Drive & I ♥ AMDAVAD waterfront plaza' },
@@ -116,12 +112,12 @@ window.KALUPUR = window.KALUPUR || {};
   ];
 
   K.SPAWN_POINTS = {
-    'ZYRAC Software HQ': { x: 14, z: -36 },
+    'ZYRAC Software HQ': { x: 31, z: -36 },
     'Kankaria Lake': { x: 170, z: 312 },
     'Kankaria Go-Karts': { x: 374, z: 282 },
     'Ahmedabad Metro': { x: 184, z: 82 },
     'Kalupur Tower': { x: -14, z: -54 },
-    'FM / MF Hospital (Kalupur Tower)': { x: 2, z: -49 },
+    'FM / MF Hospital (Kalupur Tower)': { x: -4, z: -49 },
     'Sameer Trading (Bakery)': { x: -46, z: -77 },
     'Kalupur Rooftop Loft': { x: -48, z: -45 },
     'Atal Bridge': { x: -252, z: 22 },
@@ -137,7 +133,7 @@ window.KALUPUR = window.KALUPUR || {};
   };
 
   K.BUSINESS_CATALOG = [
-    { id: 'zyrac_studio', name: 'ZYRAC Software Firm & AI Lab', area: 'ZYRAC HQ (by Faiz)', x: 24, z: -40, buyCost: 900, upgradeBase: 750, incomeBase: 165, desc: 'Custom Websites, Apps, SaaS & AI Lab by ZYRAC (zyrac.in)' },
+    { id: 'zyrac_studio', name: 'ZYRAC Software Firm & AI Lab', area: 'ZYRAC HQ (by Faiz)', x: 44, z: -40, buyCost: 900, upgradeBase: 750, incomeBase: 165, desc: 'Custom Websites, Apps, SaaS & AI Lab by ZYRAC (zyrac.in)' },
     { id: 'chai_stall', name: "Raju Kaka's Chai & Maskabun", area: 'Kalupur Tower', x: -16, z: -64, buyCost: 400, upgradeBase: 350, incomeBase: 45, desc: 'Steady morning & midnight cutting-chai profits' },
     { id: 'manek_food', name: 'Manek Chowk Pav Bhaji & Dosa', area: 'Manek Chowk Plaza', x: -44, z: 198, buyCost: 750, upgradeBase: 600, incomeBase: 90, desc: '2x bonus payout during Night & Golden Hour!' },
     { id: 'sindhi_saree', name: 'Sindhi Market Saree Emporium', area: 'Sindhi Market', x: 146, z: 108, buyCost: 1100, upgradeBase: 850, incomeBase: 135, desc: 'Bridal & handloom textile showroom off Revdi Bazar' },
@@ -149,7 +145,7 @@ window.KALUPUR = window.KALUPUR || {};
   ];
 
   K.HANGOUT_ACTIVITIES = [
-    { title: 'Code & Chai at ZYRAC HQ', spot: 'ZYRAC Studio (by Faiz)', x: 14, z: -36 },
+    { title: 'Code & Chai at ZYRAC HQ', spot: 'ZYRAC Studio (by Faiz)', x: 31, z: -36 },
     { title: 'Walk Atal Bridge Glass Deck', spot: 'Atal Bridge Center', x: -350, z: 22 },
     { title: 'Sabarmati Riverfront Boat Ride', spot: 'Boating Jetty', x: -274, z: 82 },
     { title: 'Midnight Pav Bhaji & Kulfi', spot: 'Manek Chowk', x: -44, z: 190 },
@@ -248,7 +244,7 @@ window.KALUPUR = window.KALUPUR || {};
       steps: [
         { label: 'Pick up client specs at Tankshal City Market', x: -106, z: 74, radius: 12 },
         { label: 'Present live custom website demo at Manek Chowk', x: -44, z: 186, radius: 13 },
-        { label: 'Deploy live release back at ZYRAC Software HQ', x: 14, z: -36, radius: 12 }
+        { label: 'Deploy live release back at ZYRAC Software HQ', x: 31, z: -36, radius: 14 }
       ]
     },
     {

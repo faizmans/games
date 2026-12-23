@@ -49,6 +49,13 @@ window.KALUPUR = window.KALUPUR || {};
       badge: 'ALL GUNS'
     },
     {
+      code: 'BHAIJAAN',
+      aliases: ['SALMAN', 'BAHARMIL', 'APNIPAR', 'DABANGG'],
+      name: 'Salman Khan Cameo Mode ("Main Aa Jaun Apni Par!")',
+      desc: 'Transforms you into Salman Khan (Bhaijaan), fires Dabangg Shockwave & adds +₹1,000!',
+      badge: 'BHAIJAAN'
+    },
+    {
       code: 'TESTALL',
       aliases: ['SELFTEST', 'DIAG'],
       name: 'Run Full Game Diagnostics',
@@ -150,6 +157,18 @@ window.KALUPUR = window.KALUPUR || {};
       if (found.code === 'UZUMYMW') {
         if (K.Weapons && K.Weapons.unlockAllWeapons) K.Weapons.unlockAllWeapons();
         this.showBanner('CHEAT ACTIVATED · UZUMYMW', 'All 8 Firearms Unlocked (Pistol, Deagle, Shotgun, MP5, M4A1, AK-47, M249, Sniper) + Max Ammo!');
+        return true;
+      }
+
+      if (found.code === 'BHAIJAAN') {
+        if (K.Superheroes) {
+          K.Superheroes.equipHero('salman_khan', false);
+          K.Superheroes.powerCooldown = 0;
+          if (!K.Player.currentVehicle) K.Superheroes.useSuperpower();
+        }
+        K.Player.addCash(1000);
+        K.UI.saveGame();
+        this.showBanner('BHAIJAAN MODE · SALMAN KHAN', '"Main aa jaun kya apni par?! Bahar mil tu!" (+₹1,000)');
         return true;
       }
 

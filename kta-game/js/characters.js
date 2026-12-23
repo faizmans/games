@@ -760,8 +760,16 @@ window.KALUPUR = window.KALUPUR || {};
         K.UI.syncMobileControlMode();
         return { action: 'exit', vehicle: v };
       } else {
+        if (!forcedVehicle && K.PoliceSystem && K.PoliceSystem.pullOutLockTimer > 0) {
+          if (K.UI) K.UI.showToast('Police pulled you out of the car! Escape on foot!');
+          return null;
+        }
         const near = forcedVehicle || this.findNearestVehicle(4.6);
         if (!near) return null;
+        if (near._exploded) {
+          if (K.UI) K.UI.showToast('This vehicle is burnt out! Summon a fresh ride or type HESOYAM to repair.');
+          return null;
+        }
         if (near.isPolice && near.cops) {
           near.cops.forEach((c) => { if (K.Perf) K.Perf.disposeObject(c.root); else near.mesh.remove(c.root); });
           near.cops = [];
@@ -838,17 +846,29 @@ window.KALUPUR = window.KALUPUR || {};
           }
         });
       }
-      const punchPool = (K.World && K.World.isDubai() && K.Dubai) ? (K.Dubai.citizens || []) : K.NPCs.list.concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []).concat(K.SameerTrading ? K.SameerTrading.shoppers : []);
+      const inDxbPunch = !!(K.World && K.World.isDubai());
+      const hospStaff = inDxbPunch
+        ? (K.DubaiHospital && K.DubaiHospital.getStaffList ? K.DubaiHospital.getStaffList() : [])
+        : (K.MFClinic && K.MFClinic.getStaffList ? K.MFClinic.getStaffList() : []);
+      const hostilesPunch = (K.Heists ? K.Heists.getHostiles() : []).concat(K.Gameplay ? K.Gameplay.getStreetEventHostiles() : []);
+      const punchPool = ((inDxbPunch && K.Dubai)
+        ? (K.Dubai.citizens || []).concat(hospStaff)
+        : K.NPCs.list.concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []).concat(K.SameerTrading ? K.SameerTrading.shoppers : []).concat(hospStaff)).concat(hostilesPunch);
       punchPool.forEach((n) => {
-        if (!n.inVehicle && !n.isDead && n.knockdownTimer <= 0 && n.pos.distanceTo(this.position) < reach) {
+        if (!n.inVehicle && !n.isDead && !n._inAmbulance && !n._inClinicBed && n.knockdownTimer <= 0 && n.pos.distanceTo(this.position) < reach) {
           const force = isBat ? 12.5 : 7.8;
           const dmg = isBat ? 65 : 28;
-          K.NPCs.applyDamage(n, dmg, pushX, pushZ, force, isBat ? 5.6 : 3.8, isBat ? 12.0 : 7.8, {
+          const killed = K.NPCs.applyDamage(n, dmg, pushX, pushZ, force, isBat ? 5.6 : 3.8, isBat ? 12.0 : 7.8, {
             cash: (isBat ? 45 : 25) + Math.floor(Math.random() * 40)
           });
           if (!isBat) K.AudioFX.crash(0.65);
-          K.PoliceSystem.reportCrime(1);
-          K.NPCs.panicNearby(n.pos, 16); if (K.Crowds) K.Crowds.panicNearby(n.pos, 18);
+          if (!n.isHostile && !n.isStreetThief) K.PoliceSystem.reportCrime(n.isHospitalStaff ? (killed ? 3 : 2) : 1);
+          if (n.isHospitalStaff) {
+            if (inDxbPunch && K.DubaiHospital && K.DubaiHospital.alertThreat) K.DubaiHospital.alertThreat(this.position, true, false);
+            else if (!inDxbPunch && K.MFClinic && K.MFClinic.alertThreat) K.MFClinic.alertThreat(this.position, true, false);
+          }
+          if (inDxbPunch && K.Dubai && K.Dubai.panicNearby) K.Dubai.panicNearby(n.pos, 18, false);
+          else K.NPCs.panicNearby(n.pos, 18, false);
           hitAny = true;
         }
       });
@@ -962,7 +982,9 @@ window.KALUPUR = window.KALUPUR || {};
         const brakeOrRev = (keys['KeyS'] || keys['ArrowDown'] || touchInput.brake) ? 1 : 0;
         const left = (keys['KeyA'] || keys['ArrowLeft'] || touchInput.steerLeft) ? 1 : 0;
         const right = (keys['KeyD'] || keys['ArrowRight'] || touchInput.steerRight) ? 1 : 0;
-        const boost = (keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.nitro) ? 1.28 : 1.0;
+        const hasUnlimNitro = !!(K.Gameplay && K.Gameplay.hasUnlimitedNitro && K.Gameplay.hasUnlimitedNitro());
+        const boostHeld = !!(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.nitro);
+        const boost = boostHeld ? (hasUnlimNitro ? 1.36 : 1.28) : 1.0;
         const handbrake = !!(keys['Space'] || touchInput.drift);
 
         // SPECIAL BUOYANT PLANING PHYSICS FOR JET SKI & SPEEDBOAT
@@ -1012,8 +1034,8 @@ window.KALUPUR = window.KALUPUR || {};
             if (handbrake) v.vel.z *= Math.pow(0.08, dt);
             const maxSpd = v.maxSpeed * boost;
             v.vel.z = Math.max(-maxSpd, Math.min(maxSpd, v.vel.z));
-            const minZ = v.isDubaiMetro ? -245 : -175;
-            const maxZ = v.isDubaiMetro ? 235 : 286;
+            const minZ = v.isDubaiMetro ? -265 : -175;
+            const maxZ = v.isDubaiMetro ? 245 : 286;
             v.position.z = Math.max(minZ, Math.min(maxZ, v.position.z + v.vel.z * dt));
             v.mesh.position.copy(v.position);
             this.position.copy(v.position);
@@ -1102,11 +1124,11 @@ window.KALUPUR = window.KALUPUR || {};
         // Real 2026 Formula 1 350kW ERS Battery, Kinetic Braking Regen & Active Aero (Straight vs Corner Mode)!
         let effBoost = v.hp <= 0 ? 1.0 : boost;
         if (isF1Car) {
-          if (typeof v.ersBattery !== 'number') v.ersBattery = 100;
-          const wantErs = boost > 1.05 && gas && v.ersBattery > 1 && v.hp > 0;
+          if (typeof v.ersBattery !== 'number' || hasUnlimNitro) v.ersBattery = 100;
+          const wantErs = boost > 1.05 && gas && (hasUnlimNitro || v.ersBattery > 1) && v.hp > 0;
           if (wantErs) {
-            v.ersBattery = Math.max(0, v.ersBattery - dt * (isMaxDriver ? 15.0 : 18.5));
-            effBoost = 1.26; // Straight Mode + 350kW MGU-K Override (~335 km/h!)
+            if (!hasUnlimNitro) v.ersBattery = Math.max(0, v.ersBattery - dt * (isMaxDriver ? 15.0 : 18.5));
+            effBoost = hasUnlimNitro ? 1.32 : 1.26; // Straight Mode + 350kW MGU-K Override (~335+ km/h!)
           } else {
             effBoost = 1.0;
           }
@@ -1147,8 +1169,11 @@ window.KALUPUR = window.KALUPUR || {};
           braking = true;
         }
 
-        const maxSpd = v.maxSpeed * effBoost * flatMult;
-        fwdVel = Math.max(-maxSpd * 0.4, Math.min(maxSpd, fwdVel));
+        const maxSpd = v._exploded ? 0 : (v.maxSpeed * effBoost * flatMult);
+        fwdVel = v._exploded ? 0 : Math.max(-maxSpd * 0.4, Math.min(maxSpd, fwdVel));
+        if (hasUnlimNitro && boostHeld && gas && fwdVel > 12 && Math.random() < 0.45 && K.Physics) {
+          K.Physics.spawnDust(v.position.x - fwdX * 1.9, (v.position.y || 0) + 0.32, v.position.z - fwdZ * 1.9, 0x38BDF8);
+        }
 
         // Surface-Aware Pacejka-Inspired Tire Traction (Asphalt vs Wet vs Stone vs Go-Kart Slicks!)
         const curG = K.Riverfront ? K.Riverfront.getGroundInfo(v.position.x, v.position.z, v.position.y) : { surface: 'ground' };
@@ -1971,10 +1996,18 @@ window.KALUPUR = window.KALUPUR || {};
       });
     },
 
-    panicNearby(origin, radius = 16) {
-      if (K.Crowds) K.Crowds.panicNearby(origin, radius);
+    panicNearby(origin, radius = 16, isBrandish = false) {
+      if (K.Crowds) K.Crowds.panicNearby(origin, radius, isBrandish);
+      if (K.MFClinic && K.MFClinic.alertThreat) K.MFClinic.alertThreat(origin, !isBrandish, isBrandish);
       this.list.concat(this.ambientList).forEach((hum) => {
-        if (hum.pos.distanceTo(origin) < radius && hum.knockdownTimer <= 0) hum.panicTimer = 5.0;
+        if (hum.isDead || hum._inAmbulance || hum._inClinicBed) return;
+        if (hum.pos.distanceTo(origin) < radius && hum.knockdownTimer <= 0) {
+          const wasCalm = (hum.panicTimer || 0) <= 0.2;
+          hum.panicTimer = Math.max(hum.panicTimer || 0, isBrandish ? 6.0 : 7.5);
+          if (wasCalm && hum.name && Math.random() < (isBrandish ? 0.45 : 0.65)) {
+            this.say(hum, isBrandish ? 'AREY BANDUK!! BHAGO!' : 'GOLI CHALI! BACHAO!', 3.0);
+          }
+        }
       });
     },
 
@@ -2128,6 +2161,10 @@ window.KALUPUR = window.KALUPUR || {};
       if (hum._inAmbulance || hum._inClinicBed) return;
       hum.vy -= 22 * dt;
       hum.pos.x += hum.vel.x * dt; hum.pos.z += hum.vel.z * dt; hum.pos.y += hum.vy * dt;
+      // Realistic Indoor/Outdoor Wall & Furniture Collision for Knocked-Down / Shot Ragdolls!
+      if (K.Physics && K.Physics.resolveCircleWorld) {
+        K.Physics.resolveCircleWorld(hum.pos, hum.r || 0.36, hum.vel, hum.pos.y || 0, false);
+      }
       const kdGround = K.Riverfront ? K.Riverfront.getGroundInfo(hum.pos.x, hum.pos.z, hum.pos.y + 0.5).y : 0;
       const kdFloor = kdGround + 0.16;
       if (hum.pos.y <= kdFloor) {

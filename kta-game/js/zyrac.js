@@ -240,10 +240,10 @@ window.KALUPUR = window.KALUPUR || {};
 
   const Zyrac = {
     scene: null,
-    hqPos: new THREE.Vector3(24, 0, -40),
-    interactPos: new THREE.Vector3(26.5, 0, -37.2),
-    elevatorPos: new THREE.Vector3(29.8, 0, -35.6),
-    roofElevatorPos: new THREE.Vector3(29.8, 14.48, -35.6),
+    hqPos: new THREE.Vector3(44, 0, -40),
+    interactPos: new THREE.Vector3(46.5, 0, -37.2),
+    elevatorPos: new THREE.Vector3(49.8, 0, -35.6),
+    roofElevatorPos: new THREE.Vector3(49.8, 14.48, -35.6),
 
     slideTextures: [],
     screenMaterials: [],
@@ -337,7 +337,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.buildZyracAirship(scene);
       this.buildZyracRiverYacht(scene);
       this.buildDeliveryDrones(scene);
-      this.spawnZyracEditionCar(scene, 11, -44);
+      this.spawnZyracEditionCar(scene, 30, -44);
       this.redrawBigDisplay();
     },
 
@@ -568,6 +568,20 @@ window.KALUPUR = window.KALUPUR || {};
       floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(4, 3);
       const floor = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.24, 12.2), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.24, metalness: 0.35 }));
       floor.position.y = 0.06; floor.receiveShadow = true; g.add(floor);
+
+      // Spacious Open Architectural Forecourt Plaza in front of ZYRAC HQ so the office stands out clearly!
+      const forecourt = new THREE.Mesh(
+        new THREE.PlaneGeometry(10.5, 13.4),
+        new THREE.MeshStandardMaterial({ color: 0x1B1D24, roughness: 0.62, metalness: 0.15 })
+      );
+      forecourt.rotation.x = -Math.PI / 2;
+      forecourt.position.set(-13.3, 0.08, 0);
+      forecourt.receiveShadow = true;
+      g.add(forecourt);
+      const plazaStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 13.4), cyanGlow);
+      plazaStrip.rotation.x = -Math.PI / 2;
+      plazaStrip.position.set(-18.5, 0.09, 0);
+      g.add(plazaStrip);
 
       // GROUND FLOOR HOLLOW WALKABLE WALLS (Height 5.2m) — Wide 4.4m Open West Glass Entrance!
       const eastWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.2, 12.0), wallInterior);

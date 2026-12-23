@@ -5,7 +5,7 @@ window.KALUPUR = window.KALUPUR || {};
 
   // 14 Verified Open Release Locations across Ahmedabad — Shuffled so EVERY arrest respawns somewhere different!
   const BUSTED_RESPAWN_SPOTS = [
-    { id: 'zyrac_hq', name: 'ZYRAC Software HQ (by Faiz)', x: 14, z: -36 },
+    { id: 'zyrac_hq', name: 'ZYRAC Software HQ (by Faiz)', x: 31, z: -36 },
     { id: 'riverfront_east', name: 'Sabarmati Riverfront East', x: -246, z: 42 },
     { id: 'atal_bridge', name: 'Atal Bridge Entrance', x: -252, z: 22 },
     { id: 'flower_park', name: 'Riverfront Flower Park (West)', x: -460, z: 22 },
@@ -21,13 +21,20 @@ window.KALUPUR = window.KALUPUR || {};
     { id: 'tower', name: 'Kalupur Tower Chowk', x: -14, z: -54 }
   ];
 
-  // GTA 5 Style Cooldown Durations by Wanted Star Level (seconds out of sight to evade!)
-  const EVADE_SECONDS = [0, 18, 25, 33, 42, 52];
+  // Accurate 5-Tier Police Escalation Cooldowns:
+  // 1★ = Unknown Suspect (Incident Investigation Only), 2★ = Suspect Acknowledged,
+  // 3★ = Active Chase + Car Stop -> Pull Out -> Lathicharge, 4★–5★ = Military Shoot-to-Kill!
+  const EVADE_SECONDS = [0, 14, 22, 32, 44, 56];
 
   const PoliceSystem = {
     wantedStars: 0,
     escapeTimer: 0,
-    evadeDuration: 18,
+    evadeDuration: 14,
+    suspectKnown: false,
+    incidentPos: new THREE.Vector3(),
+    pullOutLockTimer: 0,
+    pullOutPinTimer: 0,
+    chopperFireCd: 0,
     inSight: false,
     evading: false,
     sightLossGrace: 0,
@@ -35,7 +42,7 @@ window.KALUPUR = window.KALUPUR || {};
     lastKnownVeh: null,
     carSwappedHidden: false,
     visionRange: 38,
-    visionHalfAngle: 0.72, // ~41° half-cone (82° forward police radar cone!)
+    visionHalfAngle: 0.72,
     cruisers: [],
     officers: [],
     roadblocks: [],
@@ -56,7 +63,11 @@ window.KALUPUR = window.KALUPUR || {};
       this.scene = scene;
       this.wantedStars = 0;
       this.escapeTimer = 0;
-      this.evadeDuration = 18;
+      this.evadeDuration = 14;
+      this.suspectKnown = false;
+      this.pullOutLockTimer = 0;
+      this.pullOutPinTimer = 0;
+      this.chopperFireCd = 0;
       this.inSight = false;
       this.evading = false;
       this.sightLossGrace = 0;
@@ -76,37 +87,70 @@ window.KALUPUR = window.KALUPUR || {};
         if (this.wantedStars > 0) this.clearWanted();
         return;
       }
+      if (K.Combat && K.Combat.recoveringOnBed) return;
       const wasZero = this.wantedStars === 0;
       const prevStars = this.wantedStars;
       this.wantedStars = Math.min(5, this.wantedStars + starAdd);
-      this.evadeDuration = EVADE_SECONDS[this.wantedStars] || 25;
+      this.evadeDuration = EVADE_SECONDS[this.wantedStars] || 22;
       this.escapeTimer = this.evadeDuration;
-      this.inSight = true;
-      this.evading = false;
-      this.sightLossGrace = 3.2;
       this.carSwappedHidden = false;
+
       if (K.Player) {
-        this.lastKnownPos.copy(K.Player.position);
-        this.lastKnownVeh = K.Player.currentVehicle || null;
+        this.incidentPos.copy(K.Player.position);
       }
-      if (wasZero) {
-        K.UI.showToast('1★ WANTED! Break Line-of-Sight & stay out of Police Cones to evade!');
-      } else if (prevStars < 2 && this.wantedStars >= 2) {
-        K.UI.showToast('2★ ALERT! KTR Patrol Cruisers engaging PIT pursuit!');
-      } else if (prevStars < 3 && this.wantedStars >= 3) {
-        K.UI.showToast('3★ ALERT! Armed Tactical Units & Spike Strip Roadblocks deployed!');
-      } else if (prevStars < 4 && this.wantedStars >= 4) {
-        K.UI.showToast('4★ ALERT! KTR Air Patrol Helicopter & Searchlight inbound!');
-      } else if (prevStars < 5 && this.wantedStars >= 5) {
-        K.UI.showToast('5★ MAX LOCKDOWN! Heavy Cruisers, Armed Units & Chopper sweeping city!');
+
+      if (this.wantedStars === 1) {
+        // 1★: Police ONLY know an incident happened — they do NOT know who did it!
+        this.suspectKnown = false;
+        this.inSight = false;
+        this.evading = true;
+        this.sightLossGrace = 0;
+        this.lastKnownPos.copy(this.incidentPos);
+        if (wasZero) {
+          K.UI.showToast('1★ INCIDENT REPORTED! Police know something happened, NOT who did it — leave calmly!');
+        }
+      } else {
+        // 2★+: Suspect identified / acknowledged!
+        this.suspectKnown = true;
+        this.inSight = true;
+        this.evading = false;
+        this.sightLossGrace = 3.0;
+        if (K.Player) {
+          this.lastKnownPos.copy(K.Player.position);
+          this.lastKnownVeh = K.Player.currentVehicle || null;
+        }
+        if (prevStars < 2 && this.wantedStars === 2) {
+          K.UI.showToast('2★ SUSPECT IDENTIFIED! Police now recognize you — patrol units converging!');
+        } else if (prevStars < 3 && this.wantedStars === 3) {
+          K.UI.showToast('3★ ACTIVE CHASE! Police will STOP your car, PULL you out & LATHICHARGE!');
+        } else if (prevStars < 4 && this.wantedStars === 4) {
+          K.UI.showToast('4★ MILITARY GRADE! Armored SWAT, Assault Commandos & Attack Chopper — SHOOT TO KILL!');
+        } else if (prevStars < 5 && this.wantedStars >= 5) {
+          K.UI.showToast('5★ FULL MILITARY LOCKDOWN! Heavy Armored Squads & Lethal Gunship — SURVIVE OR DIE!');
+        }
       }
+
+      // Upgrade patrol fleet to Armored Military Trucks on hitting 4★!
+      if (prevStars < 4 && this.wantedStars >= 4) {
+        for (let i = this.cruisers.length - 1; i >= 0; i--) {
+          if (this.cruisers[i] !== K.Player.currentVehicle && !this.cruisers[i].isMilitary) {
+            if (K.Perf) K.Perf.disposeObject(this.cruisers[i].mesh); else this.scene.remove(this.cruisers[i].mesh);
+            this.cruisers.splice(i, 1);
+          }
+        }
+      }
+
       this.syncCruiserCount();
-      // Deploy an immediate nearby on-foot danda patrol officer when crime happens on foot!
-      if (!K.Player.currentVehicle && this.officers.length < (this.wantedStars >= 3 ? 3 : 1)) {
-        const ang = Math.random() * Math.PI * 2;
-        const ox = K.Player.position.x + Math.cos(ang) * 16;
-        const oz = K.Player.position.z + Math.sin(ang) * 16;
-        this.spawnFootOfficer(ox, oz, this.wantedStars >= 3);
+
+      // Deploy on-foot units: NONE at 1★; danda cops at 3★; Military Rifle Commandos at 4★–5★!
+      if (this.wantedStars >= 3 && !K.Player.currentVehicle) {
+        const wantOff = this.wantedStars >= 5 ? 4 : (this.wantedStars >= 4 ? 3 : 2);
+        while (this.officers.length < wantOff) {
+          const ang = Math.random() * Math.PI * 2;
+          const ox = K.Player.position.x + Math.cos(ang) * 18;
+          const oz = K.Player.position.z + Math.sin(ang) * 18;
+          if (!this.spawnFootOfficer(ox, oz, this.wantedStars >= 4)) break;
+        }
       }
       if (this.wantedStars >= 3 && this.roadblocks.length < 2) this.deployRoadblock();
       if (this.wantedStars >= 4 && !this.chopper) this.spawnChopper();
@@ -115,6 +159,10 @@ window.KALUPUR = window.KALUPUR || {};
     clearWanted() {
       this.wantedStars = 0;
       this.escapeTimer = 0;
+      this.suspectKnown = false;
+      this.pullOutLockTimer = 0;
+      this.pullOutPinTimer = 0;
+      this.chopperFireCd = 0;
       this.inSight = false;
       this.evading = false;
       this.sightLossGrace = 0;
@@ -152,43 +200,60 @@ window.KALUPUR = window.KALUPUR || {};
       const wY = K.Flood ? K.Flood.getWaveHeight(tmp.x, tmp.z) : -99;
       if (wY > gInfo.y + 0.65) return null;
 
+      const isMilitary = !!armed;
       const inDxb = !!(K.World && K.World.isDubai());
       const rig = K.Characters.createRealisticHumanRig({
         skin: Math.random() > 0.5 ? '#b57445' : '#d99b66',
-        shirt: inDxb ? '#14532D' : '#C8A97E', // Dubai dark green OR Indian Khaki KTR Patrol uniform!
-        pants: inDxb ? '#0F291E' : '#9C7E54',
-        hatColor: inDxb ? '#052E16' : '#78350F'
+        shirt: isMilitary ? '#263322' : (inDxb ? '#14532D' : '#C8A97E'),
+        pants: isMilitary ? '#171E15' : (inDxb ? '#0F291E' : '#9C7E54'),
+        hatColor: isMilitary ? '#111318' : (inDxb ? '#052E16' : '#78350F')
       });
 
-      // Attach authentic 3D Tapered Wooden Danda (Lathi) with brass ferrule & grip to right hand!
       const dandaGrp = new THREE.Group();
-      const woodMat = K.Perf ? K.Perf.getMat('dandaWood', () => new THREE.MeshStandardMaterial({ color: 0x78350F, roughness: 0.72 })) : new THREE.MeshStandardMaterial({ color: 0x78350F, roughness: 0.72 });
-      const gripMat = K.Perf ? K.Perf.getMat('dandaGrip', () => new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.9 })) : new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.9 });
-      const brassMat = K.Perf ? K.Perf.getMat('dandaBrass', () => new THREE.MeshStandardMaterial({ color: 0xE29B47, metalness: 0.85, roughness: 0.25 })) : new THREE.MeshStandardMaterial({ color: 0xE29B47, metalness: 0.85, roughness: 0.25 });
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.023, 0.92, 8), woodMat);
-      shaft.position.y = -0.38;
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.20, 8), gripMat);
-      grip.position.y = -0.04;
-      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.08, 8), brassMat);
-      tip.position.y = -0.84;
-      dandaGrp.add(shaft, grip, tip);
-      dandaGrp.position.set(0, -0.25, 0.04);
-      dandaGrp.rotation.x = Math.PI / 2.2;
-      rig.rightArm.elbow.add(dandaGrp);
+      if (isMilitary) {
+        const vestMat = K.Perf ? K.Perf.getMat('milVest', () => new THREE.MeshStandardMaterial({ color: 0x16191D, roughness: 0.55, metalness: 0.4 })) : new THREE.MeshStandardMaterial({ color: 0x16191D, roughness: 0.55 });
+        const vest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.28), vestMat);
+        vest.position.set(0, 1.32, 0); rig.upperGrp.add(vest);
+        const helm = new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), vestMat);
+        helm.position.set(0, 0.03, 0); rig.headGrp.add(helm);
 
-      // Subtle floating KTR PATROL badge
-      const badgeTex = K.Textures.makeCanvasTexture(160, 38, (ctx, W, H) => {
-        ctx.fillStyle = 'rgba(17, 17, 19, 0.86)';
+        const gunMat = K.Perf ? K.Perf.getMat('milGun', () => new THREE.MeshStandardMaterial({ color: 0x111216, metalness: 0.85, roughness: 0.25 })) : new THREE.MeshStandardMaterial({ color: 0x111216, metalness: 0.85 });
+        const recv = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.11, 0.46), gunMat);
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.42, 6), gunMat);
+        barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.02, 0.36);
+        const mag = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.18, 0.07), gunMat);
+        mag.position.set(0, -0.12, 0.06); mag.rotation.x = 0.2;
+        dandaGrp.add(recv, barrel, mag);
+        dandaGrp.position.set(0, -0.24, 0.14);
+        rig.rightArm.elbow.add(dandaGrp);
+      } else {
+        const woodMat = K.Perf ? K.Perf.getMat('dandaWood', () => new THREE.MeshStandardMaterial({ color: 0x78350F, roughness: 0.72 })) : new THREE.MeshStandardMaterial({ color: 0x78350F, roughness: 0.72 });
+        const gripMat = K.Perf ? K.Perf.getMat('dandaGrip', () => new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.9 })) : new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.9 });
+        const brassMat = K.Perf ? K.Perf.getMat('dandaBrass', () => new THREE.MeshStandardMaterial({ color: 0xE29B47, metalness: 0.85, roughness: 0.25 })) : new THREE.MeshStandardMaterial({ color: 0xE29B47, metalness: 0.85, roughness: 0.25 });
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.023, 0.92, 8), woodMat);
+        shaft.position.y = -0.38;
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.20, 8), gripMat);
+        grip.position.y = -0.04;
+        const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.08, 8), brassMat);
+        tip.position.y = -0.84;
+        dandaGrp.add(shaft, grip, tip);
+        dandaGrp.position.set(0, -0.25, 0.04);
+        dandaGrp.rotation.x = Math.PI / 2.2;
+        rig.rightArm.elbow.add(dandaGrp);
+      }
+
+      const badgeTex = K.Textures.makeCanvasTexture(176, 38, (ctx, W, H) => {
+        ctx.fillStyle = isMilitary ? 'rgba(22, 28, 20, 0.92)' : 'rgba(17, 17, 19, 0.86)';
         ctx.fillRect(4, 4, W - 8, H - 8);
-        ctx.strokeStyle = armed ? '#EF4444' : '#3B82F6';
+        ctx.strokeStyle = isMilitary ? '#EF4444' : '#3B82F6';
         ctx.lineWidth = 3;
         ctx.strokeRect(4, 4, W - 8, H - 8);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = '700 17px "JetBrains Mono", monospace';
+        ctx.fillStyle = isMilitary ? '#FCA5A5' : '#FFFFFF';
+        ctx.font = '700 15px "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(armed ? 'KTR ARMED' : 'KTR PATROL', W / 2, H / 2 + 1);
-      }, armed ? 'off_badge_armed' : 'off_badge_danda');
+        ctx.fillText(isMilitary ? 'MILITARY SWAT' : 'KTR PATROL', W / 2, H / 2 + 1);
+      }, isMilitary ? 'off_badge_military' : 'off_badge_danda');
       const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex, transparent: true }));
       badge.scale.set(1.25, 0.30, 1);
       badge.position.set(0, 2.22, 0);
@@ -433,17 +498,25 @@ window.KALUPUR = window.KALUPUR || {};
       const spawnY = K.Riverfront ? K.Riverfront.getGroundInfo(best.x, best.z, 6.0).y : 0;
 
       const inDxb = !!(K.World && K.World.isDubai());
-      const mesh = inDxb ? K.Vehicles.buildDubaiPoliceMesh() : K.Vehicles.buildPoliceInterceptorMesh();
+      const isMil = this.wantedStars >= 4;
+      const mesh = isMil && K.Vehicles.buildMilitaryTruckMesh
+        ? K.Vehicles.buildMilitaryTruckMesh()
+        : (inDxb ? K.Vehicles.buildDubaiPoliceMesh() : K.Vehicles.buildPoliceInterceptorMesh());
       mesh.position.set(best.x, spawnY, best.z);
       this.scene.add(mesh);
 
-      const cop1 = K.Characters.createRealisticHumanRig({ skin: '#b57445', shirt: '#D2B48C', pants: '#A1887F' });
-      cop1.setSeated(true); cop1.root.position.set(-0.46, 0.58, -0.05); mesh.add(cop1.root);
-      const cop2 = K.Characters.createRealisticHumanRig({ skin: '#d99b66', shirt: '#D2B48C', pants: '#A1887F' });
-      cop2.setSeated(true); cop2.root.position.set(0.46, 0.58, -0.05); mesh.add(cop2.root);
+      const copShirt = isMil ? '#263322' : '#D2B48C';
+      const copPants = isMil ? '#171E15' : '#A1887F';
+      const cop1 = K.Characters.createRealisticHumanRig({ skin: '#b57445', shirt: copShirt, pants: copPants });
+      cop1.setSeated(true); cop1.root.position.set(-0.46, isMil ? 0.96 : 0.58, -0.05); mesh.add(cop1.root);
+      const cop2 = K.Characters.createRealisticHumanRig({ skin: '#d99b66', shirt: copShirt, pants: copPants });
+      cop2.setSeated(true); cop2.root.position.set(0.46, isMil ? 0.96 : 0.58, -0.05); mesh.add(cop2.root);
 
       this.cruisers.push({
-        type: inDxb ? 'Dubai Super Patrol' : 'Police Interceptor', city: inDxb ? 'dubai' : 'ahmedabad', label: inDxb ? 'KTR Dubai Super-Patrol' : 'KTR Patrol Cruiser', isPolice: true, mesh,
+        type: isMil ? 'Luxury SUV' : (inDxb ? 'Dubai Super Patrol' : 'Police Interceptor'),
+        city: inDxb ? 'dubai' : 'ahmedabad',
+        label: isMil ? 'KTR Military SWAT Armored' : (inDxb ? 'KTR Dubai Super-Patrol' : 'KTR Patrol Cruiser'),
+        isPolice: true, isMilitary: isMil, mesh,
         position: new THREE.Vector3(best.x, spawnY, best.z), vel: new THREE.Vector3(),
         vy: 0, suspY: 0, suspVel: 0, flatTires: false, hp: 100, wrecked: false, lightsOn: true,
         rotationY: best.rotY || 0,
@@ -466,6 +539,7 @@ window.KALUPUR = window.KALUPUR || {};
 
     update(dt, t) {
       if (this.bustedCooldown > 0) this.bustedCooldown -= dt;
+      if (this.pullOutLockTimer > 0) this.pullOutLockTimer = Math.max(0, this.pullOutLockTimer - dt);
       if (K.Cheats && K.Cheats.neverWanted) {
         if (this.wantedStars > 0 || this.cruisers.length > 0 || this.chopper) this.clearWanted();
         return;
@@ -475,66 +549,87 @@ window.KALUPUR = window.KALUPUR || {};
         const shelteredNow = this.isPlayerSheltered();
         let spotted = false;
 
-        // 1. Check Cruisers' Forward Radar Vision Cones + Building LOS!
-        for (let i = 0; i < this.cruisers.length; i++) {
-          const pc = this.cruisers[i];
-          if (pc === K.Player.currentVehicle || (typeof pc.hp === 'number' && pc.hp <= 0)) continue;
-          if (this.checkUnitSight(pc.position.x, pc.position.y || 0, pc.position.z, pc.rotationY, this.visionRange, this.visionHalfAngle)) {
-            spotted = true; break;
+        if (this.wantedStars === 1) {
+          // 1★ ACCURATE LOGIC: Police ONLY know an incident happened at incidentPos — NOT who did it!
+          this.suspectKnown = false;
+          this.inSight = false;
+          this.evading = true;
+          const holdingGunAtScene = !!(K.Weapons && K.Weapons.isGunEquipped() && Math.hypot(K.Player.position.x - this.incidentPos.x, K.Player.position.z - this.incidentPos.z) < 16);
+          if (holdingGunAtScene) {
+            for (let i = 0; i < this.cruisers.length; i++) {
+              const pc = this.cruisers[i];
+              if (this.checkUnitSight(pc.position.x, pc.position.y || 0, pc.position.z, pc.rotationY, 22, 0.72)) {
+                this.reportCrime(1); // Caught holding gun at scene -> escalates to 2★ Suspect Identified!
+                break;
+              }
+            }
           }
-        }
-        // 2. Check On-Foot Patrol Officers' Vision Cones + LOS!
-        if (!spotted) {
-          for (let i = 0; i < this.officers.length; i++) {
-            const o = this.officers[i];
-            if (o.isDead || o.knockdownTimer > 0) continue;
-            const oYaw = o.rig && o.rig.root ? o.rig.root.rotation.y : 0;
-            if (this.checkUnitSight(o.pos.x, o.pos.y || 0, o.pos.z, oYaw, 26, 0.85)) {
+          const calmMult = Math.hypot(K.Player.position.x - this.incidentPos.x, K.Player.position.z - this.incidentPos.z) > 28 ? 1.45 : 0.9;
+          this.escapeTimer = Math.max(0, this.escapeTimer - dt * calmMult);
+          if (this.escapeTimer <= 0) {
+            this.clearWanted();
+            K.UI.showToast('Incident Closed! Police investigated the scene and never identified you!');
+            return;
+          }
+        } else {
+          // 2★–5★ ACCURATE GTA 5 LOS + VISION CONE DETECTION!
+          this.suspectKnown = true;
+          for (let i = 0; i < this.cruisers.length; i++) {
+            const pc = this.cruisers[i];
+            if (pc === K.Player.currentVehicle || (typeof pc.hp === 'number' && pc.hp <= 0)) continue;
+            if (this.checkUnitSight(pc.position.x, pc.position.y || 0, pc.position.z, pc.rotationY, this.visionRange, this.visionHalfAngle)) {
               spotted = true; break;
             }
           }
-        }
-        // 3. Check 4★ Police Chopper Aerial Visual (Blocked by roofs/Metro/interiors!)
-        if (!spotted && !shelteredNow && this.chopper && this.chopper.hp > 0) {
-          const dCh = Math.hypot(K.Player.position.x - this.chopper.spotPos.x, K.Player.position.z - this.chopper.spotPos.z);
-          if (dCh < 15.5) spotted = true;
-        }
-
-        // Track Hidden Car Swap Bonus (just like GTA 5!)
-        if (!spotted && this.evading && K.Player.currentVehicle && K.Player.currentVehicle !== this.lastKnownVeh) {
-          if (!this.carSwappedHidden) {
-            this.carSwappedHidden = true;
-            if (K.UI) K.UI.showToast('Swapped car out of sight! Police vision reduced & evade speed 2×!');
-          }
-        }
-
-        if (spotted) {
-          if (this.evading && K.UI) K.UI.showToast('SPOTTED! Police re-acquired your position!');
-          this.inSight = true;
-          this.evading = false;
-          this.sightLossGrace = 2.6;
-          this.carSwappedHidden = false;
-          this.lastKnownPos.copy(K.Player.position);
-          this.lastKnownVeh = K.Player.currentVehicle || null;
-          this.evadeDuration = EVADE_SECONDS[this.wantedStars] || 25;
-          this.escapeTimer = this.evadeDuration;
-        } else {
-          if (this.sightLossGrace > 0) {
-            this.sightLossGrace -= dt;
-            // Brief grace window while turning a corner before stars begin flashing
-            this.lastKnownPos.lerp(K.Player.position, Math.min(1, dt * 1.4));
-          } else {
-            if (!this.evading) {
-              this.evading = true;
-              this.inSight = false;
-              if (K.UI) K.UI.showToast('OUT OF SIGHT! Stay clear of Police Cones while stars flash!');
+          if (!spotted) {
+            for (let i = 0; i < this.officers.length; i++) {
+              const o = this.officers[i];
+              if (o.isDead || o.knockdownTimer > 0) continue;
+              const oYaw = o.rig && o.rig.root ? o.rig.root.rotation.y : 0;
+              if (this.checkUnitSight(o.pos.x, o.pos.y || 0, o.pos.z, oYaw, 28, 0.88)) {
+                spotted = true; break;
+              }
             }
-            const stealthMult = (shelteredNow || this.carSwappedHidden) ? 2.15 : 1.0;
-            this.escapeTimer = Math.max(0, this.escapeTimer - dt * stealthMult);
-            if (this.escapeTimer <= 0) {
-              this.clearWanted();
-              K.UI.showToast('ESCAPED! Police lost your trail — Wanted Stars cleared!');
-              return;
+          }
+          if (!spotted && !shelteredNow && this.chopper && this.chopper.hp > 0) {
+            const dCh = Math.hypot(K.Player.position.x - this.chopper.spotPos.x, K.Player.position.z - this.chopper.spotPos.z);
+            if (dCh < 16.0) spotted = true;
+          }
+
+          if (!spotted && this.evading && K.Player.currentVehicle && K.Player.currentVehicle !== this.lastKnownVeh) {
+            if (!this.carSwappedHidden) {
+              this.carSwappedHidden = true;
+              if (K.UI) K.UI.showToast('Swapped car out of sight! Police vision reduced & evade speed 2×!');
+            }
+          }
+
+          if (spotted) {
+            if (this.evading && K.UI) K.UI.showToast('SPOTTED! Police re-acquired your position!');
+            this.inSight = true;
+            this.evading = false;
+            this.sightLossGrace = 2.6;
+            this.carSwappedHidden = false;
+            this.lastKnownPos.copy(K.Player.position);
+            this.lastKnownVeh = K.Player.currentVehicle || null;
+            this.evadeDuration = EVADE_SECONDS[this.wantedStars] || 28;
+            this.escapeTimer = this.evadeDuration;
+          } else {
+            if (this.sightLossGrace > 0) {
+              this.sightLossGrace -= dt;
+              this.lastKnownPos.lerp(K.Player.position, Math.min(1, dt * 1.4));
+            } else {
+              if (!this.evading) {
+                this.evading = true;
+                this.inSight = false;
+                if (K.UI) K.UI.showToast('OUT OF SIGHT! Stay clear of Police Cones while stars flash!');
+              }
+              const stealthMult = (shelteredNow || this.carSwappedHidden) ? 2.15 : 1.0;
+              this.escapeTimer = Math.max(0, this.escapeTimer - dt * stealthMult);
+              if (this.escapeTimer <= 0) {
+                this.clearWanted();
+                K.UI.showToast('ESCAPED! Police lost your trail — Wanted Stars cleared!');
+                return;
+              }
             }
           }
         }
@@ -543,7 +638,7 @@ window.KALUPUR = window.KALUPUR || {};
         if (this.sirenClock >= 0.34) {
           this.sirenClock = 0;
           this.sirenPhase = !this.sirenPhase;
-          if (this.inSight || this.cruisers.some((c) => Math.hypot(c.position.x - K.Player.position.x, c.position.z - K.Player.position.z) < 58)) {
+          if (this.wantedStars >= 2 && (this.inSight || this.cruisers.some((c) => Math.hypot(c.position.x - K.Player.position.x, c.position.z - K.Player.position.z) < 58))) {
             K.AudioFX.sirenTick(this.sirenPhase);
           }
         }
@@ -606,14 +701,31 @@ window.KALUPUR = window.KALUPUR || {};
 
         if (ch.hp <= 120 && Math.random() < 0.35) K.Physics.spawnDust(ch.pos.x, ch.pos.y, ch.pos.z, 0x27272A);
         const sheltered = (K.Metro && K.Metro.isPlayerUnderground()) || (K.Zyrac && K.Zyrac.isInsideStudio(K.Player.position)) || (K.SameerTrading && K.SameerTrading.isInsideShop(K.Player.position)) || (K.MFClinic && K.MFClinic.isInsideClinic(K.Player.position)) || (K.Dubai && K.Dubai.isInsideMuseum && K.Dubai.isInsideMuseum(K.Player.position)) || (K.DubaiHospital && K.DubaiHospital.isInsideHospital(K.Player.position)) || !!(K.Luxury && K.Luxury.isInsideResidence(K.Player.position));
-        if (!sheltered && Math.hypot(K.Player.position.x - ch.spotPos.x, K.Player.position.z - ch.spotPos.z) < 5.2) {
+        // 4★–5★ Military Attack Chopper Aerial Gunfire when player is spotted & unsheltered!
+        this.chopperFireCd = Math.max(0, (this.chopperFireCd || 0) - dt);
+        if (!sheltered && !this.evading && this.wantedStars >= 4 && this.chopperFireCd <= 0 && K.Weapons) {
+          const dChP = Math.hypot(K.Player.position.x - ch.pos.x, K.Player.position.z - ch.pos.z);
+          if (dChP < 58) {
+            this.chopperFireCd = this.wantedStars >= 5 ? 0.95 : 1.45;
+            const mzl = ch.pos.clone().add(new THREE.Vector3(0, -1.6, 0));
+            const aim = new THREE.Vector3(
+              K.Player.position.x - mzl.x + (Math.random() - 0.5) * 1.8,
+              (K.Player.position.y + 1.0) - mzl.y,
+              K.Player.position.z - mzl.z + (Math.random() - 0.5) * 1.8
+            ).normalize();
+            K.Weapons.spawnEnemyBullet(mzl, aim, this.wantedStars >= 5 ? 16 : 12);
+            if (K.AudioFX && K.AudioFX.gunshot) K.AudioFX.gunshot('m4a1');
+          }
+        }
+        if (!sheltered && Math.hypot(K.Player.position.x - ch.spotPos.x, K.Player.position.z - ch.spotPos.z) < 6.0) {
           this.spotlightHitTime += dt;
           if (this.spotlightHitTime > 2.5 && this.wantedStars < 5) {
             this.spotlightHitTime = 0;
             this.wantedStars = 5;
-            this.escapeTimer = 300;
+            this.evadeDuration = EVADE_SECONDS[5];
+            this.escapeTimer = this.evadeDuration;
             this.syncCruiserCount();
-            K.UI.showToast('5★ MAX ALERT! Caught in KTR Air Patrol Spotlight!');
+            K.UI.showToast('5★ FULL MILITARY LOCKDOWN! Attack Chopper locked on!');
           }
         }
       }
@@ -649,14 +761,17 @@ window.KALUPUR = window.KALUPUR || {};
         if (distracted) {
           aimX = K.Combat.distractionPos.x;
           aimZ = K.Combat.distractionPos.z;
+        } else if (this.wantedStars === 1) {
+          // 1★: Patrol unit drives calmly to the INCIDENT SCENE to inspect — does NOT chase player!
+          aimX = this.incidentPos.x;
+          aimZ = this.incidentPos.z;
         } else if (this.evading) {
           const searchAng = t * 0.35 + i * 2.1;
           const searchR = 22 + (i % 3) * 16;
           aimX = this.lastKnownPos.x + Math.cos(searchAng) * searchR;
           aimZ = this.lastKnownPos.z + Math.sin(searchAng) * searchR;
         } else {
-          // Lead-Target Intercept: predict moving player trajectory instead of chasing where they were!
-          const leadT = K.Player.speed > 4.0 ? Math.min(1.05, distToPlayer / 30.0) : 0;
+          const leadT = (this.wantedStars >= 3 && K.Player.speed > 4.0) ? Math.min(1.05, distToPlayer / 30.0) : 0;
           aimX = K.Player.position.x + (K.Player.vel ? K.Player.vel.x : 0) * leadT;
           aimZ = K.Player.position.z + (K.Player.vel ? K.Player.vel.z : 0) * leadT;
         }
@@ -777,9 +892,10 @@ window.KALUPUR = window.KALUPUR || {};
         while (rawDiff < -Math.PI) rawDiff += Math.PI * 2;
 
         // Trigger a realistic 3-point reverse turn if stuck OR if target is sharply behind the cruiser!
-        const dismountStop = (!K.Player.currentVehicle && distToPlayer < 11.5 && (pc.hp === undefined || pc.hp > 0));
-        const boxedStop = (K.Player.currentVehicle && distToPlayer < 6.2 && K.Player.speed < 2.2 && (pc.hp === undefined || pc.hp > 0));
-        const wantsStop = holdAtRoadCurb || dismountStop || boxedStop;
+        const incidentStop = (this.wantedStars === 1 && Math.hypot(this.incidentPos.x - pc.position.x, this.incidentPos.z - pc.position.z) < 10.0);
+        const dismountStop = (this.wantedStars >= 2 && !K.Player.currentVehicle && distToPlayer < 12.0 && (pc.hp === undefined || pc.hp > 0));
+        const boxedStop = (this.wantedStars >= 2 && K.Player.currentVehicle && distToPlayer < 6.4 && K.Player.speed < 2.5 && (pc.hp === undefined || pc.hp > 0));
+        const wantsStop = holdAtRoadCurb || incidentStop || dismountStop || boxedStop;
 
         if (!wantsStop && pc.unstuckTimer <= 0) {
           if (curSpd < 1.3 && distToPlayer > 6.5) {
@@ -854,7 +970,8 @@ window.KALUPUR = window.KALUPUR || {};
           K.Physics.spawnDust(pc.position.x + fx * 1.25, (pc.position.y || 0) + 0.88, pc.position.z + fz * 1.25, col);
         }
         const hpScale = pc.hp <= 0 ? 0.0 : (pc.hp <= 35 ? 0.68 : (pc.hp <= 65 ? 0.90 : 1.0));
-        const chaseSpeed = Math.min(33, 20.5 + this.wantedStars * 2.5) * (offRoadMode ? 0.78 : 1.0) * hpScale;
+        const starSpd = this.wantedStars === 1 ? 14.0 : (this.wantedStars === 2 ? 16.0 : (this.wantedStars === 3 ? 28.5 : (this.wantedStars === 4 ? 32.5 : 35.5)));
+        const chaseSpeed = starSpd * (offRoadMode ? 0.80 : 1.0) * hpScale;
         // Realistic Corner Braking: slow firmly on sharp turns so turning radius stays small (NO circling!)
         const absD = Math.abs(diff);
         const turnSlow = absD < 0.28 ? 1.0 : absD < 0.95 ? Math.max(0.32, 1.0 - (absD - 0.28) * 0.95) : 0.22;
@@ -868,17 +985,17 @@ window.KALUPUR = window.KALUPUR || {};
         pc.vel.z += (Math.cos(pc.rotationY) * desiredSpd - pc.vel.z) * Math.min(1, dt * 7.2);
         pc.floodRoll = Math.max(-0.14, Math.min(0.14, (pc.steerAngle || 0) * Math.min(1, Math.hypot(pc.vel.x, pc.vel.z) * 0.05) * 0.16));
 
-        // Deploy On-Foot Danda Patrol Officers when cruiser closes in on foot OR pins a slow/stopped vehicle!
+        // Deploy On-Foot Units: NONE at 1★–2★ (acknowledge/shadow only); Danda Cops at 3★; Military Commandos at 4★–5★!
         pc.deployCd = Math.max(0, (pc.deployCd || 0) - dt);
-        if (pc.hp > 0 && pc.deployCd <= 0 && this.wantedStars > 0) {
-          const shouldDeploy = (!K.Player.currentVehicle && distToPlayer < 19.0) ||
-            (K.Player.currentVehicle && distToPlayer < 12.5 && K.Player.speed < 4.5);
+        if (pc.hp > 0 && pc.deployCd <= 0 && this.wantedStars >= 3) {
+          const shouldDeploy = (!K.Player.currentVehicle && distToPlayer < (this.wantedStars >= 4 ? 26.0 : 19.0)) ||
+            (K.Player.currentVehicle && distToPlayer < 14.5 && K.Player.speed < 6.5);
           if (shouldDeploy) {
-            pc.deployCd = 7.5;
-            const sideX = pc.position.x + Math.cos(pc.rotationY) * 2.1;
-            const sideZ = pc.position.z - Math.sin(pc.rotationY) * 2.1;
-            const armedCop = this.wantedStars >= 3 && (this.officers.length % 2 === 1);
-            this.spawnFootOfficer(sideX, sideZ, armedCop);
+            pc.deployCd = this.wantedStars >= 4 ? 5.2 : 7.0;
+            const sideX = pc.position.x + Math.cos(pc.rotationY) * 2.2;
+            const sideZ = pc.position.z - Math.sin(pc.rotationY) * 2.2;
+            const isMilitaryUnit = this.wantedStars >= 4;
+            this.spawnFootOfficer(sideX, sideZ, isMilitaryUnit);
           }
         }
 
@@ -911,7 +1028,8 @@ window.KALUPUR = window.KALUPUR || {};
 
         const dyPlayer = Math.abs((K.Player.position.y || 0) - (pc.position.y || 0));
         const canBustHere = (pc.hp === undefined || pc.hp > 0) && dyPlayer < 2.4 && !(K.Aviation && K.Aviation.skydiving) && !(K.Metro && K.Metro.isPlayerUnderground()) && !(K.Player.currentVehicle && K.Player.currentVehicle.isTrain);
-        if (this.wantedStars > 0 && canBustHere && distToPlayer < 4.8 && K.Player.speed < 3.8 && this.bustedCooldown <= 0) {
+        // Only 3★ pins cars to STOP & PULL OUT -> LATHICHARGE! (1★ unknown, 2★ caution, 4★–5★ direct shoot-to-kill!)
+        if (this.wantedStars === 3 && canBustHere && distToPlayer < 6.4 && K.Player.speed < 6.5 && this.bustedCooldown <= 0) {
           pc._pinningPlayer = true;
         } else {
           pc._pinningPlayer = false;
@@ -919,11 +1037,48 @@ window.KALUPUR = window.KALUPUR || {};
       }
 
       // =====================================================================
-      // UPDATE ON-FOOT KTR PATROL OFFICERS (SPRINT, DANDA BEATING & ARREST!)
+      // 3★ ACCURATE CAR STOP → PULL OUT OF CAR → LATHICHARGE ARREST SEQUENCE!
       // =====================================================================
       let arrestRate = 0;
+      let pinningCarNow = false;
       for (let i = 0; i < this.cruisers.length; i++) {
-        if (this.cruisers[i]._pinningPlayer) arrestRate += 0.58;
+        if (this.cruisers[i]._pinningPlayer) {
+          if (K.Player.currentVehicle) pinningCarNow = true;
+          else if (this.wantedStars === 3) arrestRate += 0.36;
+        }
+      }
+
+      const pv = K.Player.currentVehicle;
+      if (this.wantedStars === 3 && pv && !pv.isTrain && !pv.isHelicopter && !pv.isWatercraft && this.bustedCooldown <= 0) {
+        const nearCop = this.officers.find((o) => !o.isDead && o.knockdownTimer <= 0 && Math.hypot(o.pos.x - K.Player.position.x, o.pos.z - K.Player.position.z) < 3.6);
+        if ((pinningCarNow || nearCop) && K.Player.speed < 6.5) {
+          // Step 1: Police forcibly STOP the car!
+          pv.vel.multiplyScalar(Math.pow(0.02, dt));
+          this.pullOutPinTimer += dt;
+          if (this.pullOutPinTimer >= 0.65) {
+            // Step 2: Police PULL player OUT of the car door onto the street!
+            this.pullOutPinTimer = 0;
+            this.pullOutLockTimer = 2.6;
+            const prevVeh = pv;
+            K.Player.toggleVehicle();
+            K.Player.staggerTimer = 1.65;
+            if (prevVeh) prevVeh.vel.set(0, 0, 0);
+            if (this.officers.length < 2) {
+              this.spawnFootOfficer(K.Player.position.x + 1.8, K.Player.position.z + 1.2, false);
+              this.spawnFootOfficer(K.Player.position.x - 1.8, K.Player.position.z - 1.2, false);
+            }
+            if (K.AudioFX) { K.AudioFX.crash(0.55); if (K.AudioFX.dandaWhack) K.AudioFX.dandaWhack(); }
+            if (K.Physics) K.Physics.triggerShake(0.50);
+            if (K.UI) {
+              if (K.UI.haptic) K.UI.haptic([35, 25, 45]);
+              K.UI.showToast('3★ POLICE STOPPED YOUR CAR & PULLED YOU OUT! LATHICHARGE!');
+            }
+          }
+        } else {
+          this.pullOutPinTimer = Math.max(0, this.pullOutPinTimer - dt * 1.5);
+        }
+      } else {
+        this.pullOutPinTimer = 0;
       }
 
       const canOfficerInteract = this.wantedStars > 0 && this.bustedCooldown <= 0 &&
@@ -1031,52 +1186,53 @@ window.KALUPUR = window.KALUPUR || {};
           o.rig.rightArm.elbow.rotation.x = -0.35;
         }
 
-        // 1. DANDA (LATHI) BEATING STRIKE within melee reach!
+        // 1. 2★–3★ LATHICHARGE (DANDA BEATDOWN) — Non-lethal arrest at 3★ after pulling player out of car!
         const dyO = Math.abs((K.Player.position.y || 0) - o.pos.y);
-        if (canOfficerInteract && dyO < 2.2 && distP < (K.Player.currentVehicle ? 3.1 : 2.25)) {
+        if (!o.armed && this.wantedStars >= 2 && this.wantedStars <= 3 && canOfficerInteract && dyO < 2.2 && distP < (K.Player.currentVehicle ? 3.2 : 2.35)) {
           if (o.swingCooldown <= 0) {
-            o.swingCooldown = 0.82;
+            o.swingCooldown = 0.72;
             o.swingAnim = 1.0;
             if (K.AudioFX && K.AudioFX.dandaWhack) K.AudioFX.dandaWhack();
             if (K.Player.currentVehicle) {
-              // Banging danda on stopped/slow car cabin!
               K.Physics.triggerShake(0.28);
               if (K.UI && K.UI.haptic) K.UI.haptic(20);
-              if (K.UI) K.UI.showToast('KTR Officer banging danda on your door! Step on the GAS or get BUSTED!');
-            } else {
-              // Direct Danda Hit on Player -> Damage + Physical Knockback + Brief Stagger Slow!
+              if (K.UI) K.UI.showToast(this.wantedStars === 3 ? 'Officer grabbing your car door! Pulling you out!' : '2★ Officer warning you to pull over!');
+            } else if (this.wantedStars === 3) {
+              // 3★ LATHICHARGE: Vigorous danda hits + knockback + stagger, non-lethal floor at 14 HP so they ARREST you!
               const nx = toPx / (distP || 1), nz = toPz / (distP || 1);
-              K.Player.vel.x += nx * 5.8;
-              K.Player.vel.z += nz * 5.8;
-              K.Player.staggerTimer = Math.max(K.Player.staggerTimer || 0, 0.65);
-              if (K.Combat) K.Combat.takeDamage(12 + Math.min(4, this.wantedStars), 'Beaten with KTR Patrol danda!');
+              K.Player.vel.x += nx * 5.2;
+              K.Player.vel.z += nz * 5.2;
+              K.Player.staggerTimer = Math.max(K.Player.staggerTimer || 0, 0.72);
+              if (K.Combat && K.Combat.health > 15) {
+                const lathiDmg = Math.min(11, K.Combat.health - 14);
+                if (lathiDmg > 0) K.Combat.takeDamage(lathiDmg, 'Lathicharged by KTR Patrol!');
+              }
               if (K.Physics) {
-                K.Physics.triggerShake(0.45);
+                K.Physics.triggerShake(0.42);
                 K.Physics.spawnDust(K.Player.position.x, K.Player.position.y + 1.1, K.Player.position.z, 0xF59E0B);
               }
               if (K.UI && K.UI.haptic) K.UI.haptic([24, 18, 28]);
             }
           }
-          // Arrest progress climbs fast while officer is right on top of you (especially when staggered!)
-          const isPinnedVeh = K.Player.currentVehicle && K.Player.speed < 3.8;
-          if (!K.Player.currentVehicle || isPinnedVeh) {
-            const staggerBoost = (K.Player.staggerTimer && K.Player.staggerTimer > 0) ? 1.45 : 1.0;
-            arrestRate += 0.72 * staggerBoost;
+          if (this.wantedStars === 3 && !K.Player.currentVehicle) {
+            const staggerBoost = (K.Player.staggerTimer && K.Player.staggerTimer > 0) ? 1.55 : 1.0;
+            arrestRate += 0.68 * staggerBoost;
           }
         }
 
-        // 2. 3★+ ARMED PATROL OFFICER SUPPRESSION SHOTS (11m–26m, blocked by walls & cars!)
-        if (o.armed && canOfficerInteract && dyO < 3.5 && distP > 10.5 && distP < 26.5 && o.shootCooldown <= 0 && K.Weapons) {
-          o.shootCooldown = 1.65 + Math.random() * 0.75;
+        // 2. 4★–5★ MILITARY COMMANDOS — DIRECT SHOOT TO KILL (NO LATHICHARGE / NO ARREST, LETHAL RIFLE FIRE!)
+        if ((o.armed || this.wantedStars >= 4) && this.wantedStars >= 4 && canOfficerInteract && !this.evading && dyO < 6.0 && distP < 38.0 && o.shootCooldown <= 0 && K.Weapons) {
+          o.shootCooldown = this.wantedStars >= 5 ? (0.52 + Math.random() * 0.35) : (0.78 + Math.random() * 0.45);
           const muzzle = new THREE.Vector3(o.pos.x, o.pos.y + 1.38, o.pos.z);
+          const spread = this.wantedStars >= 5 ? 0.55 : 0.85;
           const aim = new THREE.Vector3(
-            K.Player.position.x - muzzle.x + (Math.random() - 0.5) * 1.1,
-            (K.Player.position.y + 1.15) - muzzle.y,
-            K.Player.position.z - muzzle.z + (Math.random() - 0.5) * 1.1
+            K.Player.position.x - muzzle.x + (Math.random() - 0.5) * spread,
+            (K.Player.position.y + 1.12) - muzzle.y,
+            K.Player.position.z - muzzle.z + (Math.random() - 0.5) * spread
           ).normalize();
-          K.Weapons.spawnEnemyBullet(muzzle, aim, 10);
-          if (K.AudioFX && K.AudioFX.gunshot) K.AudioFX.gunshot('pistol');
-          o.swingAnim = 0.45;
+          K.Weapons.spawnEnemyBullet(muzzle, aim, this.wantedStars >= 5 ? 20 : 15);
+          if (K.AudioFX && K.AudioFX.gunshot) K.AudioFX.gunshot('m4a1');
+          o.swingAnim = 0.35;
         }
       }
 
@@ -1112,11 +1268,11 @@ window.KALUPUR = window.KALUPUR || {};
     pickNextRespawnSpot() {
       if (K.World && K.World.isDubai()) {
         const dSpots = [
-          { id: 'dxb_t3', name: 'DXB Terminal 3 Arrivals', x: 218, z: -210 },
-          { id: 'dxb_burj', name: 'Burj Khalifa Boulevard', x: 52, z: 4 },
-          { id: 'dxb_palm', name: 'Palm Jumeirah Crescent', x: -272, z: -10 },
+          { id: 'dxb_t3', name: 'DXB Terminal 3 Arrivals', x: 245, z: -235 },
+          { id: 'dxb_burj', name: 'Burj Khalifa Boulevard', x: 54, z: 4 },
+          { id: 'dxb_palm', name: 'Palm Jumeirah Crescent', x: -378, z: -10 },
           { id: 'dxb_marina', name: 'Dubai Marina & JBR Walk', x: -105, z: 175 },
-          { id: 'dxb_souk', name: 'Deira Gold Souk', x: 210, z: -40 }
+          { id: 'dxb_souk', name: 'Deira Gold Souk', x: 234, z: -40 }
         ];
         const pick = dSpots.find((s) => s.id !== this.lastRespawnId && Math.hypot(s.x - K.Player.position.x, s.z - K.Player.position.z) > 40) || dSpots[0];
         this.lastRespawnId = pick.id;
@@ -1159,6 +1315,10 @@ window.KALUPUR = window.KALUPUR || {};
       if (K.StreetView && K.StreetView.cancelAutopilot) K.StreetView.cancelAutopilot();
       if (K.UI && K.UI.touchInput) K.UI.touchInput.fire = false;
       if (K.DubaiLife && K.DubaiLife.resetActivities) K.DubaiLife.resetActivities(false);
+      if (K.Customs && K.Customs.stopMeterMode) K.Customs.stopMeterMode(true);
+      if (K.Races && K.Races.abortRace) K.Races.abortRace(true);
+      if (K.Heists && K.Heists.abort) K.Heists.abort(true);
+      if (K.Gameplay && K.Gameplay.clearStreetEvent) K.Gameplay.clearStreetEvent();
       if (K.Player.currentVehicle) K.Player.toggleVehicle();
       if (K.Weapons) K.Weapons.syncHUD();
       this.clearWanted();

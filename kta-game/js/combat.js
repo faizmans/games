@@ -17,6 +17,13 @@ window.KALUPUR = window.KALUPUR || {};
     distractionTimer: 0,
 
     // Flyable Mini-Drone state
+    recoveringOnBed: false,
+    bedTimer: 0,
+    bedDuration: 15.0,
+    bedCity: 'ahmedabad',
+    bedData: null,
+    _wastedAutoTimer: null,
+    _lastBedSpeakSec: -1,
     droneActive: false,
     droneMesh: null,
     dronePos: new THREE.Vector3(),
@@ -82,18 +89,27 @@ window.KALUPUR = window.KALUPUR || {};
       }
     },
 
+    getMaxArmor() {
+      return (K.Gameplay && K.Gameplay.getCollectedCount && K.Gameplay.getCollectedCount() >= 5) ? 125 : 100;
+    },
+
     heal(hpAdd, armorAdd) {
       this.health = Math.min(100, this.health + hpAdd);
-      this.armor = Math.min(100, this.armor + armorAdd);
+      this.armor = Math.min(this.getMaxArmor(), this.armor + armorAdd);
       K.AudioFX.heal();
     },
 
     triggerWasted(reason) {
+      if (this.recoveringOnBed) return;
       if (this.droneActive) this.toggleDrone(false);
       if (K.UI && K.UI.touchInput) K.UI.touchInput.fire = false;
       if (K.DubaiLife && K.DubaiLife.resetActivities) K.DubaiLife.resetActivities(false);
+      if (K.Customs && K.Customs.stopMeterMode) K.Customs.stopMeterMode(true);
+      if (K.Races && K.Races.abortRace) K.Races.abortRace(true);
+      if (K.Heists && K.Heists.abort) K.Heists.abort(true);
+      if (K.Gameplay && K.Gameplay.clearStreetEvent) K.Gameplay.clearStreetEvent();
       if (K.Player.currentVehicle) K.Player.toggleVehicle();
-      if (K.Weapons) K.Weapons.syncHUD();
+      if (K.Weapons) { K.Weapons.equip('none', true); K.Weapons.syncHUD(); }
       if (K.Multiplayer && K.Multiplayer.ridingAsPassenger) K.Multiplayer.exitPassenger();
       K.PoliceSystem.clearWanted();
       if (K.Missions && K.Missions.activeMission) K.Missions.failMission('You were WASTED!');
@@ -103,26 +119,144 @@ window.KALUPUR = window.KALUPUR || {};
       const desc = document.getElementById('wasted-desc');
       if (desc) {
         desc.textContent = inDubai
-          ? `${reason} Treated by Dr. Nadia & Paramedic Tariq at Dubai Healthcare Blvd Hospital (ER 998). Bill: ₹${bill}`
-          : `${reason} Treated by Doctor & Compounder at FM / MF Hospital (Kalupur Tower). Bill: ₹${bill}`;
+          ? `${reason} Ambulance rushing you to Dubai Healthcare Blvd Hospital (ER 998) ICU Bed (15s recovery). Bill: ₹${bill}`
+          : `${reason} 108 Ambulance rushing you to FM / MF Hospital ICU Bed (15s recovery). Bill: ₹${bill}`;
       }
       if (K.UI && K.UI.haptic) K.UI.haptic([35, 30, 50]);
       document.getElementById('wasted-overlay').classList.remove('d-none');
+      if (this._wastedAutoTimer) clearTimeout(this._wastedAutoTimer);
+      this._wastedAutoTimer = setTimeout(() => {
+        if (!document.getElementById('wasted-overlay').classList.contains('d-none')) {
+          this.respawnAtHospital();
+        }
+      }, 2200);
     },
 
     respawnAtHospital() {
-      this.health = 100;
-      this.armor = Math.max(this.armor, 25);
+      if (this._wastedAutoTimer) { clearTimeout(this._wastedAutoTimer); this._wastedAutoTimer = null; }
       document.getElementById('wasted-overlay').classList.add('d-none');
       const inDubai = !!(K.World && K.World.isDubai());
-      const sp = inDubai
-        ? (K.DUBAI_SPAWN_POINTS['Dubai Hospital'] || { x: 186, z: -69 })
-        : (K.SPAWN_POINTS['FM / MF Hospital (Kalupur Tower)'] || K.SPAWN_POINTS['Civil Hospital']);
-      K.Player.teleport(sp.x, sp.z);
-      K.UI.saveGame();
-      K.UI.showToast(inDubai
-        ? 'Treated & discharged at Dubai Healthcare Blvd Hospital (ER 998) — Full Health restored!'
-        : 'Treated & discharged at FM / MF Hospital (Kalupur Tower) — Full Health restored!');
+      const hosp = inDubai ? K.DubaiHospital : K.MFClinic;
+      const bed = (hosp && hosp.admitPlayerToBed) ? hosp.admitPlayerToBed() : null;
+
+      if (!bed) {
+        this.health = 100;
+        this.armor = Math.max(this.armor, 30);
+        const sp = inDubai
+          ? (K.DUBAI_SPAWN_POINTS['Dubai Hospital'] || { x: 186, z: -69 })
+          : (K.SPAWN_POINTS['FM / MF Hospital (Kalupur Tower)'] || { x: -4, z: -49 });
+        K.Player.teleport(sp.x, sp.z);
+        K.UI.saveGame();
+        return;
+      }
+
+      this.recoveringOnBed = true;
+      this.bedDuration = 15.0;
+      this.bedTimer = 15.0;
+      this.bedCity = inDubai ? 'dubai' : 'ahmedabad';
+      this.bedData = bed;
+      this._lastBedSpeakSec = 15;
+      this.health = 5;
+
+      if (K.Aviation && K.Aviation.skydiving) K.Aviation.endSkydive();
+      if (K.Superheroes) K.Superheroes.isFlying = false;
+      K.Player.vel.set(0, 0, 0);
+      K.Player.vy = 0;
+      K.Player.isGrounded = true;
+      K.Player.position.copy(bed.worldPos);
+      if (K.Player.rig && K.Player.rig.root) {
+        K.Player.rig.setSeated(false);
+        K.Player.rig.root.position.copy(bed.worldPos);
+        K.Player.rig.root.rotation.set(0, Math.PI / 2, 0);
+        K.Player.rig.body.rotation.set(Math.PI / 2, 0, 0);
+      }
+
+      const hud = document.getElementById('bed-recovery-hud');
+      const titleEl = document.getElementById('bed-rec-title');
+      if (titleEl) titleEl.textContent = inDubai ? 'DUBAI ER 998 · ICU BED #1 RECOVERY' : 'FM / MF HOSPITAL · ICU BED #1 RECOVERY';
+      if (hud) hud.classList.remove('d-none');
+      if (K.UI) K.UI.showToast(inDubai
+        ? 'Woke up on Dubai ER 998 ICU Bed! Recovering for 15 seconds...'
+        : 'Woke up on FM / MF Hospital ICU Bed! Recovering for 15 seconds...');
+    },
+
+    updateBedRecovery(dt, t) {
+      if (!this.recoveringOnBed || !this.bedData) return;
+      this.bedTimer = Math.max(0, this.bedTimer - dt);
+      const frac = 1.0 - (this.bedTimer / this.bedDuration);
+      this.health = Math.max(5, Math.min(100, Math.round(5 + frac * 95)));
+
+      K.Player.vel.set(0, 0, 0);
+      K.Player.vy = 0;
+      K.Player.position.copy(this.bedData.worldPos);
+      if (K.Player.rig && K.Player.rig.root) {
+        K.Player.rig.root.position.copy(this.bedData.worldPos);
+        K.Player.rig.root.rotation.set(0, Math.PI / 2, 0);
+        K.Player.rig.body.rotation.set(Math.PI / 2, 0, 0);
+      }
+
+      const secLeft = Math.ceil(this.bedTimer);
+      const tmEl = document.getElementById('bed-rec-timer');
+      const barEl = document.getElementById('bed-rec-bar');
+      const hpEl = document.getElementById('bed-rec-hp');
+      if (tmEl) tmEl.textContent = `${secLeft}s`;
+      if (barEl) barEl.style.width = `${Math.round(frac * 100)}%`;
+      if (hpEl) hpEl.textContent = `${this.health} HP · ${Math.round(frac * 100)}%`;
+
+      if (secLeft !== this._lastBedSpeakSec) {
+        this._lastBedSpeakSec = secLeft;
+        const hosp = this.bedCity === 'dubai' ? K.DubaiHospital : K.MFClinic;
+        if (hosp && hosp.sayStaff) {
+          if (secLeft === 13) {
+            hosp.sayStaff(hosp.doctor, this.bedCity === 'dubai'
+              ? 'Vitals stabilizing habibi! Rest on Bed #1 for 15 seconds!'
+              : 'Pulse stable ho rahi hai Faiz bhai! 15 seconds ICU bed par rest karo!', 4.0);
+          } else if (secLeft === 7) {
+            const asst = hosp.compounder || hosp.medic;
+            hosp.sayStaff(asst, this.bedCity === 'dubai'
+              ? 'Saline drip 50% complete — almost back to full strength!'
+              : 'Saline drip aur glucose lag gaya hai — bas 7 seconds aur!', 3.8);
+          }
+        }
+      }
+
+      if (this.bedTimer <= 0) {
+        this.finishBedRecovery();
+      }
+    },
+
+    finishBedRecovery() {
+      const bed = this.bedData;
+      const inDubai = this.bedCity === 'dubai';
+      const hosp = inDubai ? K.DubaiHospital : K.MFClinic;
+      this.recoveringOnBed = false;
+      this.bedTimer = 0;
+      this.bedData = null;
+      this.health = 100;
+      this.armor = Math.max(this.armor, 35);
+
+      const standX = bed && bed.docStand ? bed.docStand.x + 0.65 : (inDubai ? 186 : -4);
+      const standZ = bed && bed.docStand ? bed.docStand.z : (inDubai ? -80 : -40);
+      K.Player.position.set(standX, 0.18, standZ);
+      K.Player.vel.set(0, 0, 0);
+      K.Player.vy = 0;
+      K.Player.isGrounded = true;
+      if (K.Player.rig && K.Player.rig.root) {
+        K.Player.rig.body.rotation.set(0, 0, 0);
+        K.Player.rig.root.rotation.set(0, 0, 0);
+        K.Player.rig.root.position.copy(K.Player.position);
+      }
+
+      if (hosp && hosp.dischargePlayerFromBed) hosp.dischargePlayerFromBed();
+      const hud = document.getElementById('bed-recovery-hud');
+      if (hud) hud.classList.add('d-none');
+      if (K.AudioFX) K.AudioFX.heal();
+      if (K.UI) {
+        K.UI.saveGame();
+        K.UI.showToast(inDubai
+          ? 'Reborn & fully recovered on Dubai ER 998 ICU Bed! Full Health restored!'
+          : 'Reborn & fully recovered on FM / MF Hospital ICU Bed! Full Health restored!');
+      }
     },
 
     // Throw Sutli Bomb / Firecracker Distraction to Lure Police Away!

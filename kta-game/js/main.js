@@ -68,6 +68,7 @@ window.KALUPUR = window.KALUPUR || {};
 
   function isInputBlocked() {
     if (K.Preloader && K.Preloader.active) return true;
+    if (K.Combat && K.Combat.recoveringOnBed) return true;
     if (K.World && K.World.isFlyingTransition) return true;
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
@@ -136,11 +137,16 @@ window.KALUPUR = window.KALUPUR || {};
       } else if (e.code === 'KeyB') {
         if (K.UI && K.UI.toggleComicChat) K.UI.toggleComicChat();
       } else if (e.code === 'KeyK') {
-        K.Superheroes.cycleHero();
+        if (K.Player.currentVehicle && K.Customs && K.Customs.triggerHydraulicBounce()) {
+          // Hydraulic lowrider hop while driving!
+        } else {
+          K.Superheroes.cycleHero();
+        }
       } else if (e.code === 'KeyN') {
         K.Anime.triggerTransform();
       } else if (e.code === 'KeyH' && K.Player.currentVehicle) {
-        K.AudioFX.horn(K.Player.currentVehicle.type);
+        const cv = K.Player.currentVehicle;
+        K.AudioFX.horn(cv.type, cv._customHorn || (K.Customs && K.Customs.activeHornId));
         K.Map.scatterPigeons(K.Player.position, 18);
         if (K.Crowds) {
           const ry = K.Player.currentVehicle.rotationY;
@@ -168,8 +174,11 @@ window.KALUPUR = window.KALUPUR || {};
           K.Weapons.startReload();
         } else {
           const on = K.AudioFX.toggleRadio();
-          document.getElementById('radio-label').textContent = on ? 'Radio On' : 'Radio Off';
-          K.UI.showToast(on ? 'Amdavad Street Radio ON' : 'Radio OFF');
+          const stName = K.AudioFX.getRadioStationName ? K.AudioFX.getRadioStationName() : (on ? 'Radio On' : 'Radio Off');
+          document.getElementById('radio-label').textContent = stName;
+          const mRad = document.getElementById('m-radio-label');
+          if (mRad) mRad.textContent = on ? stName.split(' ')[0] : 'Radio';
+          K.UI.showToast(on ? `Radio Tuned: ${stName}` : 'Radio OFF');
         }
 
       } else if (e.code === 'KeyG') {
@@ -313,6 +322,10 @@ window.KALUPUR = window.KALUPUR || {};
     await stepYield();
 
     if (K.Luxury) K.Luxury.initProfile(profile);
+    if (K.Customs) K.Customs.initProfile(profile);
+    if (K.Races) K.Races.initProfile(profile);
+    if (K.Heists) K.Heists.initProfile(profile);
+    if (K.Gameplay) K.Gameplay.initProfile(profile);
     const spawn = K.SPAWN_POINTS[profile.home] || K.SPAWN_POINTS['Kalupur Tower'];
     K.Player.position.set(spawn.x, 0, spawn.z);
     K.Player.init(scene, profile);
@@ -332,6 +345,8 @@ window.KALUPUR = window.KALUPUR || {};
     }
     if (K.MFClinic) K.MFClinic.build(ahmedabadRoot);
     if (K.Luxury) K.Luxury.buildAhmedabad(ahmedabadRoot);
+    if (K.Heists) K.Heists.buildCityTurfRings('ahmedabad', ahmedabadRoot);
+    if (K.Gameplay) K.Gameplay.buildCityCollectibles('ahmedabad', ahmedabadRoot);
     if (K.Weapons) {
       K.Weapons.init(scene, ahmedabadRoot, profile);
       if (K.Player.rig) K.Weapons.attachModelsToRig(K.Player.rig);
@@ -414,11 +429,13 @@ window.KALUPUR = window.KALUPUR || {};
         }
         if (K.MFClinic) {
           dynAmd.push(K.MFClinic.consultRing, K.MFClinic.roofBeacon, K.MFClinic.doctor && K.MFClinic.doctor.rig.root, K.MFClinic.compounder && K.MFClinic.compounder.rig.root, K.MFClinic.ambulance && K.MFClinic.ambulance.mesh);
+          (K.MFClinic.clinicProps || []).forEach((pr) => dynAmd.push(pr.mesh));
         }
         if (K.Luxury && K.Luxury.amdTurntables) K.Luxury.amdTurntables.forEach((tt) => dynAmd.push(tt.pivot));
         if (K.Weapons) (K.Weapons.pickups || []).forEach((pk) => dynAmd.push(pk.group));
         if (K.Combat) (K.Combat.destructibles || []).forEach((d) => dynAmd.push(d.mesh));
         if (K.Physics) (K.Physics.props || []).forEach((pr) => dynAmd.push(pr.mesh));
+        if (K.Gameplay) K.Gameplay.getDynamicCollectibleMeshes('ahmedabad').forEach((m) => dynAmd.push(m));
         K.Perf.freezeStaticMatrices(ahmedabadRoot, dynAmd);
       }
     }
@@ -482,6 +499,7 @@ window.KALUPUR = window.KALUPUR || {};
       }
       pushArr(_allVehicles, K.Traffic.vehicles);
       pushArr(_allVehicles, K.PoliceSystem.cruisers);
+      if (K.Races && K.Races.active) pushArr(_allVehicles, K.Races.aiRacers);
       if (!inDubai && K.MFClinic && K.MFClinic.ambulance) _allVehicles.push(K.MFClinic.ambulance);
       if (inDubai && K.DubaiHospital && K.DubaiHospital.ambulance) _allVehicles.push(K.DubaiHospital.ambulance);
       const allVehicles = _allVehicles;
@@ -492,14 +510,19 @@ window.KALUPUR = window.KALUPUR || {};
       pushArr(_allHumans, K.PoliceSystem && K.PoliceSystem.officers);
       if (inDubai) {
         pushArr(_allHumans, K.Dubai && K.Dubai.citizens);
+        if (K.DubaiHospital && K.DubaiHospital.getStaffList) pushArr(_allHumans, K.DubaiHospital.getStaffList());
       } else {
         pushArr(_allHumans, K.NPCs.list);
         pushArr(_allHumans, K.NPCs.ambientList);
         pushArr(_allHumans, K.Crowds && K.Crowds.citizens);
         pushArr(_allHumans, K.SameerTrading && K.SameerTrading.shoppers);
+        if (K.MFClinic && K.MFClinic.getStaffList) pushArr(_allHumans, K.MFClinic.getStaffList());
       }
+      if (K.Heists) pushArr(_allHumans, K.Heists.getHostiles());
+      if (K.Gameplay) pushArr(_allHumans, K.Gameplay.getStreetEventHostiles());
       const allHumans = _allHumans;
 
+      if (K.Combat && K.Combat.recoveringOnBed) K.Combat.updateBedRecovery(dt, t);
       if (!isInputBlocked() && !(K.World && K.World.isFlyingTransition)) {
         K.Player.update(dt, keys, cameraYaw, K.UI.touchInput);
         K.Combat.update(dt, t, keys, cameraYaw, K.UI.touchInput);
@@ -512,6 +535,10 @@ window.KALUPUR = window.KALUPUR || {};
       K.Missions.update(dt);
       K.Businesses.update(dt, t, isNight, mode.name);
       if (K.Luxury) K.Luxury.update(dt);
+      if (K.Customs) K.Customs.update(dt, t);
+      if (K.Races) K.Races.update(dt, t);
+      if (K.Heists) K.Heists.update(dt, t);
+      if (K.Gameplay) K.Gameplay.update(dt, t);
       K.Multiplayer.update(dt);
 
       if (inDubai) {
@@ -556,7 +583,13 @@ window.KALUPUR = window.KALUPUR || {};
       sunLight.position.copy(focusPos).add(mode.sunOff);
       sunLight.target.position.copy(focusPos);
 
-      if (K.Combat.droneActive) {
+      if (K.Combat && K.Combat.recoveringOnBed && K.Combat.bedData) {
+        const bp = K.Combat.bedData.worldPos;
+        const orb = t * 0.28;
+        _camGoal.set(bp.x + 3.2 + Math.sin(orb) * 0.6, bp.y + 1.85, bp.z + 1.8 + Math.cos(orb) * 0.6);
+        camera.position.lerp(_camGoal, 0.12);
+        camera.lookAt(bp.x, bp.y + 0.15, bp.z);
+      } else if (K.Combat.droneActive) {
         const dp = K.Combat.dronePos;
         const dist = 5.4;
         const cx = dp.x + Math.sin(cameraYaw) * Math.cos(cameraPitch) * dist;

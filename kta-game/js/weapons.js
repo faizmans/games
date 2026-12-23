@@ -259,11 +259,11 @@ window.KALUPUR = window.KALUPUR || {};
   // 30 Curated Weapon Pickups Spread Across EVERY District of Ahmedabad (22) & Dubai (8)!
   const PICKUP_SPOTS = {
     ahmedabad: [
-      { weaponId: 'pistol',  x: -9.5,  z: -51.5, area: 'Kalupur Tower Chowk' },
-      { weaponId: 'deagle',  x: 11.5,  z: -42.0, area: 'FM / MF Hospital Side Lane' },
+      { weaponId: 'pistol',  x: -14.5, z: -50.5, area: 'Kalupur Tower Chowk' },
+      { weaponId: 'deagle',  x: 6.2,   z: -40.5, area: 'FM / MF Hospital Side Lane' },
       { weaponId: 'shotgun', x: -24.0, z: -45.5, area: 'Kalupur Market Lane' },
       { weaponId: 'smg',     x: -55.5, z: -84.0, area: 'Sameer Trading Alley' },
-      { weaponId: 'pistol',  x: 18.0,  z: -32.0, area: 'ZYRAC HQ Courtyard' },
+      { weaponId: 'pistol',  x: 32.0,  z: -32.5, area: 'ZYRAC HQ Courtyard' },
       { weaponId: 'm4a1',    x: 142.0, z: -96.0, area: 'Kalupur Darwaza Gate' },
       { weaponId: 'm4a1',    x: 152.0, z: -144.0, area: 'SVPI Airport Gate' },
       { weaponId: 'smg',     x: -104,  z: 68,    area: 'Tankshal City Market' },
@@ -279,7 +279,7 @@ window.KALUPUR = window.KALUPUR || {};
       { weaponId: 'm4a1',    x: -464,  z: 24,    area: 'Riverfront Flower Park West' },
       { weaponId: 'ak47',    x: 174,   z: 304,   area: 'Kankaria Lakefront' },
       { weaponId: 'lmg',     x: 376,   z: 278,   area: 'Kankaria Go-Karting Arena' },
-      { weaponId: 'sniper',  x: 21.0,  z: -38.0, y: 14.48, area: 'ZYRAC HQ Rooftop' },
+      { weaponId: 'sniper',  x: 41.0,  z: -38.0, y: 14.48, area: 'ZYRAC HQ Rooftop' },
       { weaponId: 'sniper',  x: -350,  z: 22.0,  y: 5.55,  area: 'Atal Bridge Center' }
     ],
     dubai: [
@@ -835,10 +835,14 @@ window.KALUPUR = window.KALUPUR || {};
         if (t !== null && t > minT && t < bestT) { bestT = t; hitKind = 'enemy'; }
       }
 
-      // 6. Civilians (exact torso hit sphere)
-      const civs = inDubai
-        ? (K.Dubai && K.Dubai.citizens ? K.Dubai.citizens : [])
-        : K.NPCs.list.concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []).concat(K.SameerTrading ? K.SameerTrading.shoppers : []);
+      // 6. Civilians + Hospital Staff (Doctor, Compounder, Dr. Nadia, Paramedic Tariq -> Red Crosshair Lock!)
+      const hospStaffAim = inDubai
+        ? (K.DubaiHospital && K.DubaiHospital.getStaffList ? K.DubaiHospital.getStaffList() : [])
+        : (K.MFClinic && K.MFClinic.getStaffList ? K.MFClinic.getStaffList() : []);
+      const hostilesAim = (K.Heists ? K.Heists.getHostiles() : []).concat(K.Gameplay ? K.Gameplay.getStreetEventHostiles() : []);
+      const civs = (inDubai
+        ? (K.Dubai && K.Dubai.citizens ? K.Dubai.citizens : []).concat(hospStaffAim)
+        : K.NPCs.list.concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []).concat(K.SameerTrading ? K.SameerTrading.shoppers : []).concat(hospStaffAim)).concat(hostilesAim);
       for (let i = 0; i < civs.length; i++) {
         const c = civs[i];
         if (c.inVehicle || c.isDead || c._inAmbulance || c._inClinicBed) continue;
@@ -963,10 +967,14 @@ window.KALUPUR = window.KALUPUR || {};
       if (K.Physics) K.Physics.triggerShake(spec.shake);
       if (K.UI && K.UI.haptic) K.UI.haptic((spec.id === 'shotgun' || spec.id === 'sniper' || spec.id === 'deagle') ? 24 : 12);
 
-      if (!(K.World && K.World.isDubai())) {
+      if (K.World && K.World.isDubai()) {
+        if (K.Dubai && K.Dubai.panicNearby) K.Dubai.panicNearby(pPos, 28, false);
+        if (K.DubaiHospital && K.DubaiHospital.alertThreat) K.DubaiHospital.alertThreat(pPos, true, false);
+      } else {
         if (K.Map) K.Map.scatterPigeons(pPos, 28);
-        if (K.NPCs) K.NPCs.panicNearby(pPos, 24);
-        if (K.Crowds) K.Crowds.panicNearby(pPos, 26);
+        if (K.NPCs) K.NPCs.panicNearby(pPos, 26, false);
+        if (K.Crowds) K.Crowds.panicNearby(pPos, 28, false);
+        if (K.MFClinic && K.MFClinic.alertThreat) K.MFClinic.alertThreat(pPos, true, false);
       }
 
       if (this.magAmmo[this.equipped] <= 0 && (this.reserveAmmo[this.equipped] || 0) > 0) {
@@ -1073,6 +1081,19 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
       if (this.isGunEquipped() && !K.Player.currentVehicle && !(K.Combat && K.Combat.droneActive)) {
+        // Live Gun-Brandishing Threat Detection (every 0.35s): Hospital staff & nearby people panic and run when you show a gun!
+        this._brandishTick = (this._brandishTick || 0) - dt;
+        if (this._brandishTick <= 0) {
+          this._brandishTick = 0.35;
+          const pPosB = K.Player.position;
+          if (K.World && K.World.isDubai()) {
+            if (K.DubaiHospital && K.DubaiHospital.alertThreat) K.DubaiHospital.alertThreat(pPosB, false, true);
+            if (K.Dubai && K.Dubai.panicNearby) K.Dubai.panicNearby(pPosB, 11.0, true);
+          } else {
+            if (K.MFClinic && K.MFClinic.alertThreat) K.MFClinic.alertThreat(pPosB, false, true);
+            if (K.NPCs && K.NPCs.panicNearby) K.NPCs.panicNearby(pPosB, 10.0, true);
+          }
+        }
         const liveDir = this.getAimDirection(cameraYaw, cameraPitch);
         // Smoothly rotate player toward camera look yaw while aiming/standing so gun aligns with crosshair!
         if (K.Player.speed < 0.35) {
@@ -1167,9 +1188,13 @@ window.KALUPUR = window.KALUPUR || {};
       const allVehs = cityVehs.concat(K.Traffic ? K.Traffic.vehicles : []).concat(K.PoliceSystem ? K.PoliceSystem.cruisers : []).concat(ambArr);
       const officers = (K.PoliceSystem && K.PoliceSystem.officers) ? K.PoliceSystem.officers : [];
       const chopper = (K.PoliceSystem && K.PoliceSystem.chopper && K.PoliceSystem.chopper.hp > 0) ? K.PoliceSystem.chopper : null;
-      const civPool = inDubai
-        ? (K.Dubai && K.Dubai.citizens ? K.Dubai.citizens : [])
-        : K.NPCs.list.concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []).concat(K.SameerTrading ? K.SameerTrading.shoppers : []);
+      const hospStaffPool = inDubai
+        ? (K.DubaiHospital && K.DubaiHospital.getStaffList ? K.DubaiHospital.getStaffList() : [])
+        : (K.MFClinic && K.MFClinic.getStaffList ? K.MFClinic.getStaffList() : []);
+      const hostilesPool = (K.Heists ? K.Heists.getHostiles() : []).concat(K.Gameplay ? K.Gameplay.getStreetEventHostiles() : []);
+      const civPool = (inDubai
+        ? (K.Dubai && K.Dubai.citizens ? K.Dubai.citizens : []).concat(hospStaffPool)
+        : K.NPCs.list.concat(K.NPCs.ambientList).concat(K.Crowds ? K.Crowds.citizens : []).concat(K.SameerTrading ? K.SameerTrading.shoppers : []).concat(hospStaffPool)).concat(hostilesPool);
 
       for (let i = this.bullets.length - 1; i >= 0; i--) {
         const b = this.bullets[i];
@@ -1277,8 +1302,10 @@ window.KALUPUR = window.KALUPUR || {};
           }
         } else {
           const py = K.Player.position.y || 0;
-          if (!(Math.min(b.prevPos.y, b.pos.y) > py + 1.9 || Math.max(b.prevPos.y, b.pos.y) < py)) {
-            const tHit = segmentCircleXZ(b.prevPos, b.pos, K.Player.position.x, K.Player.position.z, 0.48);
+          const inVehMil = !!(K.Player.currentVehicle && K.PoliceSystem && K.PoliceSystem.wantedStars >= 4);
+          const pRad = inVehMil ? 0.92 : 0.52;
+          if (!(Math.min(b.prevPos.y, b.pos.y) > py + 2.1 || Math.max(b.prevPos.y, b.pos.y) < py)) {
+            const tHit = segmentCircleXZ(b.prevPos, b.pos, K.Player.position.x, K.Player.position.z, pRad);
             if (tHit !== null && tHit < hitT) {
               hitT = tHit; hitKind = 'player'; hitTarget = K.Player;
             }
@@ -1346,7 +1373,13 @@ window.KALUPUR = window.KALUPUR || {};
               cash: (isHead ? 55 : 30) + Math.floor(Math.random() * 35)
             });
             if (b.fromPlayer) this.flashHitmarker(killed);
-            if (K.PoliceSystem) K.PoliceSystem.reportCrime(killed ? 2 : 1);
+            if (hitTarget.isHospitalStaff) {
+              if (inDubai && K.DubaiHospital && K.DubaiHospital.alertThreat) K.DubaiHospital.alertThreat(K.Player.position, true, false);
+              else if (!inDubai && K.MFClinic && K.MFClinic.alertThreat) K.MFClinic.alertThreat(K.Player.position, true, false);
+              if (K.PoliceSystem) K.PoliceSystem.reportCrime(killed ? 3 : 2);
+            } else if (!hitTarget.isHostile && !hitTarget.isStreetThief) {
+              if (K.PoliceSystem) K.PoliceSystem.reportCrime(killed ? 2 : 1);
+            }
             if (isHead && K.UI && K.UI.triggerStuntBonus) K.UI.triggerStuntBonus('HEADSHOT', 40);
           } else if (hitKind === 'player') {
             if (K.Combat) K.Combat.takeDamage(effDmg, 'Shot by KTR Patrol Armed Unit!');

@@ -4898,3 +4898,187 @@ body {
     height: 44px !important;
   }
 }
+
+/* =========================================================================
+   SYMMETRICAL MOBILE TOP SECTION LAYOUT FIX (ZERO OVERFLOW, CRISP 4x2 DOCK!)
+   & LIVE METER DOWN FARE PILL
+   ========================================================================= */
+.meter-hud-pill {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(250, 204, 21, 0.65) !important;
+  background: rgba(18, 17, 12, 0.92) !important;
+  min-width: 148px;
+  max-width: 210px;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  /* 1. Left Identity Card: exact symmetrical width & height matching Right 4x2 Button Dock! */
+  #hud-top-left {
+    top: calc(8px + var(--safe-top)) !important;
+    left: calc(8px + var(--safe-left)) !important;
+    width: min(162px, calc(50vw - 14px)) !important;
+    min-width: 138px !important;
+    max-width: 172px !important;
+    padding: 6px 8px !important;
+    border-radius: 13px !important;
+  }
+  #hud-top-left .avatar-monogram {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 0.78rem !important;
+  }
+  #hud-top-left .vitals-row {
+    margin-top: 4px !important;
+    gap: 5px !important;
+  }
+
+  /* 2. Right Top Toolbar: Balanced 4x2 Symmetrical Icon Grid — ALL 8 Buttons Properly Aligned! */
+  #hud-top-right {
+    top: calc(8px + var(--safe-top)) !important;
+    right: calc(8px + var(--safe-right)) !important;
+    max-width: calc(50vw - 10px) !important;
+    gap: 5px !important;
+    align-items: flex-end !important;
+  }
+  #hud-top-right > .surface-glass:first-child {
+    display: grid !important;
+    grid-template-columns: repeat(4, 34px) !important;
+    grid-auto-rows: 34px !important;
+    gap: 4px !important;
+    padding: 5px !important;
+    border-radius: 13px !important;
+    width: auto !important;
+    max-width: 100% !important;
+    justify-items: center;
+    align-items: center;
+  }
+  #hud-top-right > .surface-glass:first-child .tool-btn {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 9px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 0.92rem !important;
+    line-height: 1 !important;
+  }
+  #hud-top-right > .surface-glass:first-child .tool-btn.desktop-only {
+    display: none !important;
+  }
+  /* Always keep Fullscreen visible cleanly in Row 2 Slot 4 even on 360px phones! */
+  #btn-mobile-fullscreen {
+    display: inline-flex !important;
+  }
+  /* Explicit Clean Order — Row 1: Map, Phone, Chat, Menu | Row 2: Sound, No Patrol, Mods/Taxi, Fullscreen */
+  #btn-open-map          { order: 1; }
+  #btn-open-phone        { order: 2; }
+  #btn-open-comic-chat   { order: 3; }
+  #btn-mobile-more       { order: 4; background: rgba(232, 93, 4, 0.22) !important; border-color: rgba(232, 93, 4, 0.65) !important; color: #FFFFFF !important; }
+  #btn-mute-toggle       { order: 5; }
+  #btn-nopolice-toggle   { order: 6; }
+  #btn-open-customs      { order: 7; }
+  #btn-mobile-fullscreen { order: 8; }
+
+  /* Row 2 Clearance: Minimap cleanly below Left Card, Wanted/Meter/Mission below Right 4x2 Dock */
+  #hud-bottom-left {
+    top: calc(98px + var(--safe-top)) !important;
+    left: calc(8px + var(--safe-left)) !important;
+  }
+  .radar-frame {
+    width: 76px !important;
+    height: 76px !important;
+  }
+  #hud-top-right .meter-hud-pill,
+  #hud-top-right .wanted-pill,
+  #hud-top-right .mission-hud {
+    max-width: min(162px, calc(50vw - 12px)) !important;
+    width: min(162px, calc(50vw - 12px)) !important;
+  }
+  .district-banner,
+  #toast-area.ktr-toast-stack,
+  .cheat-banner {
+    top: calc(186px + var(--safe-top)) !important;
+  }
+  body.area-banner-open #toast-area.ktr-toast-stack {
+    top: calc(214px + var(--safe-top)) !important;
+  }
+}
+
+/* Ultra-Compact Narrow Phones (<= 360px) */
+@media (max-width: 360px) {
+  #hud-top-right > .surface-glass:first-child {
+    grid-template-columns: repeat(4, 31px) !important;
+    grid-auto-rows: 31px !important;
+    gap: 3px !important;
+    padding: 4px !important;
+  }
+  #hud-top-right > .surface-glass:first-child .tool-btn {
+    width: 31px !important;
+    height: 31px !important;
+    min-width: 31px !important;
+    min-height: 31px !important;
+    font-size: 0.84rem !important;
+  }
+}
+
+/* Mobile Landscape: Wide Screen -> Single Sleek 8-Button Horizontal Row! */
+@media (max-height: 520px) and (pointer: coarse) {
+  #hud-top-right {
+    max-width: calc(100vw - 178px) !important;
+  }
+  #hud-top-right > .surface-glass:first-child {
+    grid-template-columns: repeat(8, 32px) !important;
+    grid-auto-rows: 32px !important;
+    gap: 4px !important;
+    padding: 4px !important;
+  }
+  #hud-top-right > .surface-glass:first-child .tool-btn {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    font-size: 0.84rem !important;
+  }
+  #hud-bottom-left {
+    top: calc(82px + var(--safe-top)) !important;
+  }
+}
+
+/* =========================================================================
+   15-SECOND ICU CLINIC BED REBORN / RECOVERY HUD
+   ========================================================================= */
+.bed-recovery-hud {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 95;
+  width: min(360px, calc(100vw - 24px));
+  padding: 12px 15px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(74, 222, 128, 0.65) !important;
+  background: rgba(8, 20, 18, 0.92) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+}
+
+/* =========================================================================
+   STARTER GUIDE PILL, AI RACE & HEIST HUD POLISH
+   ========================================================================= */
+.starter-quest-pill {
+  padding: 6px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.5) !important;
+  background: rgba(15, 16, 22, 0.88) !important;
+  max-width: 210px;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  #hud-top-right .starter-quest-pill {
+    max-width: min(162px, calc(50vw - 12px)) !important;
+    width: min(162px, calc(50vw - 12px)) !important;
+  }
+}

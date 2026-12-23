@@ -464,15 +464,43 @@ window.KALUPUR = window.KALUPUR || {};
       } catch (e) {}
     },
 
-    horn(type) {
+    horn(type, customStyle = 'standard') {
       if (this.muted) return;
       if (type === 'Express Train') { this.trainHorn(); return; }
       try {
         const c = this.ensure();
         if (!c) return;
+        const now = c.currentTime;
+        const style = customStyle || 'standard';
+
+        if (style === 'dhoom' || style === 'cucaracha') {
+          const notes = style === 'dhoom'
+            ? [[523, 0, 0.11], [587, 0.12, 0.11], [659, 0.24, 0.12], [784, 0.37, 0.14], [659, 0.52, 0.16]]
+            : [[392, 0, 0.09], [392, 0.10, 0.09], [392, 0.20, 0.09], [523, 0.30, 0.20], [659, 0.52, 0.18]];
+          notes.forEach(([fr, off, dur]) => {
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = 'sawtooth'; o.frequency.setValueAtTime(fr, now + off);
+            g.gain.setValueAtTime(0.055, now + off);
+            g.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
+            o.connect(g); g.connect(this.getOut());
+            o.start(now + off); o.stop(now + off + dur + 0.01);
+          });
+          return;
+        }
+        if (style === 'dubai_air') {
+          [220, 277, 330].forEach((fr) => {
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = 'sawtooth'; o.frequency.setValueAtTime(fr, now);
+            g.gain.setValueAtTime(0.042, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+            o.connect(g); g.connect(this.getOut());
+            o.start(now); o.stop(now + 0.44);
+          });
+          return;
+        }
+
         const osc = c.createOscillator(), g = c.createGain();
         osc.connect(g); g.connect(this.getOut());
-        const now = c.currentTime;
         osc.type = (type === 'Scooter' || type === 'Superbike') ? 'square' : 'sawtooth';
         const freq = type === 'Scooter' ? 460 : type === 'Superbike' ? 520 : type === 'KTR Turbo Rixa' ? 410 : type === 'Auto-Rickshaw' ? 370 : 275;
         osc.frequency.setValueAtTime(freq, now);
@@ -480,6 +508,29 @@ window.KALUPUR = window.KALUPUR || {};
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
         osc.start(now); osc.stop(now + 0.25);
       } catch (e) {}
+    },
+
+    hydraulicBounce() {
+      if (this.muted) return;
+      try {
+        const c = this.ensure();
+        if (!c) return;
+        const now = c.currentTime;
+        // Pneumatic air-hiss burst + deep hydraulic suspension thump!
+        const buf = c.createBuffer(1, Math.floor(c.sampleRate * 0.20), c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.06));
+        const src = c.createBufferSource(); src.buffer = buf;
+        const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+        const ng = c.createGain(); ng.gain.setValueAtTime(0.055, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
+        src.connect(hp); hp.connect(ng); ng.connect(this.getOut());
+        src.start(now); src.stop(now + 0.21);
+
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(140, now); o.frequency.exponentialRampToValueAtTime(46, now + 0.18);
+        g.gain.setValueAtTime(0.14, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
+        o.connect(g); g.connect(this.getOut()); o.start(now); o.stop(now + 0.21);
+      } catch (_) {}
     },
 
     crash(intensity) {
@@ -1095,31 +1146,125 @@ window.KALUPUR = window.KALUPUR || {};
       } catch (e) {}
     },
 
+    bhaijaanEntry() {
+      if (this.muted) return;
+      try {
+        const c = this.ensure();
+        if (!c) return;
+        const now = c.currentTime;
+        // Dramatic Bollywood bass-drop + double dhol-slap + swagger brass stab!
+        const sub = c.createOscillator(), sg = c.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(165, now);
+        sub.frequency.exponentialRampToValueAtTime(42, now + 0.42);
+        sg.gain.setValueAtTime(0.24, now);
+        sg.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+        sub.connect(sg); sg.connect(this.getOut());
+        sub.start(now); sub.stop(now + 0.48);
+
+        [[220, 0.0, 0.14], [277.2, 0.12, 0.14], [329.6, 0.24, 0.28]].forEach(([fr, off, dur]) => {
+          const o = c.createOscillator(), g = c.createGain();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(fr, now + off);
+          g.gain.setValueAtTime(0.055, now + off);
+          g.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
+          o.connect(g); g.connect(this.getOut());
+          o.start(now + off); o.stop(now + off + dur + 0.02);
+        });
+      } catch (_) {}
+    },
+
+    explosion() {
+      if (this.muted) return;
+      try {
+        const c = this.ensure();
+        if (!c) return;
+        const now = c.currentTime;
+        // Sub-bass shockwave boom
+        const sub = c.createOscillator(), sg = c.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(115, now);
+        sub.frequency.exponentialRampToValueAtTime(26, now + 0.65);
+        sg.gain.setValueAtTime(0.26, now);
+        sg.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+        sub.connect(sg); sg.connect(this.getOut());
+        sub.start(now); sub.stop(now + 0.75);
+
+        // Low-pass filtered roaring explosion blast noise
+        const len = Math.floor(c.sampleRate * 0.75);
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.22));
+        const src = c.createBufferSource(); src.buffer = buf;
+        const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(720, now); lp.frequency.exponentialRampToValueAtTime(120, now + 0.70);
+        const ng = c.createGain(); ng.gain.setValueAtTime(0.18, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.74);
+        src.connect(lp); lp.connect(ng); ng.connect(this.getOut());
+        src.start(now); src.stop(now + 0.76);
+      } catch (_) {}
+    },
+
+    raceBeep(isGo = false) {
+      if (this.muted) return;
+      try {
+        const c = this.ensure();
+        if (!c) return;
+        const now = c.currentTime;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = isGo ? 'sawtooth' : 'triangle';
+        o.frequency.setValueAtTime(isGo ? 880 : 440, now);
+        g.gain.setValueAtTime(0.08, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + (isGo ? 0.36 : 0.16));
+        o.connect(g); g.connect(this.getOut());
+        o.start(now); o.stop(now + (isGo ? 0.38 : 0.18));
+      } catch (_) {}
+    },
+
+    radioStationIdx: 0,
+    radioStations: [
+      { name: 'Radio Off',           bpmMs: 400, wave: 'triangle', notes: [] },
+      { name: 'Amdavad Desi Beats',  bpmMs: 280, wave: 'triangle', notes: [261.6, 293.7, 329.6, 392.0, 440.0, 392.0, 523.3, 440.0], bass: 130.8 },
+      { name: 'Dubai Habibi Synth',  bpmMs: 310, wave: 'sawtooth', notes: [293.7, 311.1, 370.0, 392.0, 440.0, 466.2, 554.4, 440.0], bass: 146.8 },
+      { name: 'F1 Hyper-Synthwave',  bpmMs: 215, wave: 'sawtooth', notes: [220.0, 261.6, 329.6, 440.0, 392.0, 329.6, 293.7, 329.6], bass: 110.0 },
+      { name: 'ZYRAC Lo-Fi Coding',  bpmMs: 460, wave: 'sine',     notes: [261.6, 329.6, 392.0, 493.9, 440.0, 392.0, 349.2, 329.6], bass: 130.8 }
+    ],
+
+    getRadioStationName() {
+      const st = this.radioStations[this.radioStationIdx] || this.radioStations[0];
+      return st.name;
+    },
+
     toggleRadio() {
-      this.radioOn = !this.radioOn;
-      if (!this.radioOn) {
-        clearInterval(this.radioTimer);
-        this.radioTimer = null;
-        return false;
-      }
-      const notes = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+      if (this.radioTimer) { clearInterval(this.radioTimer); this.radioTimer = null; }
+      this.radioStationIdx = (this.radioStationIdx + 1) % this.radioStations.length;
+      this.radioOn = this.radioStationIdx > 0;
+      if (!this.radioOn) return false;
+
+      const st = this.radioStations[this.radioStationIdx];
       let step = 0;
       this.radioTimer = setInterval(() => {
         if (!this.radioOn || this.muted || (K.Perf && K.Perf.paused) || (typeof document !== 'undefined' && document.hidden)) return;
         try {
           const c = this.ensure();
           if (!c) return;
-          const osc = c.createOscillator(), g = c.createGain();
-          osc.connect(g); g.connect(this.getOut());
           const now = c.currentTime;
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(notes[step % notes.length], now);
-          g.gain.setValueAtTime(0.024, now);
-          g.gain.exponentialRampToValueAtTime(0.0008, now + 0.34);
-          osc.start(now); osc.stop(now + 0.36);
-          step = (step + (Math.random() > 0.4 ? 1 : 2)) % notes.length;
+          const osc = c.createOscillator(), g = c.createGain();
+          osc.type = st.wave;
+          osc.frequency.setValueAtTime(st.notes[step % st.notes.length], now);
+          g.gain.setValueAtTime(st.wave === 'sawtooth' ? 0.015 : 0.024, now);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + (st.bpmMs * 0.0009));
+          osc.connect(g); g.connect(this.getOut());
+          osc.start(now); osc.stop(now + st.bpmMs * 0.00095);
+
+          if (step % 2 === 0 && st.bass) {
+            const b = c.createOscillator(), bg = c.createGain();
+            b.type = 'sine'; b.frequency.setValueAtTime(step % 4 === 0 ? st.bass : st.bass * 1.25, now);
+            bg.gain.setValueAtTime(0.026, now); bg.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+            b.connect(bg); bg.connect(this.getOut());
+            b.start(now); b.stop(now + 0.18);
+          }
+          step++;
         } catch (e) {}
-      }, 380);
+      }, st.bpmMs);
       return true;
     }
   };

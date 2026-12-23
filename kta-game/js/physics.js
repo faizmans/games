@@ -16,6 +16,7 @@ window.KALUPUR = window.KALUPUR || {};
     bloodParticles: [],
     dustParticles: [],
     cashDrops: [],
+    explosions: [],
     cameraShake: 0,
     scene: null,
 
@@ -32,6 +33,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.bloodParticles = [];
       this.dustParticles = [];
       this.cashDrops = [];
+      this.explosions = [];
     },
 
     loadBank(city) {
@@ -347,8 +349,10 @@ window.KALUPUR = window.KALUPUR || {};
         m.scale.setScalar(0.75 + Math.random() * 0.6);
         m.position.set(x, y + 0.9, z);
         this.scene.add(m);
+        const floorY = Math.max(0.14, (typeof y === 'number' ? y : 0) + 0.02);
         this.bloodParticles.push({
           mesh: m,
+          floorY,
           vel: new THREE.Vector3(vx * 0.35 + (Math.random() - 0.5) * 6, 2.5 + Math.random() * 4.2, vz * 0.35 + (Math.random() - 0.5) * 6),
           life: 0.85
         });
@@ -360,7 +364,7 @@ window.KALUPUR = window.KALUPUR || {};
       );
       puddle.scale.setScalar(0.75 + Math.random() * 0.55);
       puddle.rotation.x = -Math.PI / 2;
-      puddle.position.set(x, 0.135, z);
+      puddle.position.set(x, Math.max(0.138, (typeof y === 'number' ? y : 0) + 0.024), z);
       this.scene.add(puddle);
       this.bloodDecals.push({ mesh: puddle, life: 24 });
       if (this.bloodDecals.length > 26) {
@@ -428,6 +432,104 @@ window.KALUPUR = window.KALUPUR || {};
       } else if (v.hp <= 0) {
         v.wrecked = true;
       }
+      // Engine Fire Fuse at <= 25 HP -> 3.0s blazing warning then Chain-Reaction Explosion!
+      if (v.hp <= 25 && !v._exploded && !v._fireFuse) {
+        v._fireFuse = v.hp <= 0 ? 0.35 : 3.0;
+        if (v === (K.Player && K.Player.currentVehicle) && K.UI) {
+          K.UI.showToast('ENGINE ON FIRE!! BAIL OUT [E / EXIT] — EXPLODING IN 3s!');
+        }
+      }
+    },
+
+    explodeAt(pos, radius = 11.5, force = 16.5, sourceVeh = null) {
+      if (!this.scene || !pos) return;
+      if (K.AudioFX && K.AudioFX.explosion) K.AudioFX.explosion();
+      this.triggerShake(1.15);
+      if (K.UI && K.UI.haptic) K.UI.haptic([45, 30, 65]);
+      if (K.Gameplay && K.Gameplay.onEvent) K.Gameplay.onEvent('explosion');
+
+      // Expanding 3D Fireball + Shockwave Ring + Fiery Ember Bursts
+      const fb = new THREE.Mesh(
+        new THREE.SphereGeometry(1.4, 12, 10),
+        new THREE.MeshBasicMaterial({ color: 0xFF6B00, transparent: true, opacity: 0.92 })
+      );
+      fb.position.set(pos.x, (pos.y || 0) + 1.0, pos.z);
+      this.scene.add(fb);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.8, 1.5, 24),
+        new THREE.MeshBasicMaterial({ color: 0xFACC15, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(pos.x, (pos.y || 0) + 0.25, pos.z);
+      this.scene.add(ring);
+      this.explosions.push({ fb, ring, life: 0.72, maxLife: 0.72 });
+
+      for (let i = 0; i < 12; i++) {
+        this.spawnDust(pos.x + (Math.random() - 0.5) * 2.4, (pos.y || 0) + 0.6 + Math.random() * 1.6, pos.z + (Math.random() - 0.5) * 2.4, i % 2 === 0 ? 0xF97316 : 0x1F2937);
+      }
+
+      // Eject & damage player if inside exploding car or caught inside blast radius!
+      if (sourceVeh && K.Player && K.Player.currentVehicle === sourceVeh) {
+        K.Player.toggleVehicle();
+        if (K.Combat) K.Combat.takeDamage(55, 'Caught in a burning vehicle explosion!');
+      } else if (K.Player) {
+        const dp = Math.hypot(K.Player.position.x - pos.x, K.Player.position.z - pos.z);
+        if (dp < radius) {
+          const falloff = 1 - dp / radius;
+          const nx = (K.Player.position.x - pos.x) / (dp || 1), nz = (K.Player.position.z - pos.z) / (dp || 1);
+          K.Player.vel.x += nx * force * falloff;
+          K.Player.vel.z += nz * force * falloff;
+          K.Player.vy = Math.max(K.Player.vy || 0, 6.0 * falloff);
+          if (K.Combat) K.Combat.takeDamage(Math.round(48 * falloff), 'Blast wave from vehicle explosion!');
+        }
+      }
+
+      // Char the exploding vehicle visually so burnt-out wrecks are unmistakable!
+      if (sourceVeh && sourceVeh.mesh) {
+        sourceVeh.mesh.traverse((ch) => {
+          if (ch.isMesh && ch.material && !Array.isArray(ch.material) && ch.material.isMeshStandardMaterial && !ch.material.transparent) {
+            if (!ch.userData._ktrClonedMat) { ch.material = ch.material.clone(); ch.userData._ktrClonedMat = true; }
+            if (ch.userData._ktrOrigHex === undefined && ch.material.color) ch.userData._ktrOrigHex = ch.material.color.getHex();
+            if (ch.material.color) ch.material.color.setHex(0x161618);
+            ch.material.roughness = 0.94;
+          }
+        });
+      }
+
+      // Fling & Chain-Damage Adjacent Vehicles STRICTLY in the Active City!
+      const activeCityVehs = (K.Player && K.Player.getActiveCityVehicles) ? K.Player.getActiveCityVehicles() : (K.Player ? K.Player.vehicles : []);
+      const allV = activeCityVehs.concat(K.Traffic ? K.Traffic.vehicles : []).concat(K.PoliceSystem ? K.PoliceSystem.cruisers : []);
+      for (let i = 0; i < allV.length; i++) {
+        const v = allV[i];
+        if (!v || v === sourceVeh || v.isTrain || v.isHelicopter || !v.position) continue;
+        const dv = Math.hypot(v.position.x - pos.x, v.position.z - pos.z);
+        if (dv < radius) {
+          const f = 1 - dv / radius;
+          const nx = (v.position.x - pos.x) / (dv || 1), nz = (v.position.z - pos.z) / (dv || 1);
+          v.vel.x += nx * force * f; v.vel.z += nz * force * f;
+          v.vy = (v.vy || 0) + 5.2 * f;
+          if (!v._exploded && !v.isAmbulance) {
+            v._lastDmgMs = 0;
+            this.damageVehicle(v, Math.round(62 * f), 'Chain explosion');
+          }
+        }
+      }
+
+      // Blast nearby humans / hostiles / officers!
+      const inDxb = !!(K.World && K.World.isDubai());
+      const ppl = (inDxb ? (K.Dubai && K.Dubai.citizens ? K.Dubai.citizens : []) : (K.NPCs ? K.NPCs.list.concat(K.NPCs.ambientList) : []).concat(K.Crowds ? K.Crowds.citizens : []))
+        .concat(K.Heists ? K.Heists.getHostiles() : [])
+        .concat(K.PoliceSystem ? K.PoliceSystem.officers : []);
+      for (let i = 0; i < ppl.length; i++) {
+        const h = ppl[i];
+        if (!h || h.isDead || h.inVehicle || !h.pos) continue;
+        const dh = Math.hypot(h.pos.x - pos.x, h.pos.z - pos.z);
+        if (dh < radius) {
+          const nx = (h.pos.x - pos.x) / (dh || 1), nz = (h.pos.z - pos.z) / (dh || 1);
+          if (K.NPCs && K.NPCs.applyDamage) K.NPCs.applyDamage(h, 110, nx, nz, 14, 7.2, 14, { lethal: true, cash: 40 });
+        }
+      }
+      if (K.PoliceSystem) K.PoliceSystem.reportCrime(2);
     },
 
     repairVehicle(v) {
@@ -435,6 +537,16 @@ window.KALUPUR = window.KALUPUR || {};
       v.hp = 100;
       v.wrecked = false;
       v.flatTires = false;
+      v._fireFuse = 0;
+      v._exploded = false;
+      if (v.mesh) {
+        v.mesh.traverse((ch) => {
+          if (ch.isMesh && ch.material && !Array.isArray(ch.material) && ch.userData && ch.userData._ktrOrigHex !== undefined) {
+            if (ch.material.color) ch.material.color.setHex(ch.userData._ktrOrigHex);
+            ch.material.roughness = 0.28;
+          }
+        });
+      }
     },
 
     stepSubsteps(dt, allVehicles, allHumans) {
@@ -451,10 +563,17 @@ window.KALUPUR = window.KALUPUR || {};
       const hCount = allHumans.length;
 
       for (let s = 0; s < steps; s++) {
-        // 1. Pre-update pooled world circles once per substep & run wall collisions only on moving/active vehicles!
+        // 1. Pre-update pooled world circles once per substep + NaN/speed safety clamp & wall collisions!
         for (let i = 0; i < vCount; i++) {
           const v = allVehicles[i];
           if (v.isTrain) continue;
+          if (!Number.isFinite(v.vel.x) || !Number.isFinite(v.vel.z)) v.vel.set(0, 0, 0);
+          const vMag = Math.hypot(v.vel.x, v.vel.z);
+          if (vMag > 85) { v.vel.x = (v.vel.x / vMag) * 85; v.vel.z = (v.vel.z / vMag) * 85; }
+          if (typeof v.vy === 'number') {
+            if (!Number.isFinite(v.vy)) v.vy = 0;
+            else v.vy = Math.max(-42, Math.min(32, v.vy));
+          }
           const circles = this.getVehicleWorldCircles(v);
           const moving = (v === Player.currentVehicle) || Math.abs(v.vel.x) > 0.03 || Math.abs(v.vel.z) > 0.03 || v.isPolice || v.isAmbulance;
           if (!moving) continue;
@@ -591,12 +710,13 @@ window.KALUPUR = window.KALUPUR || {};
 
         for (let i = 0; i < allHumans.length; i++) {
           const hA = allHumans[i];
-          if (hA.inVehicle) continue;
-          this.resolveCircleWorld(hA.pos, hA.r, hA.vel);
-          if (K.World && K.World.activeCity === 'dubai') { if (K.Dubai) K.Dubai.constrainEntity(hA.pos, hA.r, hA.vel, hA.pos.y || 0, false); } else if (K.Riverfront) K.Riverfront.constrainEntity(hA.pos, hA.r, hA.vel, hA.pos.y || 0, false);
+          if (hA.inVehicle || hA._inAmbulance || hA._inClinicBed) continue;
+          this.resolveCircleWorld(hA.pos, hA.r || 0.38, hA.vel, hA.pos.y || 0, false);
+          if (K.World && K.World.activeCity === 'dubai') { if (K.Dubai) K.Dubai.constrainEntity(hA.pos, hA.r || 0.38, hA.vel, hA.pos.y || 0, false); } else if (K.Riverfront) K.Riverfront.constrainEntity(hA.pos, hA.r || 0.38, hA.vel, hA.pos.y || 0, false);
+          if (hA.isDead) continue;
           for (let j = i + 1; j < allHumans.length; j++) {
             const hB = allHumans[j];
-            if (hB.inVehicle) continue;
+            if (hB.inVehicle || hB._inAmbulance || hB._inClinicBed || hB.isDead) continue;
             const dx = hB.pos.x - hA.pos.x, dz = hB.pos.z - hA.pos.z;
             const minD = hA.r + hB.r, dSq = dx * dx + dz * dz;
             if (dSq < minD * minD) {
@@ -653,6 +773,26 @@ window.KALUPUR = window.KALUPUR || {};
             pr.mesh.rotation.z *= Math.pow(0.15, subDt);
           }
 
+          // Player on-foot physical bump against rolling clinic IV stands, trolleys & street props!
+          if (K.Player && !K.Player.currentVehicle && Math.abs((K.Player.position.y || 0) - pr.pos.y) < 1.8) {
+            const pdx = pr.pos.x - K.Player.position.x, pdz = pr.pos.z - K.Player.position.z;
+            const pMin = (pr.r || 0.4) + 0.42;
+            const pdSq = pdx * pdx + pdz * pdz;
+            if (pdSq < pMin * pMin) {
+              const pd = Math.sqrt(pdSq) || 0.01;
+              const pSpd = K.Player.speed || 0;
+              pr.pos.x += (pdx / pd) * (pMin - pd);
+              pr.pos.z += (pdz / pd) * (pMin - pd);
+              pr.vel.x += (pdx / pd) * (1.8 + pSpd * 0.72);
+              pr.vel.z += (pdz / pd) * (1.8 + pSpd * 0.72);
+              pr.spin = (Math.random() > 0.5 ? 1 : -1) * (2.5 + pSpd * 0.5);
+              if (pSpd > 3.5) {
+                pr.tumbleX = (Math.random() - 0.5) * 3.8;
+                pr.tumbleZ = (Math.random() - 0.5) * 3.8;
+              }
+            }
+          }
+
           for (let i = 0; i < allVehicles.length; i++) {
             const v = allVehicles[i];
             if (v.isTrain) continue;
@@ -681,12 +821,48 @@ window.KALUPUR = window.KALUPUR || {};
     updateEffects(dt) {
       this.cameraShake = Math.max(0, this.cameraShake - dt * 2.8);
 
+      // Tick Hood Smoke, Burning Engine Fuses & Expanding 3D Fireball Explosions (Active City Only!)
+      const cityPlayerVehs = (K.Player && K.Player.getActiveCityVehicles) ? K.Player.getActiveCityVehicles() : (K.Player ? K.Player.vehicles : []);
+      const activeVehs = cityPlayerVehs.concat(K.Traffic ? K.Traffic.vehicles : []).concat(K.PoliceSystem ? K.PoliceSystem.cruisers : []);
+      for (let i = 0; i < activeVehs.length; i++) {
+        const v = activeVehs[i];
+        if (!v || v.isTrain || v.isHelicopter || !v.position || typeof v.hp !== 'number') continue;
+        if (v.hp <= 55 && !v._exploded && Math.random() < (v.hp <= 25 ? 0.52 : 0.16)) {
+          const fx = Math.sin(v.rotationY || 0), fz = Math.cos(v.rotationY || 0);
+          this.spawnDust(v.position.x + fx * 1.1, (v.position.y || 0) + 0.95, v.position.z + fz * 1.1, v.hp <= 25 ? (Math.random() > 0.35 ? 0xF97316 : 0xFACC15) : 0x374151);
+        }
+        if (v._fireFuse > 0 && !v._exploded) {
+          v._fireFuse -= dt;
+          if (v._fireFuse <= 0) {
+            v._exploded = true;
+            v.hp = 0; v.wrecked = true;
+            this.explodeAt(v.position, 12.0, 17.5, v);
+          }
+        }
+      }
+
+      for (let i = this.explosions.length - 1; i >= 0; i--) {
+        const ex = this.explosions[i];
+        ex.life -= dt;
+        const p = 1 - Math.max(0, ex.life / ex.maxLife);
+        ex.fb.scale.setScalar(1 + p * 5.2);
+        ex.fb.material.opacity = Math.max(0, (1 - p) * 0.92);
+        ex.ring.scale.setScalar(1 + p * 7.8);
+        ex.ring.material.opacity = Math.max(0, (1 - p) * 0.85);
+        if (ex.life <= 0) {
+          this.scene.remove(ex.fb); this.scene.remove(ex.ring);
+          ex.fb.geometry.dispose(); ex.fb.material.dispose();
+          ex.ring.geometry.dispose(); ex.ring.material.dispose();
+          this.explosions.splice(i, 1);
+        }
+      }
+
       for (let i = this.bloodParticles.length - 1; i >= 0; i--) {
         const bp = this.bloodParticles[i];
         bp.life -= dt;
         bp.vel.y -= 18 * dt;
         bp.mesh.position.addScaledVector(bp.vel, dt);
-        if (bp.mesh.position.y <= 0.14 || bp.life <= 0) {
+        if (bp.mesh.position.y <= (bp.floorY || 0.14) || bp.life <= 0) {
           this.scene.remove(bp.mesh);
           this.bloodParticles.splice(i, 1);
         }

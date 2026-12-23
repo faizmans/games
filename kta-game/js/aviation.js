@@ -3,7 +3,7 @@ window.KALUPUR = window.KALUPUR || {};
 (function (K) {
   'use strict';
 
-  const HELIPAD_X = 24;
+  const HELIPAD_X = 43.5;
   const HELIPAD_Y = 14.48;
   const HELIPAD_Z = -40;
 

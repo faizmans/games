@@ -187,6 +187,16 @@ window.KALUPUR = window.KALUPUR || {};
         return { y: RIVER_BED_Y, slopeX: 0, slopeZ: 0, surface: 'riverbed' };
       }
 
+      // 6B. Walkable Interior Tiled Floors (FM / MF Hospital, Sameer Trading Co., ZYRAC Studio HQ -> exact y = 0.18m!)
+      if (currentY < 4.5) {
+        const probeP = { x, y: currentY, z };
+        if ((K.MFClinic && K.MFClinic.isInsideClinic(probeP))
+          || (K.SameerTrading && K.SameerTrading.isInsideShop(probeP))
+          || (K.Zyrac && K.Zyrac.isInsideStudio(probeP))) {
+          return { y: 0.18, slopeX: 0, slopeZ: 0, surface: 'interior' };
+        }
+      }
+
       // 7. Standard City Asphalt / Sidewalk / Upper Promenade Ground (y = 0.125m on roads & pavements!)
       return { y: this.getRoadSurfaceY(x, z, K.KALUPUR_ROADS), slopeX: 0, slopeZ: 0, surface: 'ground' };
     },

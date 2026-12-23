@@ -3,7 +3,33 @@ window.KALUPUR = window.KALUPUR || {};
 (function (K) {
   'use strict';
 
+  const SALMAN_DIALOGUES = [
+    'Main aa jaun kya apni par?! Bahar mil tu!',
+    'Swagat nahi karoge hamara Kalupur mein?!',
+    'Ek baar jo maine commitment kar di, phir apne aap ki bhi nahi sunta!',
+    'Bahar mil! Footpath se door rehna — gaadi driver chala raha hai!',
+    'Bhai dil mein aate hain, samajh mein nahi — ab bahar mil!',
+    'Aaj gaadi tera Bhai chalayega... nahi ruk, driver chalayega!'
+  ];
+
+  const SALMAN_POWER_SHOUTS = [
+    'MAIN AA JAUN KYA APNI PAR?!',
+    'BAHAR MIL TU! ABHI BATATA HOON!',
+    'SWAGAT NAHI KAROGE HAMARA?!',
+    'COMMITMENT KAR DI TOH KAR DI!!',
+    'DRIVER CHALA RAHA THA SIR!'
+  ];
+
   const HERO_ROSTER = [
+    // === BOLLYWOOD MEGASTAR CAMEO (1) ===
+    {
+      id: 'salman_khan', name: 'Salman Khan (Bhaijaan)', universe: 'Bollywood', area: 'Kalupur Tower Chowk',
+      x: -10.5, z: -53.2, scale: 1.08, speedMult: 1.46, jumpMult: 1.65, canFly: false,
+      skin: '#d99b66', shirt: '#141519', pants: '#1E3A5F', hair: '#111216', accent: '#22D3EE',
+      powerName: 'Main Aa Jaun Apni Par!', transformName: 'Bahar Mil! (SUV & Flex)',
+      powerType: 'bhaijaan', powerColor: 0x22D3EE,
+      quote: 'Main aa jaun kya apni par?! Bahar mil tu — Swagat nahi karoge hamara!'
+    },
     // === FORMULA 1 WORLD CHAMPION (1) ===
     {
       id: 'max_verstappen', name: 'Max Verstappen #3', universe: 'F1', area: 'Kalupur Tower Chowk',
@@ -132,8 +158,9 @@ window.KALUPUR = window.KALUPUR || {};
   function makeHeroBadge(name, universe, isSquad) {
     const isDC = universe === 'DC';
     const isAnime = universe === 'Anime';
-    const borderCol = isSquad ? '#4ADE80' : (isAnime ? '#E879F9' : isDC ? '#38BDF8' : '#FACC15');
-    const bgCol = isAnime ? 'rgba(28, 10, 48, 0.92)' : isDC ? 'rgba(12, 24, 52, 0.90)' : 'rgba(38, 12, 16, 0.90)';
+    const isBolly = universe === 'Bollywood';
+    const borderCol = isSquad ? '#4ADE80' : (isBolly ? '#22D3EE' : isAnime ? '#E879F9' : isDC ? '#38BDF8' : '#FACC15');
+    const bgCol = isBolly ? 'rgba(20, 14, 8, 0.94)' : isAnime ? 'rgba(28, 10, 48, 0.92)' : isDC ? 'rgba(12, 24, 52, 0.90)' : 'rgba(38, 12, 16, 0.90)';
     const tex = K.Textures.makeCanvasTexture(320, 64, (ctx, W, H) => {
       ctx.fillStyle = bgCol;
       ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(8, 8, W - 16, H - 16, 14); else ctx.rect(8, 8, W - 16, H - 16); ctx.fill();
@@ -141,7 +168,7 @@ window.KALUPUR = window.KALUPUR || {};
       ctx.fillStyle = borderCol;
       ctx.font = 'bold 21px "Space Grotesk", sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(`${isAnime ? '✦' : isDC ? '★' : '⚡'} ${name.toUpperCase()}`, W / 2, H / 2);
+      ctx.fillText(`${isBolly ? '🕶' : isAnime ? '✦' : isDC ? '★' : '⚡'} ${name.toUpperCase()}`, W / 2, H / 2);
     });
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
     sp.scale.set(2.25, 0.46, 1);
@@ -175,7 +202,81 @@ window.KALUPUR = window.KALUPUR || {};
     }
 
     // Hero-Specific Signature Props, Emblems & Armor Details
-    if (hero.id === 'max_verstappen') {
+    if (hero.id === 'salman_khan') {
+      // Iconic Salman Khan (Bhaijaan) 3D Cameo Rig:
+      // Fitted Black Leather Jacket over White Tee, Silver-Turquoise Firoza Bracelet,
+      // Front Aviator Shades + Classic Dabangg Back-Collar Shades, Gold Chain & Shirtless Flex Mesh!
+      const leatherMat = new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.34, metalness: 0.32 });
+      const whiteTeeMat = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.65 });
+      const skinChestMat = new THREE.MeshStandardMaterial({ color: 0xd99b66, roughness: 0.56 });
+      const firozaMat = new THREE.MeshStandardMaterial({ color: 0x06B6D4, metalness: 0.35, roughness: 0.14, emissive: 0x0891B2, emissiveIntensity: 0.55 });
+      const shadeLens = new THREE.MeshStandardMaterial({ color: 0x05070B, roughness: 0.05, metalness: 0.96 });
+      const beltLeather = new THREE.MeshStandardMaterial({ color: 0x1F1612, roughness: 0.45 });
+
+      // Broad Macho Shoulder Pads & Open Black Leather Jacket Lapels over White Tee (Hidden in Shirtless Flex Mode!)
+      const jacketGrp = new THREE.Group();
+      [-0.14, 0.14].forEach((jx) => {
+        const sideJ = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.54, 0.25), leatherMat);
+        sideJ.position.set(jx, 1.29, 0.01); jacketGrp.add(sideJ);
+      });
+      const teeCenter = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.50, 0.24), whiteTeeMat);
+      teeCenter.position.set(0, 1.29, 0.02); jacketGrp.add(teeCenter);
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.24), leatherMat);
+      collar.position.set(0, 1.56, -0.02); jacketGrp.add(collar);
+      // Iconic Dabangg Aviators Tucked on the Back Collar!
+      const backShade = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.03), shadeLens);
+      backShade.position.set(0, 1.54, -0.155); jacketGrp.add(backShade);
+      body.add(jacketGrp);
+
+      // Sculpted Shirtless Bhaijaan Flex Torso (Toggled via [N] "Bahar Mil!" Transform!)
+      const flexGrp = new THREE.Group();
+      flexGrp.visible = false;
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 0.26), skinChestMat);
+      chest.position.set(0, 1.40, 0.01); flexGrp.add(chest);
+      const abs = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.23), skinChestMat);
+      abs.position.set(0, 1.14, 0.01); flexGrp.add(abs);
+      // Stylized 6-pack contour bars
+      [-0.06, 0.06].forEach((ax) => {
+        [1.22, 1.13, 1.05].forEach((ay) => {
+          const pack = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.04), skinChestMat);
+          pack.position.set(ax, ay, 0.12); flexGrp.add(pack);
+        });
+      });
+      body.add(flexGrp);
+
+      // Gold Neck Chain + Dabangg Metallic Belt & Golden Buckle
+      const chain = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.014, 8, 16), goldMat);
+      chain.rotation.x = Math.PI / 2 + 0.35; chain.position.set(0, 1.53, 0.04); body.add(chain);
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.075, 0.25), beltLeather);
+      belt.position.set(0, 0.99, 0); body.add(belt);
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.085, 0.04), goldMat);
+      buckle.position.set(0, 0.99, 0.132); body.add(buckle);
+
+      // SIGNATURE SILVER & TURQUOISE FIROZA BRACELET ON RIGHT WRIST!
+      const brBand = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.014, 8, 16), silverMat);
+      brBand.rotation.x = Math.PI / 2; brBand.position.set(0, -0.21, 0);
+      const firozaStone = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.028, 0.056), firozaMat);
+      firozaStone.position.set(0.045, -0.21, 0.02);
+      const firozaAura = new THREE.Mesh(
+        new THREE.TorusGeometry(0.085, 0.012, 8, 18),
+        new THREE.MeshBasicMaterial({ color: 0x22D3EE, transparent: true, opacity: 0.8 })
+      );
+      firozaAura.rotation.x = Math.PI / 2; firozaAura.position.set(0, -0.21, 0);
+      firozaAura.visible = false;
+      rig.rightArm.elbow.add(brBand, firozaStone, firozaAura);
+
+      // Signature Gold-Rimmed Aviator Sunglasses on Face!
+      [-0.056, 0.056].forEach((gx) => {
+        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.052, 0.02), shadeLens);
+        lens.position.set(gx, 0.028, 0.128); rig.headGrp.add(lens);
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.090, 0.058, 0.012), goldMat);
+        rim.position.set(gx, 0.028, 0.124); rig.headGrp.add(rim);
+      });
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.016), goldMat);
+      bridge.position.set(0, 0.042, 0.132); rig.headGrp.add(bridge);
+
+      rig.bhaijaanData = { jacketGrp, flexGrp, firozaAura, shirtless: false };
+    } else if (hero.id === 'max_verstappen') {
       // Authentic 2026 Oracle Red Bull Racing Fireproof Suit + Sculpted Max Verstappen #3 Dutch Lion Helmet!
       const suitBlue = new THREE.MeshStandardMaterial({ color: 0x10307E, roughness: 0.26, metalness: 0.34, envMapIntensity: 1.45 });
       const suitRed = new THREE.MeshStandardMaterial({ color: 0xE11D48, roughness: 0.28, metalness: 0.25 });
@@ -441,6 +542,9 @@ window.KALUPUR = window.KALUPUR || {};
     antSizeStage: 0,    // 0 = Normal, 1 = Giant (2.4x), 2 = Tiny (0.38x)
     isFlying: false,
     powerCooldown: 0,
+    bhaijaanPowerIdx: 0,
+    bhaijaanBuffTimer: 0,
+    bhaijaanShirtless: false,
     fxList: [],
     scene: null,
 
@@ -493,6 +597,8 @@ window.KALUPUR = window.KALUPUR || {};
       this.activeHeroId = heroId || null;
       this.antSizeStage = 0;
       this.isFlying = false;
+      this.bhaijaanShirtless = false;
+      this.bhaijaanBuffTimer = 0;
 
       // Hide the world copy of the hero we're playing as, show the previous one
       this.worldHeroes.forEach((wh) => {
@@ -572,7 +678,7 @@ window.KALUPUR = window.KALUPUR || {};
         if (K.Perf) K.Perf.disposeObject(wh.speechSprite); else wh.rig.root.remove(wh.speechSprite);
         wh.speechSprite = null;
       }
-      const accent = wh.universe === 'F1' ? '#E11D48' : wh.universe === 'Anime' ? '#A855F7' : wh.universe === 'DC' ? '#38BDF8' : '#E85D04';
+      const accent = wh.universe === 'Bollywood' ? '#22D3EE' : wh.universe === 'F1' ? '#E11D48' : wh.universe === 'Anime' ? '#A855F7' : wh.universe === 'DC' ? '#38BDF8' : '#E85D04';
       const sp = K.Textures.createSpeechSprite(text, {
         speaker: wh.name,
         bg: '#FFF7E4',
@@ -641,6 +747,85 @@ window.KALUPUR = window.KALUPUR || {};
       const pPos = K.Player.position;
       const yaw = K.Player.rotationY;
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
+
+      if (hero.powerType === 'bhaijaan') {
+        // === SALMAN KHAN SIGNATURE [Z]: "MAIN AA JAUN KYA APNI PAR?!" BOLLYWOOD ACTION BLAST! ===
+        const shout = SALMAN_POWER_SHOUTS[this.bhaijaanPowerIdx % SALMAN_POWER_SHOUTS.length];
+        this.bhaijaanPowerIdx++;
+        if (K.Player && K.Player.say) K.Player.say(shout, 4.2);
+        if (K.AudioFX && K.AudioFX.bhaijaanEntry) K.AudioFX.bhaijaanEntry();
+        else if (K.AudioFX) K.AudioFX.heroShockwave();
+
+        // 1. Expanding Turquoise Firoza Bracelet + Golden Dabangg Shockwave Rings!
+        this.spawnPulseRing(pPos, 0x22D3EE, 16.5);
+        this.spawnPulseRing(pPos, 0xFACC15, 11.5);
+
+        // 2. Spinning 3D Golden Dabangg Belt-Buckle & Aviators Boomerang Throw!
+        const buckleDisc = new THREE.Mesh(
+          new THREE.BoxGeometry(0.68, 0.24, 0.42),
+          new THREE.MeshStandardMaterial({ color: 0xFACC15, metalness: 0.92, roughness: 0.16, emissive: 0xE85D04, emissiveIntensity: 0.35 })
+        );
+        buckleDisc.position.set(pPos.x + fx * 1.2, pPos.y + 1.32, pPos.z + fz * 1.2);
+        this.scene.add(buckleDisc);
+        this.fxList.push({
+          mesh: buckleDisc, life: 1.05, maxLife: 1.05, kind: 'boomerang',
+          start: pPos.clone(), dir: new THREE.Vector3(fx, 0, fz), hitDone: false
+        });
+
+        // 3. Classic Bollywood Physics Chaos: Launch ALL nearby cars into comedic slow-mo air flips!
+        const inDxb = !!(K.World && K.World.isDubai());
+        const cityVehs = K.Player.getActiveCityVehicles ? K.Player.getActiveCityVehicles() : K.Player.vehicles;
+        const allV = cityVehs.concat(K.Traffic ? K.Traffic.vehicles : []).concat(K.PoliceSystem ? K.PoliceSystem.cruisers : []);
+        for (let i = 0; i < allV.length; i++) {
+          const v = allV[i];
+          if (!v || v.isTrain || v.isHelicopter || !v.position) continue;
+          const dx = v.position.x - pPos.x, dz = v.position.z - pPos.z;
+          const d = Math.hypot(dx, dz);
+          if (d < 17.5 && d > 0.2) {
+            const f = (1 - d / 17.5);
+            v.vel.x += (dx / d) * (15 + f * 14);
+            v.vel.z += (dz / d) * (15 + f * 14);
+            v.vy = Math.max(v.vy || 0, 10.5 + f * 4.5);
+            v.pitchVel = (Math.random() > 0.5 ? 1 : -1) * 6.5;
+            if (v.isTraffic) v.stunTimer = 3.2;
+          }
+        }
+
+        // Blast nearby hostiles / police / props & scare nearby crowds!
+        this.applyAreaImpact(pPos, 15.5, fx * 22, fz * 22);
+        if (K.PoliceSystem && K.PoliceSystem.officers) {
+          K.PoliceSystem.officers.forEach((o) => {
+            if (o.isDead) return;
+            const dx = o.pos.x - pPos.x, dz = o.pos.z - pPos.z, d = Math.hypot(dx, dz);
+            if (d < 15.5) K.PoliceSystem.damageOfficer(o, 65, new THREE.Vector3(dx / (d || 1), 0.3, dz / (d || 1)), 15, false);
+          });
+        }
+        if (K.Heists && K.Heists.getHostiles) {
+          K.Heists.getHostiles().forEach((h) => {
+            if (h.isDead) return;
+            const dx = h.pos.x - pPos.x, dz = h.pos.z - pPos.z, d = Math.hypot(dx, dz);
+            if (d < 15.5 && K.NPCs) K.NPCs.applyDamage(h, 95, dx / (d || 1), dz / (d || 1), 15, 7.0, 14, { lethal: true, cash: 55 });
+          });
+        }
+        if (!inDxb && K.NPCs && K.NPCs.panicNearby) K.NPCs.panicNearby(pPos, 20, false);
+        else if (inDxb && K.Dubai && K.Dubai.panicNearby) K.Dubai.panicNearby(pPos, 20, false);
+
+        // 4. "Bhaijaan Swagger Buff" (8s Glowing Firoza Wrist + +20 HP + Drops 1 Wanted Star!)
+        this.bhaijaanBuffTimer = 8.0;
+        if (K.Player.rig && K.Player.rig.bhaijaanData && K.Player.rig.bhaijaanData.firozaAura) {
+          K.Player.rig.bhaijaanData.firozaAura.visible = true;
+        }
+        if (K.Combat) K.Combat.heal(20, 15);
+        let starNote = '';
+        if (K.PoliceSystem && K.PoliceSystem.wantedStars > 0) {
+          if (K.PoliceSystem.wantedStars === 1) K.PoliceSystem.clearWanted();
+          else K.PoliceSystem.wantedStars = Math.max(0, K.PoliceSystem.wantedStars - 1);
+          starNote = ' · -1★ ("Driver chala raha tha sir!")';
+        }
+        if (K.Physics) K.Physics.triggerShake(0.78);
+        K.UI.showToast(`SALMAN KHAN: "${shout}"${starNote}`);
+        return;
+      }
 
       if (hero.powerType === 'f1_summon') {
         // Max Verstappen Signature [Z]: Summon Red Bull RB22 #3 right beside him (repaired & 100% ERS!)
@@ -789,6 +974,55 @@ window.KALUPUR = window.KALUPUR || {};
       K.UI.showToast(`${hero.name} unleashed ${hero.powerName}!`);
     },
 
+    // === SALMAN KHAN SECONDARY [N]: "BAHAR MIL!" SHIRTLESS FLEX + VIP WHITE SUV SUMMON ===
+    triggerBhaijaanSpecial() {
+      const hero = this.getActiveHero();
+      if (!hero || hero.id !== 'salman_khan') return false;
+      if (K.Player.currentVehicle || (K.Combat && K.Combat.droneActive)) {
+        K.UI.showToast('Exit vehicle first for Bhaijaan "Bahar Mil!" Flex!');
+        return true;
+      }
+      this.bhaijaanShirtless = !this.bhaijaanShirtless;
+      const bd = K.Player.rig && K.Player.rig.bhaijaanData;
+      if (bd) {
+        if (bd.jacketGrp) bd.jacketGrp.visible = !this.bhaijaanShirtless;
+        if (bd.flexGrp) bd.flexGrp.visible = this.bhaijaanShirtless;
+        if (bd.firozaAura) bd.firozaAura.visible = this.bhaijaanShirtless;
+      }
+      const pPos = K.Player.position;
+      const yaw = K.Player.rotationY;
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+
+      // Summon Bhai's Gleaming Pearl-White VIP SUV right beside him!
+      if (this.bhaijaanShirtless) {
+        const tmp = { x: pPos.x + fx * 4.8, z: pPos.z + fz * 4.8 };
+        if (K.Physics) K.Physics.resolveCircleWorld(tmp, 1.8, null, pPos.y);
+        K.Player.spawnAnyVehicle('Luxury SUV');
+        const suv = K.Player.spawnedVehicles[K.Player.spawnedVehicles.length - 1];
+        if (suv) {
+          const gi = K.Riverfront ? K.Riverfront.getGroundInfo(tmp.x, tmp.z, pPos.y + 0.5) : { y: 0.125 };
+          suv.label = 'Bhaijaan VIP White SUV (Driver Mode)';
+          suv.position.set(tmp.x, gi.y, tmp.z);
+          suv.rotationY = yaw;
+          if (suv.mesh) { suv.mesh.position.copy(suv.position); suv.mesh.rotation.set(0, yaw, 0, 'YXZ'); }
+          if (K.Customs) {
+            if (K.Customs.applyPaint) K.Customs.applyPaint('pearl_white', 'gloss', suv, true);
+            if (K.Customs.applyCustomPlate) K.Customs.applyCustomPlate('BHAI 2727', suv, true);
+          }
+        }
+        if (K.Player.say) K.Player.say('BAHAR MIL TU! Aaj gaadi driver chalayega — footpath se door rehna!', 4.4);
+        if (K.AudioFX && K.AudioFX.bhaijaanEntry) K.AudioFX.bhaijaanEntry();
+        this.spawnPulseRing(pPos, 0x22D3EE, 8.5);
+        if (K.Combat) K.Combat.heal(40, 30);
+        K.UI.showToast('BHAIJAAN SHIRTLESS FLEX + VIP WHITE SUV SUMMONED! "Bahar mil tu!"');
+      } else {
+        if (K.Player.say) K.Player.say('Jacket wapas pehen li — Swagat nahi karoge hamara?!', 3.6);
+        if (K.AudioFX) K.AudioFX.heroTransform();
+        K.UI.showToast('Salman Khan: Classic Black Leather Jacket Restored!');
+      }
+      return true;
+    },
+
     spawnPulseRing(center, colorHex, maxRadius) {
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(0.6, 1.4, 28),
@@ -822,10 +1056,19 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
 
-      // Knock back nearby active-city pedestrians (supports both Ahmedabad & Dubai!)
-      const pedPool = inDubai
+      // Knock back nearby pedestrians, heist guards, rival gangsters, street thieves & patrol officers!
+      const hostilesArea = (K.Heists && K.Heists.getHostiles ? K.Heists.getHostiles() : [])
+        .concat(K.Gameplay && K.Gameplay.getStreetEventHostiles ? K.Gameplay.getStreetEventHostiles() : []);
+      const pedPool = (inDubai
         ? (K.Dubai && K.Dubai.citizens ? K.Dubai.citizens : [])
-        : K.NPCs.ambientList.concat(K.Crowds ? K.Crowds.citizens : []);
+        : K.NPCs.ambientList.concat(K.Crowds ? K.Crowds.citizens : [])).concat(hostilesArea);
+      if (K.PoliceSystem && K.PoliceSystem.officers) {
+        K.PoliceSystem.officers.forEach((o) => {
+          if (o.isDead) return;
+          const dx = o.pos.x - origin.x, dz = o.pos.z - origin.z, d = Math.hypot(dx, dz);
+          if (d < radius) K.PoliceSystem.damageOfficer(o, 55, new THREE.Vector3(dx / (d || 1), 0.25, dz / (d || 1)), 12, false);
+        });
+      }
       pedPool.forEach((hum) => {
         if (hum.isDead) return;
         const dx = hum.pos.x - origin.x, dz = hum.pos.z - origin.z;
@@ -851,6 +1094,14 @@ window.KALUPUR = window.KALUPUR || {};
       if (this.powerCooldown > 0) this.powerCooldown = Math.max(0, this.powerCooldown - dt);
 
       const activeHero = this.getActiveHero();
+
+      // Salman Khan Firoza Aura Buff Timer
+      if (this.bhaijaanBuffTimer > 0) {
+        this.bhaijaanBuffTimer = Math.max(0, this.bhaijaanBuffTimer - dt);
+        if (this.bhaijaanBuffTimer <= 0 && K.Player.rig && K.Player.rig.bhaijaanData && K.Player.rig.bhaijaanData.firozaAura && !this.bhaijaanShirtless) {
+          K.Player.rig.bhaijaanData.firozaAura.visible = false;
+        }
+      }
 
       // Wolverine passive healing regeneration
       if (activeHero && activeHero.regen && K.Combat && K.Combat.health > 0 && K.Combat.health < 100) {
@@ -990,8 +1241,11 @@ window.KALUPUR = window.KALUPUR || {};
           }
           wh.chatTimer -= dt;
           if (wh.chatTimer <= 0 && d < 14) {
-            wh.chatTimer = 11 + Math.random() * 9;
-            this.sayHero(wh, wh.quote, 3.8);
+            wh.chatTimer = 10 + Math.random() * 8;
+            const line = wh.id === 'salman_khan'
+              ? SALMAN_DIALOGUES[Math.floor(Math.random() * SALMAN_DIALOGUES.length)]
+              : wh.quote;
+            this.sayHero(wh, line, 4.2);
           }
         }
         if (wh.rig.capePivot) {

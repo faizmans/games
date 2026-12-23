@@ -622,6 +622,76 @@ window.KALUPUR = window.KALUPUR || {};
   }
 
   K.ZYRAC_BRAND = ZYRAC_BRAND;
+  // Sleek Emirati Superhighway Asphalt (Jet-Black Tarmac, UAE Red/White Curbs, Golden Double Median, Multi-Lane Dashes & Cat's-Eye Studs!)
+  function createDubaiAsphaltTexture(style = 'city') {
+    const cacheKey = `dxb_asphalt_v56_${style}`;
+    const baseTex = makeCanvasTexture(512, 512, (ctx, W, H) => {
+      ctx.fillStyle = style === 'arterial' ? '#13161E' : '#181C25';
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle micro-aggregate asphalt grain (clean UAE superhighway sheen)
+      for (let i = 0; i < 3600; i++) {
+        const x = (i * 97) % W, y = (i * 151) % H;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.09)';
+        ctx.fillRect(x, y, 2, 2);
+      }
+
+      // Authentic UAE Red-and-White Painted Road Curbs along both outer edges!
+      for (let y = 0; y < H; y += 64) {
+        ctx.fillStyle = (Math.floor(y / 64) % 2 === 0) ? '#DC2626' : '#F8FAFC';
+        ctx.fillRect(0, y, 10, 64);
+        ctx.fillRect(W - 10, y, 10, 64);
+      }
+      // Crisp bright white outer shoulder edge lines
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fillRect(16, 0, 5, H);
+      ctx.fillRect(W - 21, 0, 5, H);
+
+      // Double UAE Amber-Gold Center Divider Lines + Glowing Cat's-Eye Reflector Studs!
+      ctx.fillStyle = '#F59E0B';
+      ctx.fillRect(W / 2 - 9, 0, 5, H);
+      ctx.fillRect(W / 2 + 4, 0, 5, H);
+      for (let y = 24; y < H; y += 64) {
+        ctx.fillStyle = '#FEF08A';
+        ctx.fillRect(W / 2 - 2, y, 4, 8);
+      }
+
+      // Crisp Multi-Lane White Dashed Markings (6-lane arterial vs 4-lane boulevard)
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.90)';
+      const laneXs = style === 'arterial' ? [102, 178, W - 178, W - 102] : [136, W - 136];
+      laneXs.forEach((lx) => {
+        for (let y = 14; y < H; y += 72) {
+          ctx.fillRect(lx - 3, y, 6, 36);
+        }
+      });
+    }, cacheKey);
+    const clone = baseTex.clone();
+    clone.wrapS = clone.wrapT = THREE.RepeatWrapping;
+    clone.needsUpdate = true;
+    return clone;
+  }
+
+  function createDubaiJunctionTexture() {
+    return makeCanvasTexture(256, 256, (ctx, W, H) => {
+      ctx.fillStyle = '#151922'; ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 1400; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.06)';
+        ctx.fillRect((i * 73) % W, (i * 119) % H, 3, 3);
+      }
+      // Crisp yellow box-junction border accent & white crosswalk ticks
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(48, 48, W - 96, H - 96);
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.65)';
+      for (let s = 68; s < W - 68; s += 20) {
+        ctx.fillRect(s, 14, 10, 22);
+        ctx.fillRect(s, H - 36, 10, 22);
+        ctx.fillRect(14, s, 22, 10);
+        ctx.fillRect(W - 36, s, 22, 10);
+      }
+    }, 'dxb_junction_v56');
+  }
+
   K.Textures = {
     makeCanvasTexture,
     drawZyracLogo,
@@ -630,7 +700,9 @@ window.KALUPUR = window.KALUPUR || {};
     createOldCityBuildingTexture,
     createSandstoneTexture,
     createAsphaltTexture,
+    createDubaiAsphaltTexture,
     createJunctionTexture,
+    createDubaiJunctionTexture,
     createSidewalkTexture,
     createKerbTexture,
     createRoadArrowTexture,

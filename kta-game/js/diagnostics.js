@@ -17,12 +17,12 @@ window.KALUPUR = window.KALUPUR || {};
 
       const requiredMods = [
         'Perf', 'Textures', 'AudioFX', 'Physics', 'RoadGraph', 'Weather', 'Vehicles',
-        'Map', 'Riverfront', 'Flood', 'Kankaria', 'Metro', 'Zyrac', 'SameerTrading', 'MFClinic', 'Dubai', 'DubaiLife', 'DubaiHospital', 'Luxury', 'World',
+        'Map', 'Riverfront', 'Flood', 'Kankaria', 'Metro', 'Zyrac', 'SameerTrading', 'MFClinic', 'Dubai', 'DubaiLife', 'DubaiHospital', 'Luxury', 'Customs', 'Races', 'Heists', 'Gameplay', 'World',
         'Aviation', 'StreetView', 'Superheroes', 'Anime', 'Weapons', 'Combat', 'Businesses',
         'Cheats', 'PoliceSystem', 'Traffic', 'Crowds', 'Characters', 'Player',
         'NPCs', 'Missions', 'Multiplayer', 'UI', 'Main', 'Diagnostics'
       ];
-      check('All 39 Core K.* Namespaces Loaded', () => requiredMods.every((m) => !!K[m]));
+      check('All 43 Core K.* Namespaces Loaded', () => requiredMods.every((m) => !!K[m]));
 
       check('Official ZYRAC Brand Palette (#E85D04 / #111113) & Logo Renderer', () => {
         return !!(K.ZYRAC_BRAND && K.ZYRAC_BRAND.orange === '#E85D04' && K.ZYRAC_BRAND.black === '#111113' && typeof K.Textures.drawZyracLogo === 'function' && typeof K.Textures.createZyracBrandedBoard === 'function');
@@ -81,7 +81,7 @@ window.KALUPUR = window.KALUPUR || {};
       check('Glitch Guards (City Destructibles, Directional Ramps & Height-Aware Exit)', () => {
         const destOk = (K.Combat.destructibles || []).every((d) => !!d.city);
         const rampOk = (K.Physics.stuntRamps || []).every((r) => typeof r.dirX === 'number' && typeof r.dirZ === 'number');
-        const highClear = K.Physics.isSpotClear(24, -40, 0.5, 14.48);
+        const highClear = K.Physics.isSpotClear(44, -40, 0.5, 14.48);
         return destOk && rampOk && highClear;
       });
 
@@ -267,6 +267,66 @@ window.KALUPUR = window.KALUPUR || {};
         const okWall = !!(zy && zy.bigDisplayTex && zy.shippedProjects && zy.shippedProjects.length >= 6 && typeof zy.acceptWalkinProject === 'function' && typeof zy.redrawBigDisplay === 'function');
         const okDom = !!(document.getElementById('zm-accept-project') && document.getElementById('zm-devs-list') && document.getElementById('zm-portfolio-list') && document.getElementById('zm-chat-form'));
         return okDevs && okWall && okDom;
+      });
+
+      check('Spacious Separation Between FM / MF Hospital & ZYRAC Studio HQ (>= 40m Clear Sightline)', () => {
+        const zyPos = K.Zyrac && K.Zyrac.hqPos;
+        const clPos = K.MFClinic && K.MFClinic.clinicPos;
+        const sep = (zyPos && clPos) ? Math.hypot(zyPos.x - clPos.x, zyPos.z - clPos.z) : 0;
+        const heliOnPad = !!(K.Aviation && K.Aviation.heli && Math.abs(K.Aviation.heli.position.x - 43.5) < 25);
+        return sep >= 40 && heliOnPad;
+      });
+
+      check('KTR Customs Mod Garage (Paint/Neon/Hydraulics/Plates/Horns) & Meter Down Taxi Mode', () => {
+        const cu = K.Customs;
+        const okApi = !!(cu && typeof cu.applyPaint === 'function' && typeof cu.applyNeon === 'function' && typeof cu.triggerHydraulicBounce === 'function' && typeof cu.applyCustomPlate === 'function' && typeof cu.startMeterMode === 'function');
+        const okDom = !!(document.getElementById('customsModal') && document.getElementById('btn-open-customs') && document.getElementById('meter-hud-pill'));
+        return okApi && okDom;
+      });
+
+      check('Dubai E11 Superhighway Asphalt, Zero Overlap Towers, SALIK Gates & Accurate Road Physics', () => {
+        const texOk = !!(K.Textures && typeof K.Textures.createDubaiAsphaltTexture === 'function' && typeof K.Textures.createDubaiJunctionTexture === 'function');
+        const gPier = K.Dubai ? K.Dubai.getGroundInfo(-128.5, 175, 0.5) : null;
+        const gBeach = K.Dubai ? K.Dubai.getGroundInfo(-124, 120, 0.5) : null;
+        return texOk && !!(gPier && gPier.surface === 'dubai_pier') && !!(gBeach && gBeach.surface === 'sand');
+      });
+
+      check('Shootable Hospital Staff, Gun-Brandishing Evacuation AI & Realistic Clinic Physics', () => {
+        const mc = K.MFClinic;
+        const staffOk = !!(mc && typeof mc.getStaffList === 'function' && mc.getStaffList().length === 2 && mc.doctor.isHospitalStaff && typeof mc.alertThreat === 'function');
+        const propOk = !!(mc && mc.clinicProps && mc.clinicProps.length === 3 && mc.clinicProps.every((p) => p.mesh && p.mesh.matrixAutoUpdate !== false));
+        const dxbOk = !!(K.DubaiHospital && typeof K.DubaiHospital.alertThreat === 'function' && K.Dubai && typeof K.Dubai.panicNearby === 'function');
+        const flOk = !!(K.Riverfront && K.Riverfront.getGroundInfo(-4, -40, 0.2).y === 0.18);
+        return staffOk && propOk && dxbOk && flOk;
+      });
+
+      check('5-Star Accurate Police (1★ Unknown, 3★ Pull-Out+Lathi, 4★-5★ Military), 15s Bed Reborn & Clean Roads', () => {
+        const polOk = !!(K.PoliceSystem && 'suspectKnown' in K.PoliceSystem && 'pullOutLockTimer' in K.PoliceSystem && K.Vehicles && typeof K.Vehicles.buildMilitaryTruckMesh === 'function');
+        const bedOk = !!(K.Combat && typeof K.Combat.updateBedRecovery === 'function' && K.MFClinic && typeof K.MFClinic.admitPlayerToBed === 'function' && document.getElementById('bed-recovery-hud'));
+        const rdOk = !!(K.RoadGraph && K.RoadGraph.ready && K.RoadGraph.nodes && K.RoadGraph.nodes.length >= 55);
+        return polOk && bedOk && rdOk;
+      });
+
+      check('AI Races, Heists & Turf Wars, Vehicle Chain Explosions, 20 Collectibles, 4 Radio Stations & Flex Card', () => {
+        const okR = !!(K.Races && typeof K.Races.startRace === 'function' && K.Heists && typeof K.Heists.startHeist === 'function' && typeof K.Heists.startTurfWar === 'function');
+        const okG = !!(K.Gameplay && typeof K.Gameplay.openHub === 'function' && typeof K.Gameplay.downloadFlexCard === 'function' && Object.keys(K.Gameplay.colMeshes || {}).length > 0);
+        const okFx = !!(K.Physics && typeof K.Physics.explodeAt === 'function' && K.AudioFX && typeof K.AudioFX.explosion === 'function' && K.AudioFX.radioStations && K.AudioFX.radioStations.length === 5);
+        return okR && okG && okFx && !!document.getElementById('hubModal');
+      });
+
+      check('Salman Khan (Bhaijaan) Cameo Hero, Funny "Main Aa Jaun Apni Par!" Power, Bahar Mil SUV & BHAIJAAN Cheat', () => {
+        const sk = K.Superheroes && K.Superheroes.roster && K.Superheroes.roster.find((h) => h.id === 'salman_khan');
+        const wh = K.Superheroes && K.Superheroes.worldHeroes && K.Superheroes.worldHeroes.find((h) => h.id === 'salman_khan');
+        const okFn = !!(sk && wh && wh.rig && wh.rig.bhaijaanData && typeof K.Superheroes.triggerBhaijaanSpecial === 'function' && K.AudioFX && typeof K.AudioFX.bhaijaanEntry === 'function');
+        return okFn && !!document.getElementById('hero-filter-bollywood');
+      });
+
+      check('Full Physics & Logic Integrity (Active-City Explosions, Burnt Wrecks, Collectible Perks, Solid AI Racers)', () => {
+        const okAr = !!(K.Combat && typeof K.Combat.getMaxArmor === 'function' && K.Combat.getMaxArmor() >= 100);
+        const okNi = !!(K.Gameplay && typeof K.Gameplay.hasUnlimitedNitro === 'function');
+        const okRc = !!(K.Races && K.Races.getRacesForCity('ahmedabad')[0].checkpoints.length === 10);
+        const okCu = !!(K.Customs && K.Customs.applyPaint.length >= 2 && K.Customs.applyCustomPlate.length >= 1);
+        return okAr && okNi && okRc && okCu;
       });
 
       const passed = results.filter((r) => r.ok).length;

@@ -318,14 +318,17 @@ window.KALUPUR = window.KALUPUR || {};
 
     syncTransformHUD() {
       const hero = K.Superheroes ? K.Superheroes.getActiveHero() : null;
+      const isSalman = !!(hero && hero.id === 'salman_khan');
       const isAnime = this.isAnimeHero(hero);
+      const hasSpecial = isAnime || isSalman;
       const tBtn = document.getElementById('gadget-anime-transform-btn');
       const mBtn = document.getElementById('t-anime-transform');
       if (tBtn) {
-        tBtn.classList.toggle('d-none', !isAnime);
-        if (isAnime) {
+        tBtn.classList.toggle('d-none', !hasSpecial);
+        if (hasSpecial) {
           let active = false;
-          if (hero.id === 'goku') active = this.gokuSSJ;
+          if (isSalman) active = !!(K.Superheroes && K.Superheroes.bhaijaanShirtless);
+          else if (hero.id === 'goku') active = this.gokuSSJ;
           else if (hero.id === 'naruto') active = this.clones.length > 0;
           else if (hero.id === 'gojo') active = this.domain.active;
           else if (hero.id === 'luffy') active = this.luffyGear5;
@@ -333,7 +336,7 @@ window.KALUPUR = window.KALUPUR || {};
           tBtn.innerHTML = `<i class="bi bi-fire text-warning"></i> ${hero.transformName} [N]`;
         }
       }
-      if (mBtn) mBtn.classList.toggle('d-none', !isAnime);
+      if (mBtn) mBtn.classList.toggle('d-none', !hasSpecial);
     },
 
     // =====================================================================
@@ -341,8 +344,13 @@ window.KALUPUR = window.KALUPUR || {};
     // =====================================================================
     triggerTransform() {
       const hero = K.Superheroes ? K.Superheroes.getActiveHero() : null;
+      if (hero && hero.id === 'salman_khan' && K.Superheroes && K.Superheroes.triggerBhaijaanSpecial) {
+        K.Superheroes.triggerBhaijaanSpecial();
+        this.syncTransformHUD();
+        return;
+      }
       if (!this.isAnimeHero(hero)) {
-        K.UI.showToast('Switch to Goku, Naruto, Gojo, or Luffy to use Anime Transformations [N]!');
+        K.UI.showToast('Switch to Salman Khan, Goku, Naruto, Gojo, or Luffy to use [N] Special!');
         return;
       }
       if (K.Player.currentVehicle || (K.Combat && K.Combat.droneActive)) {

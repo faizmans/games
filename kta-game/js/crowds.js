@@ -197,15 +197,22 @@ window.KALUPUR = window.KALUPUR || {};
       }
     },
 
-    panicNearby(origin, radius = 18) {
+    panicNearby(origin, radius = 18, isBrandish = false) {
+      let shouted = false;
       for (let i = 0; i < this.citizens.length; i++) {
         const c = this.citizens[i];
+        if (c.isDead || c._inAmbulance || c._inClinicBed) continue;
         if (c.knockdownTimer <= 0 && c.pos.distanceTo(origin) < radius) {
-          c.panicTimer = 5.5;
+          const wasCalm = (c.panicTimer || 0) <= 0.2;
+          c.panicTimer = Math.max(c.panicTimer || 0, isBrandish ? 5.5 : 6.8);
           const dx = c.pos.x - origin.x, dz = c.pos.z - origin.z;
           const d = Math.hypot(dx, dz) || 1;
-          c.goal.set(c.pos.x + (dx / d) * 18, c.pos.y, c.pos.z + (dz / d) * 18);
+          c.goal.set(c.pos.x + (dx / d) * 20, c.pos.y, c.pos.z + (dz / d) * 20);
           c.state = 'walk';
+          if (wasCalm && !shouted && !c.speechSprite) {
+            shouted = true;
+            this.say(c, isBrandish ? 'BANDUK! BHAGO BHAI!' : 'BACHAO! POLICE KO BULAO!', 3.0);
+          }
         }
       }
     },

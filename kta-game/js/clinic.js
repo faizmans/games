@@ -5,13 +5,13 @@ window.KALUPUR = window.KALUPUR || {};
 
   // Verified 100% Collision-Free Prime Plot Right Near Kalupur Tower (-6, -68)!
   // Faces NORTH (-Z) directly toward Kalupur Tower Roundabout & Player Spawn (-14, -54).
-  const CLINIC_X = 2.0;
+  const CLINIC_X = -4.0;
   const CLINIC_Z = -40.0;
-  const CLINIC_W = 14.0; // X: [-5.0 .. +9.0] (7m clear west of ZYRAC HQ!)
+  const CLINIC_W = 14.0; // X: [-11.0 .. +3.0] (33m clear west of ZYRAC Software Studio HQ!)
   const CLINIC_D = 11.0; // Z: [-45.5 .. -34.5] (7m clear north of Kalupur Guest House!)
 
-  // Dedicated Ambulance Bay right outside the North Glass Entrance!
-  const BAY_X = -3.2;
+  // Dedicated Ambulance Bay right outside the North Glass Entrance facing Kalupur Tower!
+  const BAY_X = -8.6;
   const BAY_Z = -48.6;
   const BAY_YAW = Math.PI / 2; // Facing East along the front plaza, ready to roll out onto Kalupur Tower Roundabout!
 
@@ -403,7 +403,10 @@ window.KALUPUR = window.KALUPUR || {};
       this.root = ahmedabadRoot;
       this.beds = [];
       this.discharging = [];
+      this.clinicProps = [];
       this.patientsTreated = 0;
+      this.brandishHold = 0;
+      this.brandishPoliceCd = 0;
 
       const T = K.Textures;
       const g = new THREE.Group();
@@ -553,11 +556,23 @@ window.KALUPUR = window.KALUPUR || {};
         const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.06, 1.00), blanketMat);
         blanket.position.set(0.32, 0.82, 0); bg.add(blanket);
 
-        // Overhead IV Drip Stand + Glowing Saline Bottle!
-        const ivPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.95, 8), steelMat);
-        ivPole.position.set(-0.85, 0.98, -0.72); bg.add(ivPole);
-        const ivBag = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.08), new THREE.MeshBasicMaterial({ color: 0xBAE6FD, transparent: true, opacity: 0.85 }));
-        ivBag.position.set(-0.68, 1.72, -0.72); bg.add(ivBag);
+        // Physical Rolling IV Drip Stand (Dynamic Knockable & Shootable K.Physics.prop!)
+        const ivGrp = new THREE.Group();
+        const ivBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.06, 8), steelMat);
+        ivBase.position.y = 0.03;
+        const ivPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.92, 8), steelMat);
+        ivPole.position.y = 0.96;
+        const ivHook = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.03), steelMat);
+        ivHook.position.y = 1.90;
+        const ivBag = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.08), new THREE.MeshBasicMaterial({ color: 0xBAE6FD, transparent: true, opacity: 0.88 }));
+        ivBag.position.set(0.10, 1.72, 0);
+        ivGrp.add(ivBase, ivPole, ivHook, ivBag);
+        const ivWx = bs.x - 0.85, ivWz = bs.z - 0.72;
+        ivGrp.position.set(ivWx, 0.18, ivWz);
+        ahmedabadRoot.add(ivGrp);
+        const ivProp = { mesh: ivGrp, pos: new THREE.Vector3(ivWx, 0.18, ivWz), baseY: 0.18, vel: new THREE.Vector3(), vy: 0, r: 0.28, spin: 0, isMedicalProp: true };
+        K.Physics.props.push(ivProp);
+        this.clinicProps.push(ivProp);
 
         // Bedside ECG Heart-Rate Monitor!
         const monStand = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.85, 0.42), steelMat);
@@ -639,6 +654,12 @@ window.KALUPUR = window.KALUPUR || {};
       K.Physics.addStaticBox(CLINIC_X + 4.65, CLINIC_Z - CLINIC_D / 2 + 0.2, 4.6, 0.65);            // North Right Glass Wing
       K.Physics.addStaticBox(CLINIC_X + 4.9, CLINIC_Z + 2.4, 1.45, 2.5, 1.2);                       // Doctor Desk
       K.Physics.addStaticBox(CLINIC_X + 4.85, CLINIC_Z - 2.2, 1.30, 3.0, 1.2);                      // Compounder Desk
+      // Solid Realistic Interior Furniture Colliders (3 ICU Beds, Defibrillator Crash Cart & Waiting Bench — waist-high cover!)
+      BED_SPECS.forEach((bs) => {
+        K.Physics.addStaticBox(bs.x, bs.z, 2.20, 1.00, 1.25);
+      });
+      K.Physics.addStaticBox(CLINIC_X + 1.6, CLINIC_Z + 4.5, 0.82, 0.58, 1.35);                     // Defibrillator Crash Cart
+      K.Physics.addStaticBox(CLINIC_X + 2.4, CLINIC_Z - 4.4, 2.20, 0.65, 0.85);                     // Waiting Bench
       if (K.Physics.addVehicleOnlyBox) K.Physics.addVehicleOnlyBox(CLINIC_X, CLINIC_Z - CLINIC_D / 2 + 0.2, 4.8, 0.7, 4.6); // Keep vehicles out of ward!
 
       // 6. SPAWN THE TWO FEMALE STAFF CHARACTERS (DOCTOR + COMPOUNDER)!
@@ -647,10 +668,18 @@ window.KALUPUR = window.KALUPUR || {};
       docRig.root.rotation.y = -Math.PI / 2;
       ahmedabadRoot.add(docRig.root);
       this.doctor = {
+        isHospitalStaff: true,
+        staffRole: 'doctor',
         name: 'Doctor',
         role: 'Chief Medical Officer · FM / MF Hospital',
         rig: docRig,
+        homePos: DOCTOR_HOME.clone(),
         pos: DOCTOR_HOME.clone(),
+        vel: new THREE.Vector3(),
+        vy: 0, r: 0.38, hp: 100, isDead: false,
+        knockdownTimer: 0, deadTimer: 0, tumbleSpeed: 0, inVehicle: false,
+        aiState: 'duty', panicTimer: 0, handsUpTimer: 0, shiftRespawnTimer: 0,
+        fleeGoal: new THREE.Vector3(CLINIC_X + 16, 0.125, DOOR_OUT.z - 5),
         walkCycle: 0,
         speechSprite: null,
         speechTimer: 0
@@ -661,10 +690,18 @@ window.KALUPUR = window.KALUPUR || {};
       compRig.root.rotation.y = -Math.PI / 2;
       ahmedabadRoot.add(compRig.root);
       this.compounder = {
+        isHospitalStaff: true,
+        staffRole: 'compounder',
         name: 'Compounder',
         role: 'Emergency Compounder · FM / MF Hospital',
         rig: compRig,
+        homePos: COMPOUNDER_HOME.clone(),
         pos: COMPOUNDER_HOME.clone(),
+        vel: new THREE.Vector3(),
+        vy: 0, r: 0.36, hp: 100, isDead: false,
+        knockdownTimer: 0, deadTimer: 0, tumbleSpeed: 0, inVehicle: false,
+        aiState: 'duty', panicTimer: 0, handsUpTimer: 0, shiftRespawnTimer: 0,
+        fleeGoal: new THREE.Vector3(CLINIC_X - 18, 0.125, DOOR_OUT.z - 5),
         walkCycle: 0,
         speechSprite: null,
         speechTimer: 0,
@@ -735,8 +772,107 @@ window.KALUPUR = window.KALUPUR || {};
       staff.speechTimer = dur;
     },
 
+    getStaffList() {
+      const out = [];
+      if (this.doctor) out.push(this.doctor);
+      if (this.compounder) out.push(this.compounder);
+      return out;
+    },
+
+    isStaffOnDuty(staff) {
+      return !!(staff && !staff.isDead && (staff.knockdownTimer || 0) <= 0 && staff.aiState === 'duty');
+    },
+
+    // Trigger Realistic Fear, Hands-Up & Doorway Evacuation when Player Shows or Fires a Gun!
+    alertThreat(origin, isGunshot = false, isBrandish = false) {
+      if (!origin || (K.World && K.World.isDubai())) return;
+      const list = this.getStaffList();
+      const range = isGunshot ? 26.0 : 13.5;
+      const playerInside = this.isInsideClinic(origin);
+      let alertedAny = false;
+
+      const panicLinesDoc = [
+        'AREY BANDUK!! BACHAO! POLICE KO BULAO!',
+        'PLEASE MAT MAARO! MAIN DOCTOR HOON!',
+        'GUN IN HOSPITAL!! BAHAR BHAGO!'
+      ];
+      const panicLinesComp = [
+        'BANDUK HAI!! DOCTOR BAHAR BHAGO!',
+        'AREY BHAI GOLI MAT CHALAO! CALL 100!',
+        'EMERGENCY!! KOI POLICE KO BULAO!'
+      ];
+
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        if (!s || s.isDead || (s.knockdownTimer || 0) > 0) continue;
+        const d = Math.hypot(s.pos.x - origin.x, s.pos.z - origin.z);
+        if (!playerInside && d > range) continue;
+        // Require line-of-sight for silent gun-brandishing outside the hospital!
+        if (isBrandish && !playerInside && K.Physics && K.Physics.hasLineOfSight) {
+          if (!K.Physics.hasLineOfSight(origin.x, (origin.y || 0) + 1.3, origin.z, s.pos.x, (s.pos.y || 0) + 1.3, s.pos.z)) continue;
+        }
+        alertedAny = true;
+        const wasDuty = s.aiState === 'duty' || s.aiState === 'return_door_out' || s.aiState === 'return_door_in';
+        s.panicTimer = Math.max(s.panicTimer || 0, isGunshot ? 16.0 : 10.5);
+        if (wasDuty) {
+          s.handsUpTimer = isGunshot ? 0.25 : 0.65;
+          s.aiState = this.isInsideClinic(s.pos) ? 'flee_door_in' : 'flee_street';
+          const awayX = s.pos.x - origin.x, awayZ = s.pos.z - origin.z;
+          const awayD = Math.hypot(awayX, awayZ) || 1;
+          const sideBias = s.staffRole === 'doctor' ? 14 : -14;
+          s.fleeGoal.set(
+            DOOR_OUT.x + sideBias + (awayX / awayD) * 12,
+            0.125,
+            DOOR_OUT.z - 8 - Math.abs(awayZ / awayD) * 8
+          );
+          const lines = s.staffRole === 'doctor' ? panicLinesDoc : panicLinesComp;
+          this.sayStaff(s, lines[Math.floor(Math.random() * lines.length)], 3.8);
+        }
+      }
+
+      if (alertedAny && isBrandish && playerInside && this.brandishPoliceCd <= 0) {
+        this.brandishHold += 0.35;
+        if (this.brandishHold >= 1.4) {
+          this.brandishHold = 0;
+          this.brandishPoliceCd = 18.0;
+          if (K.PoliceSystem) K.PoliceSystem.reportCrime(1);
+          if (K.UI) K.UI.showToast('Hospital staff called KTR Patrol! Brandishing a gun in ER!');
+        }
+      }
+    },
+
     getFreeBed() {
-      return this.beds.find((b) => !b.patient) || null;
+      return this.beds.find((b) => !b.patient && !b.playerOnBed) || null;
+    },
+
+    admitPlayerToBed() {
+      const bed = this.beds[0];
+      if (!bed) return null;
+      if (bed.patient) {
+        const oldP = bed.patient;
+        oldP._inClinicBed = false; oldP._ambClaimed = false;
+        oldP.isDead = false; oldP.hp = 100;
+        oldP.rig.body.rotation.set(0, 0, 0);
+        oldP.pos.set(DOOR_OUT.x, 0.125, DOOR_OUT.z);
+        oldP.rig.root.position.copy(oldP.pos);
+        bed.patient = null; bed.progress = 0;
+      }
+      bed.playerOnBed = true;
+      [this.doctor, this.compounder].forEach((s) => {
+        if (!s) return;
+        s.isDead = false; s.hp = 100; s.knockdownTimer = 0; s.deadTimer = 0;
+        s.handsUpTimer = 0; s.panicTimer = 0; s.aiState = 'duty';
+        s.vel.set(0, 0, 0); s.vy = 0; s.rig.body.rotation.set(0, 0, 0);
+        s.pos.copy(s.staffRole === 'doctor' ? bed.docStand : bed.compStand);
+        s.rig.root.position.copy(s.pos);
+      });
+      return bed;
+    },
+
+    dischargePlayerFromBed() {
+      this.beds.forEach((b) => { b.playerOnBed = false; });
+      this.patientsTreated++;
+      this.sayStaff(this.doctor, 'Bilkul fit ho gaye Faiz bhai! Ab dhyaan rakhna!', 4.0);
     },
 
     findNearestInjuredPerson() {
@@ -891,6 +1027,14 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     talkToDoctor() {
+      if (!this.isStaffOnDuty(this.doctor)) {
+        const msg = this.doctor && this.doctor.isDead
+          ? 'Doctor is incapacitated — replacement shift arriving soon!'
+          : 'Doctor fled outside because of weapon threat! Holster gun & wait!';
+        this.appendComicFeed('HOSPITAL ALERT', msg, 'compounder');
+        if (K.UI) K.UI.showToast(msg);
+        return;
+      }
       const line = DOCTOR_LINES[this.docLineIdx % DOCTOR_LINES.length];
       this.docLineIdx++;
       this.sayStaff(this.doctor, line, 4.0);
@@ -899,6 +1043,14 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     talkToCompounder() {
+      if (!this.isStaffOnDuty(this.compounder)) {
+        const msg = this.compounder && this.compounder.isDead
+          ? 'Compounder is incapacitated — replacement shift arriving soon!'
+          : 'Compounder evacuated outside! Holster gun so staff can return!';
+        this.appendComicFeed('HOSPITAL ALERT', msg, 'compounder');
+        if (K.UI) K.UI.showToast(msg);
+        return;
+      }
       const line = COMPOUNDER_LINES[this.compLineIdx % COMPOUNDER_LINES.length];
       this.compLineIdx++;
       this.sayStaff(this.compounder, line, 4.0);
@@ -907,6 +1059,12 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     healPlayerFull() {
+      if (!this.isStaffOnDuty(this.doctor)) {
+        K.UI.showToast(this.doctor && this.doctor.isDead
+          ? 'Doctor is down! Wait for the replacement Doctor shift to arrive.'
+          : 'Doctor fled due to weapon threat! Put your gun away & wait for Doctor to return.');
+        return;
+      }
       if (K.Player.cash < 50) {
         K.UI.showToast('Need ₹50 for Doctor’s Full Emergency Treatment!');
         return;
@@ -922,6 +1080,12 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     healPlayerQuick() {
+      if (!this.isStaffOnDuty(this.compounder)) {
+        K.UI.showToast(this.compounder && this.compounder.isDead
+          ? 'Compounder is down! Wait for replacement shift.'
+          : 'Compounder evacuated outside! Put your gun away & wait for return.');
+        return;
+      }
       if (K.Player.cash < 25) {
         K.UI.showToast('Need ₹25 for Compounder’s First-Aid Bandage!');
         return;
@@ -954,7 +1118,10 @@ window.KALUPUR = window.KALUPUR || {};
           ambTxt = `RETURNING TO FM / MF HOSPITAL (${d}m)`;
         } else if (amb.state === 'unloading') ambTxt = 'MOVING PATIENT TO BED';
       }
-      stEl.textContent = ambTxt;
+      const docOk = this.isStaffOnDuty(this.doctor);
+      const compOk = this.isStaffOnDuty(this.compounder);
+      const staffNote = (docOk && compOk) ? '' : (!docOk && !compOk) ? ' · ER EVACUATED / NO STAFF' : (!docOk ? ' · DR AWAY' : ' · COMP AWAY');
+      stEl.textContent = ambTxt + staffNote;
       if (cntEl) cntEl.textContent = `Treated Today: ${this.patientsTreated}`;
 
       bedsEl.innerHTML = '';
@@ -1297,7 +1464,7 @@ window.KALUPUR = window.KALUPUR || {};
       }
 
       // 3. LIVE IN-CLINIC BED TREATMENT + DOCTOR & COMPOUNDER ANIMATION!
-      let activeBed = null;
+      let activeBed = this.beds.find((b) => b.playerOnBed) || null;
       for (let i = 0; i < this.beds.length; i++) {
         const b = this.beds[i];
         if (!b.patient) continue;
@@ -1310,7 +1477,9 @@ window.KALUPUR = window.KALUPUR || {};
         p.rig.body.rotation.set(Math.PI / 2, 0, 0);
         p.rig.root.visible = true;
 
-        b.progress = Math.min(1.0, b.progress + dt / 13.0); // ~13 seconds of visible live treatment!
+        // Accurate Hospital Logic: Treatment rate depends on staff actually on duty inside the ward!
+        const staffRate = (this.isStaffOnDuty(this.doctor) ? 0.65 : 0) + (this.isStaffOnDuty(this.compounder) ? 0.35 : 0);
+        b.progress = Math.min(1.0, b.progress + (dt / 13.0) * staffRate);
         const pctStep = Math.floor(b.progress * 10) * 10;
         if (pctStep !== b.lastPctShown) {
           b.lastPctShown = pctStep;
@@ -1387,7 +1556,10 @@ window.KALUPUR = window.KALUPUR || {};
         }
       }
 
-      // 4. ANIMATE DOCTOR & COMPOUNDER (Walking to occupied bed, checking vitals & prepping medicine!)
+      if (this.brandishPoliceCd > 0) this.brandishPoliceCd = Math.max(0, this.brandishPoliceCd - dt);
+      if (!(K.Weapons && K.Weapons.isGunEquipped())) this.brandishHold = Math.max(0, (this.brandishHold || 0) - dt);
+
+      // 4. ANIMATE DOCTOR & COMPOUNDER (Full Ragdoll Mortality, Gun-Panic Hands-Up & Doorway Fleeing, Calm Return & Shift Replacement!)
       const stepStaff = (staff, targetPos, faceYaw, treatingNow, isComp) => {
         if (!staff) return;
         if (staff.speechTimer > 0) {
@@ -1397,22 +1569,111 @@ window.KALUPUR = window.KALUPUR || {};
             staff.speechSprite = null;
           }
         }
-        const dx = targetPos.x - staff.pos.x, dz = targetPos.z - staff.pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d > 0.25) {
-          const spd = isComp ? 2.15 : 1.55;
+
+        // A. Shot / Punched Ragdoll & Realistic Shift Replacement Recovery!
+        if (staff.isDead || (staff.knockdownTimer || 0) > 0) {
+          if (K.NPCs && K.NPCs.stepKnockdown) {
+            K.NPCs.stepKnockdown(staff, dt);
+            staff.rig.root.position.copy(staff.pos);
+          }
+          if (staff.isDead) {
+            staff.shiftRespawnTimer = (staff.shiftRespawnTimer || 0) + dt;
+            const dP = Math.hypot(K.Player.position.x - staff.pos.x, K.Player.position.z - staff.pos.z);
+            if (staff.shiftRespawnTimer > 22.0 || (staff.shiftRespawnTimer > 12.0 && dP > 30)) {
+              // Fresh Shift Replacement arrives outside the open North Entrance & walks cleanly inside!
+              staff.isDead = false; staff.hp = 100; staff.deadTimer = 0; staff.knockdownTimer = 0;
+              staff.shiftRespawnTimer = 0; staff.vel.set(0, 0, 0); staff.vy = 0;
+              staff.rig.body.rotation.set(0, 0, 0); staff.rig.setSeated(false);
+              staff.pos.set(DOOR_OUT.x + (isComp ? 1.0 : -1.0), 0.125, DOOR_OUT.z - 2.0);
+              staff.rig.root.position.copy(staff.pos);
+              staff.aiState = 'return_door_out';
+              this.sayStaff(staff, isComp ? 'New shift Compounder reporting for duty!' : 'Replacement Doctor on duty at FM / MF Hospital!', 3.6);
+            }
+          } else if (staff.knockdownTimer <= 0) {
+            // Survived non-lethal hit -> immediately flee outside!
+            staff.aiState = this.isInsideClinic(staff.pos) ? 'flee_door_in' : 'flee_street';
+            staff.panicTimer = 14.0;
+          }
+          return;
+        }
+
+        // B. Hands-Up Shock Pose right when Gun is Shown!
+        if ((staff.handsUpTimer || 0) > 0) {
+          staff.handsUpTimer -= dt;
+          staff.rig.root.position.copy(staff.pos);
+          staff.rig.root.rotation.y = Math.atan2(K.Player.position.x - staff.pos.x, K.Player.position.z - staff.pos.z);
+          if (K.Characters && K.Characters.applyRealisticGait) {
+            K.Characters.applyRealisticGait(staff.rig, 0, 0, t, { blend: 0, skipRightArm: true });
+          }
+          staff.rig.leftArm.shoulder.rotation.set(-2.75, 0, 0.25);
+          staff.rig.leftArm.elbow.rotation.set(-0.35, 0, 0);
+          staff.rig.rightArm.shoulder.rotation.set(-2.75, 0, -0.25);
+          staff.rig.rightArm.elbow.rotation.set(-0.35, 0, 0);
+          return;
+        }
+
+        const moveStaffTo = (tgt, spd, panicRun = false) => {
+          const dx = tgt.x - staff.pos.x, dz = tgt.z - staff.pos.z;
+          const d = Math.hypot(dx, dz);
+          if (d <= 0.42) return true;
           staff.pos.x += (dx / d) * spd * dt;
           staff.pos.z += (dz / d) * spd * dt;
+          if (K.Physics && K.Physics.resolveCircleWorld) {
+            K.Physics.resolveCircleWorld(staff.pos, staff.r || 0.36, null, staff.pos.y || 0, false);
+          }
+          staff.pos.y = this.isInsideClinic(staff.pos) ? 0.18 : (K.Riverfront ? K.Riverfront.getGroundInfo(staff.pos.x, staff.pos.z, 1.0).y : 0.125);
           staff.rig.root.position.copy(staff.pos);
           staff.rig.root.rotation.y = Math.atan2(dx, dz);
-          staff.walkCycle += dt * (2.0 + spd * 1.4);
+          staff.walkCycle += dt * (panicRun ? 9.8 : (2.0 + spd * 1.4));
           if (K.Characters && K.Characters.applyRealisticGait) {
-            K.Characters.applyRealisticGait(staff.rig, staff.walkCycle, spd, t, { blend: 1, skipRightArm: isComp });
+            K.Characters.applyRealisticGait(staff.rig, staff.walkCycle, spd, t, { blend: 1, skipRightArm: isComp && !panicRun });
           }
-          if (isComp) {
+          if (isComp && !panicRun) {
             staff.rig.rightArm.shoulder.rotation.x = -0.82;
             staff.rig.rightArm.elbow.rotation.x = -0.68;
           }
+          return false;
+        };
+
+        // C. Doorway-Accurate Evacuation & Calm Return State Machine!
+        if (staff.aiState === 'flee_door_in') {
+          staff.panicTimer = Math.max(0, (staff.panicTimer || 0) - dt);
+          if (moveStaffTo(DOOR_IN, 4.4, true)) staff.aiState = 'flee_door_out';
+          return;
+        }
+        if (staff.aiState === 'flee_door_out') {
+          staff.panicTimer = Math.max(0, (staff.panicTimer || 0) - dt);
+          if (moveStaffTo(DOOR_OUT, 4.6, true)) staff.aiState = 'flee_street';
+          return;
+        }
+        if (staff.aiState === 'flee_street') {
+          const gunOutNear = !!(K.Weapons && K.Weapons.isGunEquipped() && Math.hypot(K.Player.position.x - CLINIC_X, K.Player.position.z - CLINIC_Z) < 22);
+          if (!gunOutNear) staff.panicTimer = Math.max(0, (staff.panicTimer || 0) - dt);
+          const reached = moveStaffTo(staff.fleeGoal, 4.5, true);
+          if (reached) {
+            if (K.Characters && K.Characters.applyRealisticGait) K.Characters.applyRealisticGait(staff.rig, 0, 0, t, { blend: 0 });
+            staff.rig.root.rotation.y = Math.atan2(K.Player.position.x - staff.pos.x, K.Player.position.z - staff.pos.z);
+          }
+          if (staff.panicTimer <= 0 && !gunOutNear) {
+            staff.aiState = 'return_door_out';
+            this.sayStaff(staff, 'Khatra tal gaya... wapas hospital duty par chalte hain.', 3.2);
+          }
+          return;
+        }
+        if (staff.aiState === 'return_door_out') {
+          if (moveStaffTo(DOOR_OUT, 2.2, false)) staff.aiState = 'return_door_in';
+          return;
+        }
+        if (staff.aiState === 'return_door_in') {
+          if (moveStaffTo(DOOR_IN, 2.0, false)) staff.aiState = 'duty';
+          return;
+        }
+
+        // D. Normal Duty Inside Ward
+        const dx = targetPos.x - staff.pos.x, dz = targetPos.z - staff.pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.25) {
+          moveStaffTo(targetPos, isComp ? 2.15 : 1.55, false);
         } else {
           staff.rig.root.position.copy(staff.pos);
           staff.rig.root.rotation.y = faceYaw;
@@ -1420,7 +1681,6 @@ window.KALUPUR = window.KALUPUR || {};
             K.Characters.applyRealisticGait(staff.rig, 0, 0, t, { blend: 0, skipRightArm: true });
           }
           if (treatingNow) {
-            // Animated live examination / injection / IV check!
             staff.rig.body.rotation.x = isComp ? 0.16 : 0.20;
             staff.rig.rightArm.shoulder.rotation.x = -1.15 + Math.sin(t * (isComp ? 4.6 : 3.2)) * 0.24;
             staff.rig.rightArm.elbow.rotation.x = -0.55;

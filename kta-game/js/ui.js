@@ -73,6 +73,10 @@ window.KALUPUR = window.KALUPUR || {};
           ...(K.Luxury ? K.Luxury.exportSaveData() : {}),
           sameerData: K.SameerTrading ? K.SameerTrading.exportSaveData() : null,
           zyracStudioData: K.Zyrac ? K.Zyrac.exportSaveData() : null,
+          ktrCustoms: K.Customs ? K.Customs.exportSaveData() : null,
+          ktrRaces: K.Races ? K.Races.exportSaveData() : null,
+          ktrHeists: K.Heists ? K.Heists.exportSaveData() : null,
+          ktrGameplay: K.Gameplay ? K.Gameplay.exportSaveData() : null,
           perfMode: K.Perf ? K.Perf.mode : 'cool'
         };
         delete data.isFirstTime;
@@ -407,6 +411,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.touchInput.steerLeft = false; this.touchInput.steerRight = false; this.touchInput.steerAnalog = 0;
       this.touchInput.gas = false; this.touchInput.brake = false;
       this.touchInput.drift = false; this.touchInput.nitro = false;
+      if (K.Customs && K.Customs.syncDrivingBounceBtn) K.Customs.syncDrivingBounceBtn();
     },
 
     setTouchVisible(show) {
@@ -510,6 +515,14 @@ window.KALUPUR = window.KALUPUR || {};
     buildSmartReply(target, rawText, isHero = false) {
       const low = String(rawText || '').toLowerCase();
       if (isHero) {
+        if (target.id === 'salman_khan') {
+          if (low.includes('bahar') || low.includes('mil') || low.includes('fight') || low.includes('mar')) return 'Main aa jaun kya apni par?! Bahar mil tu, abhi Dabangg style mein batata hoon!';
+          if (low.includes('driver') || low.includes('car') || low.includes('gaadi') || low.includes('footpath')) return 'Arey gaadi main nahi, mera driver chala raha tha! Footpath se door rehna!';
+          if (low.includes('shaadi') || low.includes('shadi') || low.includes('marry')) return 'Ek baar jo maine commitment kar di... abhi single hi mast hoon bhai!';
+          if (low.includes('dubai')) return 'Dubai mein Burj Khalifa ke neeche Bhai ka swagat full royal hota hai!';
+          if (low.includes('hi') || low.includes('hello') || low.includes('bhai') || low.includes('kem cho')) return 'Swagat nahi karoge hamara Kalupur mein?! Press [Z] ya [N] — full Bhaijaan power!';
+          return 'Main aa jaun kya apni par?! Bahar mil tu — Bhai dil mein aate hain, samajh mein nahi!';
+        }
         if (target.id === 'max_verstappen') {
           if (low.includes('race') || low.includes('f1') || low.includes('fast')) return 'Simply lovely! Hop in the RB22 #3 and open Straight Mode!';
           if (low.includes('dubai')) return 'Sheikh Zayed Road in an F1 car? Full send, mate!';
@@ -673,10 +686,11 @@ window.KALUPUR = window.KALUPUR || {};
       list.forEach((h) => {
         const active = K.Superheroes.activeHeroId === h.id;
         const inSquad = K.Superheroes.squadIds.includes(h.id);
+        const isBolly = h.universe === 'Bollywood';
         const isF1 = h.universe === 'F1';
         const isDC = h.universe === 'DC';
         const isAnime = h.universe === 'Anime';
-        const badgeCls = isF1 ? 'bg-warning text-dark' : isAnime ? 'bg-primary' : isDC ? 'bg-info text-dark' : 'bg-danger';
+        const badgeCls = isBolly ? 'bg-info text-dark' : isF1 ? 'bg-warning text-dark' : isAnime ? 'bg-primary' : isDC ? 'bg-info text-dark' : 'bg-danger';
         const tile = document.createElement('div');
         tile.className = 'list-tile';
         if (active) tile.style.borderColor = '#FACC15';
@@ -1502,7 +1516,8 @@ window.KALUPUR = window.KALUPUR || {};
       if (K.Combat) {
         document.getElementById('hud-hp-bar').style.width = `${K.Combat.health}%`;
         document.getElementById('hud-hp-val').textContent = Math.round(K.Combat.health);
-        document.getElementById('hud-armor-bar').style.width = `${K.Combat.armor}%`;
+        const maxAr = K.Combat.getMaxArmor ? K.Combat.getMaxArmor() : 100;
+        document.getElementById('hud-armor-bar').style.width = `${Math.min(100, (K.Combat.armor / maxAr) * 100)}%`;
         document.getElementById('hud-armor-val').textContent = Math.round(K.Combat.armor);
       }
 
@@ -1545,8 +1560,15 @@ window.KALUPUR = window.KALUPUR || {};
         const mins = Math.floor(K.PoliceSystem.escapeTimer / 60);
         const secs = Math.floor(K.PoliceSystem.escapeTimer % 60);
         const tStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-        document.getElementById('wanted-timer-text').textContent = isEvading ? `EVADE ${tStr}` : 'SPOTTED';
-        document.getElementById('wanted-units-text').textContent = `${K.PoliceSystem.cruisers.length}KTR${K.PoliceSystem.chopper ? '+AIR' : ''}`;
+        const wStars = K.PoliceSystem.wantedStars;
+        let wStatus = isEvading ? `EVADE ${tStr}` : 'SPOTTED';
+        if (wStars === 1) wStatus = `UNKNOWN ${tStr}`;
+        else if (!isEvading && wStars === 2) wStatus = 'IDENTIFIED';
+        else if (!isEvading && wStars === 3) wStatus = 'CHASE · LATHI';
+        else if (!isEvading && wStars === 4) wStatus = 'MILITARY · KILL';
+        else if (!isEvading && wStars >= 5) wStatus = 'LOCKDOWN · KILL';
+        document.getElementById('wanted-timer-text').textContent = wStatus;
+        document.getElementById('wanted-units-text').textContent = `${K.PoliceSystem.cruisers.length}${wStars >= 4 ? 'MIL' : 'KTR'}${K.PoliceSystem.chopper ? '+AIR' : ''}`;
       } else {
         wPill.classList.add('d-none');
         wPill.classList.remove('is-evading');
@@ -1959,7 +1981,7 @@ window.KALUPUR = window.KALUPUR || {};
       document.getElementById('phone-tp-zyrac').addEventListener('click', () => {
         this.togglePhone(false);
         const goHQ = () => {
-          K.Player.teleport(14, -36);
+          K.Player.teleport(31, -36);
           this.showToast('Arrived at ZYRAC Software Studio & AI Lab (by Faiz)!');
         };
         if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', goHQ);
@@ -1975,7 +1997,7 @@ window.KALUPUR = window.KALUPUR || {};
       document.getElementById('m-btn-zyrac-hq').addEventListener('click', () => {
         this.toggleMobileDrawer(false);
         const goHQ = () => {
-          K.Player.teleport(14, -36);
+          K.Player.teleport(31, -36);
           this.showToast('Arrived at ZYRAC Software Studio HQ (by Faiz)!');
         };
         if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', goHQ);
@@ -2096,13 +2118,15 @@ window.KALUPUR = window.KALUPUR || {};
       });
       const setHFilter = (f) => {
         this.heroFilter = f;
-        ['all', 'f1', 'anime', 'marvel', 'dc'].forEach((k) => {
+        ['all', 'bollywood', 'f1', 'anime', 'marvel', 'dc'].forEach((k) => {
           const b = document.getElementById(`hero-filter-${k}`);
           if (b) b.className = `btn px-1 ${(f.toLowerCase() === k) ? 'btn-sandstone' : 'btn-subtle'}`;
         });
         this.refreshPhoneHeroes();
       };
       document.getElementById('hero-filter-all').addEventListener('click', () => setHFilter('All'));
+      const bollyFilterBtn = document.getElementById('hero-filter-bollywood');
+      if (bollyFilterBtn) bollyFilterBtn.addEventListener('click', () => setHFilter('Bollywood'));
       const f1FilterBtn = document.getElementById('hero-filter-f1');
       if (f1FilterBtn) f1FilterBtn.addEventListener('click', () => setHFilter('F1'));
       document.getElementById('hero-filter-anime').addEventListener('click', () => setHFilter('Anime'));
@@ -2199,9 +2223,10 @@ window.KALUPUR = window.KALUPUR || {};
 
       document.getElementById('m-btn-radio').addEventListener('click', () => {
         const on = K.AudioFX.toggleRadio();
-        document.getElementById('m-radio-label').textContent = on ? 'Radio On' : 'Radio';
-        document.getElementById('radio-label').textContent = on ? 'Radio On' : 'Radio Off';
-        this.showToast(on ? 'Amdavad Street Radio ON' : 'Radio OFF');
+        const stName = K.AudioFX.getRadioStationName ? K.AudioFX.getRadioStationName() : (on ? 'Radio On' : 'Radio Off');
+        document.getElementById('m-radio-label').textContent = on ? stName.split(' ')[0] : 'Radio';
+        document.getElementById('radio-label').textContent = stName;
+        this.showToast(on ? `Radio Tuned: ${stName}` : 'Radio OFF');
         this.toggleMobileDrawer(false);
       });
 
@@ -2288,7 +2313,7 @@ window.KALUPUR = window.KALUPUR || {};
           return;
         }
         if (K.Player.currentVehicle) K.Player.toggleVehicle();
-        K.Player.position.set(28.5, 14.48, -36.5);
+        K.Player.position.set(48.5, 14.48, -36.5);
         K.Player.vel.set(0, 0, 0);
         if (K.Player.rig) K.Player.rig.root.position.copy(K.Player.position);
         this.showToast('Arrived at ZYRAC HQ Rooftop Helipad! Press E / RIDE to fly ZYRAC Air-1 Chopper!');
@@ -2530,7 +2555,7 @@ window.KALUPUR = window.KALUPUR || {};
       if (zmGoHq) zmGoHq.addEventListener('click', () => {
         if (this.zyracModal) this.zyracModal.hide();
         const goHQ = () => {
-          K.Player.teleport(14, -36);
+          K.Player.teleport(31, -36);
           this.showToast('Arrived at ZYRAC Software Studio HQ (by Faiz)!');
         };
         if (K.World && K.World.ensureCity) K.World.ensureCity('ahmedabad', goHQ);
@@ -2545,6 +2570,62 @@ window.KALUPUR = window.KALUPUR || {};
       if (zmCycleAds) zmCycleAds.addEventListener('click', () => {
         if (K.Zyrac) { K.Zyrac.cycleBillboardSlide(); this.showToast('Switched all ZYRAC Billboards, Sky-Blimp & River Yacht!'); }
       });
+      // KTR Customs Garage & "Meter Down!" Crazy Rixa / Dubai VIP Chauffeur Controls
+      const openCustoms = (tab) => {
+        this.toggleMobileDrawer(false);
+        if (this.phoneOpen) this.togglePhone(false);
+        if (K.Customs) K.Customs.openModal(tab);
+      };
+      const btnCustoms = document.getElementById('btn-open-customs');
+      if (btnCustoms) btnCustoms.addEventListener('click', () => openCustoms());
+      const mBtnCustoms = document.getElementById('m-btn-customs');
+      if (mBtnCustoms) mBtnCustoms.addEventListener('click', () => openCustoms());
+      ['mod', 'meter'].forEach((tb) => {
+        const b = document.getElementById(`customs-tab-${tb}`);
+        if (b) b.addEventListener('click', () => { if (K.Customs) { K.Customs.activeTab = tb; K.Customs.renderModal(); } });
+      });
+      const cHyd = document.getElementById('customs-hyd-btn');
+      if (cHyd) cHyd.addEventListener('click', () => { if (K.Customs) K.Customs.installHydraulics(); });
+      const cPlateForm = document.getElementById('customs-plate-form');
+      if (cPlateForm) {
+        cPlateForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('customs-plate-input');
+          if (inp && K.Customs) K.Customs.applyCustomPlate(inp.value);
+        });
+      }
+      const cMeterBtn = document.getElementById('customs-meter-toggle');
+      if (cMeterBtn) cMeterBtn.addEventListener('click', () => {
+        if (!K.Customs) return;
+        if (K.Customs.meterActive) K.Customs.stopMeterMode(false);
+        else K.Customs.startMeterMode();
+      });
+      // Activities Hub (Races, Heists & Turf, 20 Collectibles, Challenges & PNG Flex Card!)
+      const openHub = (tab) => {
+        this.toggleMobileDrawer(false);
+        if (this.phoneOpen) this.togglePhone(false);
+        if (K.Gameplay) K.Gameplay.openHub(tab);
+      };
+      const mHub = document.getElementById('m-btn-hub');
+      if (mHub) mHub.addEventListener('click', () => openHub());
+      const dHub = document.getElementById('btn-open-hub');
+      if (dHub) dHub.addEventListener('click', () => openHub());
+      ['races', 'heists', 'collectibles', 'challenges', 'flex'].forEach((tb) => {
+        const b = document.getElementById(`hub-tab-${tb}`);
+        if (b) b.addEventListener('click', () => { if (K.Gameplay) { K.Gameplay.activeHubTab = tb; K.Gameplay.renderHubModal(); } });
+      });
+      const dlFlex = document.getElementById('hub-download-flex');
+      if (dlFlex) dlFlex.addEventListener('click', () => { if (K.Gameplay) K.Gameplay.downloadFlexCard(); });
+      const sqDis = document.getElementById('sq-dismiss-btn');
+      if (sqDis) sqDis.addEventListener('click', () => { if (K.Gameplay) K.Gameplay.dismissStarter(); });
+      const rQuit = document.getElementById('race-hud-quit');
+      if (rQuit) rQuit.addEventListener('click', () => { if (K.Races) K.Races.abortRace(false); });
+      const hQuit = document.getElementById('heist-hud-quit');
+      if (hQuit) hQuit.addEventListener('click', () => { if (K.Heists) K.Heists.abort(false); });
+
+      const mStop = document.getElementById('meter-hud-stop');
+      if (mStop) mStop.addEventListener('click', () => { if (K.Customs) K.Customs.stopMeterMode(false); });
+
       const zmVip = document.getElementById('zm-vip-cheat');
       if (zmVip) zmVip.addEventListener('click', () => {
         if (K.Cheats) K.Cheats.applyCode('ZYRACFREE');
@@ -2984,9 +3065,11 @@ window.KALUPUR = window.KALUPUR || {};
       }
       bindTap('t-gun-cycle', () => { if (K.Weapons) K.Weapons.cycleWeapon(); });
       bindTap('t-reload-btn', () => { if (K.Weapons) K.Weapons.startReload(); });
+      bindTap('t-bounce', () => { if (K.Customs) K.Customs.triggerHydraulicBounce(); });
       bindTap('t-horn', () => {
         if (K.Player.currentVehicle) {
-          K.AudioFX.horn(K.Player.currentVehicle.type);
+          const cv = K.Player.currentVehicle;
+          K.AudioFX.horn(cv.type, cv._customHorn || (K.Customs && K.Customs.activeHornId));
           K.Map.scatterPigeons(K.Player.position, 18);
           if (K.Crowds) {
             const ry = K.Player.currentVehicle.rotationY;
