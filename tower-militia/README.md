@@ -70,6 +70,8 @@ The camera follows your soldier. An orange **YOU** tag with your name floats abo
 - Headshots do 1.5× damage. Shotgun, SMG and Minigun shots weaken with distance.
 - Pickups return after 12 seconds, premium guns (gold) after 20.
 - **Mystery Dabba:** open the pink tiffin box for 10 seconds of Jalebi Rush, Balloon Float, Chai Power or Undhiyu Giant.
+- **Accuracy:** guns are tightest when you stand still; sustained fire, running and flying widen the spread (shown by the aim lines).
+- **Rickshaw raid:** every so often an auto-rickshaw honks and charges down the street. Fly up, or get launched. It does no damage.
 - Red barrels explode. Crates break. Both come back.
 - **Monsoon:** slippery ledges, a rising flood and weaker jetpacks.
 

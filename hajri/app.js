@@ -4,6 +4,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const seed={upi:'yourname@bank',payee:'Your Tuition Class',students:['Aarav Patel','Diya Shah','Kabir Mehta','Isha Desai','Vivaan Joshi','Anaya Trivedi'].map((name,i)=>({id:i+1,name,phone:''})),attendance:{},fees:[]};
 seed.batches=[{id:1,name:'Std 9 Maths',time:'16:00'},{id:2,name:'Std 10 Science',time:'18:00'}];seed.students.forEach((s,i)=>s.batch=i<3?1:2);
 seed.students.forEach(s=>seed.fees.push({id:s.id,sid:s.id,amt:1500,due:today(),status:'due',utr:''}));
+// A class connected to Supabase starts empty: no sample students and no default teacher
+if(typeof SUPABASE_URL==='string'&&SUPABASE_URL){Object.assign(seed,{students:[],fees:[],batches:[],teachers:[]})}
 let db=seed;try{db=JSON.parse(localStorage.getItem(KEY))||seed}catch{}
 db.batches??=[];db.pins??={owner:'1111',teacher:'2222'};
 if(!db.teachers){db.teachers=[{id:1,name:'Teacher',pin:db.pins.teacher||'2222'}];db.batches.forEach(b=>b.teacher=1);delete db.pins.teacher;try{localStorage.setItem(KEY,JSON.stringify(db))}catch{}}
@@ -29,7 +31,9 @@ const tabs={owner:['home','attendance','fees','students','batches','settings'],t
 const list=a=>`<div class="list">${a.join('')||'<div class="row"><p>Nothing here yet.</p></div>'}</div>`;
 const row=(title,sub,end='')=>`<div class="row"><div>${title}<small>${sub}</small></div><div>${end}</div></div>`;
 const btn=(a,id,t,c='')=>`<button class="${c}" data-a="${a}" data-id="${id}">${t}</button>`;
-const marks=()=>db.attendance[today()]||{};
+let day=today(),stash=null,lastId=0;
+const newId=()=>lastId=Math.max(lastId+1,Date.now()*100+Math.floor(Math.random()*100));
+const marks=()=>db.attendance[day]||{};
 const remind=f=>{const s=who(f.sid),p=s.phone.replace(/\D/g,'');return `https://wa.me/${p.length===10?'91'+p:p}?text=${encodeURIComponent(`Fee of ${money(f.amt)} for ${s.name} is due on ${f.due}. Please pay by UPI to ${db.upi}.`)}`};
 let noShare=false;
 const upiQR=amt=>{const q=qrcode(0,'M');q.addData(`upi://pay?pa=${encodeURIComponent(db.upi).replace('%40','@')}&pn=${encodeURIComponent(db.payee)}&am=${amt}&cu=INR`);q.make();return q};
@@ -49,7 +53,7 @@ function sendQR(sid,amt){if(db.upi==='yourname@bank')return toast('Owner: set yo
 const feeRow=f=>row(esc(who(f.sid).name),`${money(f.amt)}, due ${f.due}${f.utr?', UTR '+esc(f.utr):''}`,
  f.status==='paid'?'<span class="stamp">Paid</span>':f.status==='check'?(owner()?btn('approve',f.id,'Approve','go')+' '+btn('reject',f.id,'Reject'):'Waiting for owner'):`${btn('send',f.id,'Send QR','go')} ${btn('pay',f.id,'Show QR')} ${owner()?btn('approve',f.id,'Cash received'):''}`);
 const when=t=>new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
-const DELICATE=/^(Marked paid|Cash received|Rejected payment|Saved UTR|Created \d+ fees|Deleted|Exported|Changed UPI|Changed owner|Reset PIN|Added teacher|Failed login|Wrong current PIN)/;
+const DELICATE=/^(Marked paid|Cash received|Rejected payment|Saved UTR|Created \d+ fees|Edited fee|Changed attendance|Monthly fee|Deleted|Exported|Changed UPI|Changed owner|Reset PIN|Added teacher|Failed login|Wrong current PIN)/;
 function log(text,actor){if(!DELICATE.test(text))return;db.log??=[];db.log.unshift({t:Date.now(),who:actor||(owner()?'Owner':db.teachers.find(t=>t.id===tid)?.name||'Unknown'),text});db.log.length=Math.min(db.log.length,2000);save()}
 const logRow=l=>`<div class="row entry"><div>${esc(l.text)}<small>${esc(l.who)}, ${when(l.t)}</small></div></div>`;
 const feeName=f=>`${money(f.amt)} for ${who(f.sid).name}`;
@@ -62,7 +66,7 @@ let feeTab='due',dtab='over';
 let openId=0;
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset.sid){if(d.open)openId=+d.dataset.sid;else if(openId===+d.dataset.sid)openId=0}},true);
 db.user??='owner';db.teachers.forEach(t=>{if(t.user)return;const base=t.name.toLowerCase().replace(/[^a-z0-9]/g,'')||'teacher';let u=base,n=2;while(u===db.user||db.teachers.some(x=>x.user===u))u=base+n++;t.user=u});save();
-let idle;const bump=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(!role)return;log('Logged out after 5 minutes idle');sessionStorage.removeItem('hajri-role');role=null;page='login';draft=null;render(1)},300000)};['pointerdown','keydown','scroll'].forEach(n=>addEventListener(n,bump,true));bump();
+let idle;const bump=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(!role)return;if(page==='attendance'&&dirty())stash={day,batch,tid,draft:{...draft}};log('Logged out after 5 minutes idle');sessionStorage.removeItem('hajri-role');role=null;page='login';draft=null;render(1)},300000)};['pointerdown','keydown','scroll'].forEach(n=>addEventListener(n,bump,true));bump();
 function exportExcel(list,file,label,all){if(!window.XLSX){toast('Excel tool did not load. Check your internet');return false}
  const wb=XLSX.utils.book_new(),add=(name,head,rows)=>{const w=XLSX.utils.aoa_to_sheet([head,...rows]);w['!cols']=head.map(()=>({wch:18}));XLSX.utils.book_append_sheet(wb,w,name)},
  state={due:'Unpaid',check:'To approve',paid:'Paid'},sorted=[...list].sort((a,b)=>batchName(a.batch).localeCompare(batchName(b.batch))||a.name.localeCompare(b.name)),
@@ -70,17 +74,19 @@ function exportExcel(list,file,label,all){if(!window.XLSX){toast('Excel tool did
  add('Students',['Batch','Name','Teacher','Parent phone','Days present','Days marked','Attendance %','Paid','Unpaid','To approve'],sorted.map(s=>{const m=Object.values(db.attendance).filter(m=>m[s.id]),p=m.filter(m=>m[s.id]==='P').length;return [batchName(s.batch),s.name,teacher(s.batch),s.phone||'',p,m.length,m.length?Math.round(p/m.length*100):'',sum(s.id,'paid'),sum(s.id,'due'),sum(s.id,'check')]}));
  add('Attendance',['Date','Batch','Name','Status'],Object.keys(db.attendance).sort().flatMap(d=>sorted.filter(s=>db.attendance[d][s.id]).map(s=>[d,batchName(s.batch),s.name,db.attendance[d][s.id]==='P'?'Present':'Absent'])));
  add('Fees',['Batch','Name','Amount','Due date','Status','Paid on','UTR'],sorted.flatMap(s=>db.fees.filter(f=>f.sid===s.id).map(f=>[batchName(s.batch),s.name,f.amt,f.due,state[f.status],f.paidAt||'',f.utr||''])));
+ const gone=(db.past||[]).filter(p=>all||list.length&&p.batch===(list[0].batch||0));
+ if(gone.length)add('Deleted students fees',['Name','Amount','Paid on'],gone.map(p=>[p.name||'Not recorded',p.amt,p.paidAt]));
  if(all){add('Batches',['Batch','Time','Teacher','Students'],db.batches.map(b=>[b.name,b.time,teacher(b.id),db.students.filter(s=>s.batch===b.id).length]));
   add('Teachers',['Name','Username'],db.teachers.map(t=>[t.name,t.user]));
   add('Audit log',['Time','Who','Action'],(db.log||[]).map(l=>[new Date(l.t).toLocaleString('en-IN'),l.who,l.text]))}
  XLSX.writeFile(wb,file);log(`Exported ${label} to Excel`);return true}
 const exportAllData=()=>exportExcel(db.students,fileName('hajri-all-data'),'all data',true);
 const exportBatch=id=>exportExcel(db.students.filter(s=>(s.batch||0)===id),fileName(batchName(id)),`batch ${batchName(id)}`);
-function removeStudents(ids){db.students=db.students.filter(s=>!ids.has(s.id));db.fees=db.fees.filter(f=>!ids.has(f.sid));for(const d in db.attendance){ids.forEach(i=>delete db.attendance[d][i]);if(!Object.keys(db.attendance[d]).length)delete db.attendance[d]}draft=null}
+function removeStudents(ids){db.past=[...(db.past||[]),...db.fees.filter(f=>ids.has(f.sid)&&f.status==='paid').map(f=>({id:f.id,amt:f.amt,paidAt:f.paidAt||'',name:who(f.sid).name,batch:who(f.sid).batch||0}))];db.students=db.students.filter(s=>!ids.has(s.id));db.fees=db.fees.filter(f=>!ids.has(f.sid));for(const d in db.attendance){ids.forEach(i=>delete db.attendance[d][i]);if(!Object.keys(db.attendance[d]).length)delete db.attendance[d]}draft=null}
 const fileName=n=>n.replace(/[^\p{L}\p{N}]+/gu,'-')+'-'+today()+'.xlsx';
 const views={
 login(){return `<section class="login"><h1>Hajri</h1><p>Log in with your username and PIN.</p><form data-f="login" autocomplete="off"><input name="user" required placeholder="Username" aria-label="Username" autocapitalize="none" autocorrect="off" spellcheck="false"><input name="pin" class="mask" data-masked="1" type="text" autocomplete="off" inputmode="numeric" maxlength="8" required placeholder="PIN" aria-label="PIN"><button class="go">Log in</button></form></section>`},
-home(){const t=today(),add=a=>a.reduce((x,f)=>x+f.amt,0),open=db.fees.filter(f=>f.status!=='paid'),paid=db.fees.filter(f=>f.status==='paid'),total=add(db.fees),got=total?add(paid)/total:0,late=db.fees.filter(f=>f.status==='due'&&f.due<t),check=db.fees.filter(f=>f.status==='check'),m=marks(),
+home(){const t=today(),add=a=>a.reduce((x,f)=>x+f.amt,0),open=db.fees.filter(f=>f.status!=='paid'),paid=[...db.fees.filter(f=>f.status==='paid'),...(db.past||[])],total=add(db.fees)+add(db.past||[]),got=total?add(paid)/total:0,late=db.fees.filter(f=>f.status==='due'&&f.due<t),check=db.fees.filter(f=>f.status==='check'),m=db.attendance[t]||{},
  pct=ids=>{let p=0,n=0;Object.values(db.attendance).forEach(a=>ids.forEach(i=>{if(a[i]){n++;if(a[i]==='P')p++}}));return n?Math.round(p/n*100):null},show=v=>v===null?'–':v+'%',inB=id=>db.students.filter(s=>(s.batch||0)===id),all=[...db.batches,...(inB(0).length?[{id:0,name:'No batch'}]:[])],
  pend=all.filter(b=>inB(b.id).length&&!inB(b.id).every(s=>m[s.id])),nophone=db.students.filter(s=>!s.phone).length,absent=db.students.filter(s=>m[s.id]==='A').length,
  todo=[db.upi==='yourname@bank'&&['upi','Add your UPI ID','Needed before sending QR','Set up'],!db.students.length&&['add','Add your first student','Then create fees','Add'],check.length&&['approve',`${check.length} payment${check.length>1?'s':''} to approve`,`${money(add(check))}, check your bank first`,'Review'],...pend.map(b=>['att:'+b.id,`Attendance pending: ${esc(b.name)}`,`${inB(b.id).length} students`,'Mark']),late.length&&['late',`${money(add(late))} overdue`,`${late.length} unpaid past the due date`,'Remind'],nophone&&['phone',`${nophone} without parent phone`,'Reminders need a number','Add']].filter(Boolean),
@@ -103,14 +109,15 @@ ${watch.length?'<h2>Needs attention</h2>'+list(watch.map(x=>row(esc(x.s.name),x.
 logs(){return `<h1>Audit log</h1><input class="search" type="search" placeholder="Search by person or action" aria-label="Search log"><p><br>${btn('csv',0,'Download CSV')}</p><br>${list((db.log||[]).map(logRow))}`},
 attendance(){const g=groups();if(!g.length)return '<h1>Attendance</h1><p>No batch is assigned to you yet. Ask the owner.</p>';
  if(!g.some(b=>b.id===batch)){batch=g[0]?.id??0;draft=null}
- if(draftDay!==today()){draft=null;draftDay=today()}
+ if(draftDay!==day){draft=null;draftDay=day}
+ if(stash&&stash.day===day&&stash.batch===batch&&stash.tid===tid){draft=stash.draft;stash=null;toast('Unsaved marks restored')}
  const m=draft??={...marks()},st=inBatch(),off=st.filter(s=>m[s.id]==='A').length,saved=st.length&&st.every(s=>marks()[s.id]);
  const done=b=>{const l=visible().filter(s=>(s.batch||0)===b);return l.length&&l.every(s=>marks()[s.id])},away=st.filter(s=>marks()[s.id]==='A');
  return `<h1>Attendance</h1><p>${new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</p><div class="chips">${g.map(b=>`<button data-a="batch" data-id="${b.id}" aria-pressed="${b.id===batch}">${esc(b.name)}${done(b.id)?' ✓':''}</button>`).join('')}</div>
 <div class="tally"><div><b id="here">${st.length-off}</b>Present</div><div class="away"><b id="gone">${off}</b>Absent</div><div><b>${st.length}</b>Total</div></div>
 <div class="tools"><input class="search" type="search" placeholder="Find student" aria-label="Find a student">${btn('allPresent',0,'Mark all present')}</div>
 <div class="tiles">${st.map(s=>{const x=m[s.id]==='A',n=esc(s.name),k=initials(s.name);return `<button class="tile ${x?'off':''}" data-name="${esc(s.name.toLowerCase())}" data-a="mark" data-id="${s.id}" aria-pressed="${x}" aria-label="${n}, mark absent"><span class="face"><i>${k}</i><span>${n}<br><small>Present</small></span></span><span class="face"><i>${k}</i><span>${n}<br><small>Absent</small></span></span></button>`}).join('')||'<p>No students in this batch.</p>'}</div>
-${saved&&away.length?'<h2>Tell absent students’ parents</h2>'+list(away.map(s=>{const p=s.phone.replace(/\D/g,'');return row(esc(s.name),esc(s.phone||'No phone added'),`<a href="https://wa.me/${p.length===10?'91'+p:p}?text=${encodeURIComponent(`${s.name} was absent from class today (${today()}).`)}" target="_blank" rel="noopener">Send message</a>`)})):''}
+${saved&&away.length?'<h2>Tell absent students’ parents</h2>'+list(away.map(s=>{const p=s.phone.replace(/\D/g,'');return row(esc(s.name),esc(s.phone||'No phone added'),`<a href="https://wa.me/${p.length===10?'91'+p:p}?text=${encodeURIComponent(`${s.name} was absent from class on ${day}.`)}" target="_blank" rel="noopener">Send message</a>`)})):''}
 ${st.length?`<div class="dock"><small id="state">${dirty()?'Changes not saved':saved?'Saved for today':'Not saved yet'}</small>${`<button class="go" id="save" data-a="saveAtt" ${saved&&!dirty()?'disabled':''}>${saveLabel(off,saved)}</button>`}</div>`:''}`},
 batches(){return `<h1>Batches</h1><form data-f="batch"><input name="name" required placeholder="Batch name"><input name="time" type="time" required aria-label="Start time"><select name="teacher" aria-label="Teacher">${teacherOptions()}</select><button class="go">Add batch</button></form><br>${list(db.batches.map(b=>row(esc(b.name),`${b.time}, ${db.students.filter(s=>s.batch===b.id).length} students`,`<select data-a="teach" data-id="${b.id}" aria-label="Teacher for ${esc(b.name)}">${teacherOptions(b.teacher)}</select> ${btn('delBatch',b.id,'Delete')}`)))}<h2>Teachers</h2>${list(db.teachers.map(t=>row(esc(t.name),'Username: '+esc(t.user)+', '+esc(db.batches.filter(b=>b.teacher===t.id).map(b=>b.name).join(', ')||'No batches'),btn('pin',t.id,'Reset PIN')+' '+btn('delTeacher',t.id,'Delete'))))}<form data-f="teacher"><input name="name" required placeholder="Teacher name"><input name="user" required pattern="[A-Za-z0-9._]{3,20}" placeholder="Username" autocapitalize="none"><input name="pin" class="mask" data-masked="1" type="text" autocomplete="off" inputmode="numeric" pattern="[0-9]{4,8}" required placeholder="PIN, 4 to 8 digits"><button class="go">Add teacher</button></form>`},
 fees(){const t=today(),all=db.fees.filter(f=>can(f.sid)),of=k=>all.filter(f=>f.status===k),sum=l=>l.reduce((a,f)=>a+f.amt,0),late=of('due').filter(f=>f.due<t),
@@ -157,13 +164,13 @@ document.onclick=e=>{const b=e.target.closest('button[data-a]');if(!b)return;con
  if((a==='pay'&&!(f&&can(f.sid)))||(a==='mark'&&!can(id)))return;
  if((a==='tab'||(a==='batch'&&id!==batch))&&keep())return;
  if(a==='dtab'){dtab=b.dataset.id;return render()}
- if(a==='go'){if(!owner())return;const [k,v]=b.dataset.id.split(':');draft=null;
+ if(a==='go'){if(!owner())return;const [k,v]=b.dataset.id.split(':');draft=null;day=today();
   if(k==='att'||k==='mark'){page='attendance';if(v!==undefined)batch=+v}
   else if(k==='upi')page='settings';else if(k==='add'||k==='phone'){page='students';filter=k==='phone'?'nophone':''}
   else{page='fees';feeTab=k==='approve'?'check':'due'}
   render(1);const open=k==='add'?$('details.add'):k==='fee'?$('main details'):null;if(open){open.open=true;open.scrollIntoView({block:'center'})}return}
  if(a==='allPresent'){inBatch().forEach(s=>draft[s.id]='P');document.querySelectorAll('.tile').forEach(t=>{t.classList.remove('off');t.setAttribute('aria-pressed',false)});return sync()}
- if(a==='tab'){if(!owner()&&!tabs.teacher.includes(b.dataset.id))return;page=b.dataset.id;draft=null;return render(1)}
+ if(a==='tab'){day=today();if(!owner()&&!tabs.teacher.includes(b.dataset.id))return;page=b.dataset.id;draft=null;return render(1)}
  if(a==='pay'){paying=id;page='pay';return render(1)}
  if((a==='approve'||a==='reject'||a==='phone'||a==='pin'||a==='delTeacher')&&!owner())return;
  if(a==='phone'){const p=prompt('Parent phone',who(id).phone);if(p===null)return;who(id).phone=p.trim();log(`Changed phone for ${who(id).name}`)}
@@ -187,18 +194,18 @@ document.onclick=e=>{const b=e.target.closest('button[data-a]');if(!b)return;con
   save();return render()}
  if(a==='copy')return navigator.clipboard?.writeText(db.upi).then(()=>toast('UPI ID copied'),()=>toast('Copy failed'));
  if(a==='mark'){draft[id]=draft[id]==='A'?'P':'A';const off=draft[id]==='A';b.classList.toggle('off',off);b.setAttribute('aria-pressed',off);sync();return navigator.vibrate?.(10)}
- if(a==='saveAtt'){db.attendance[today()]={...marks(),...Object.fromEntries(inBatch().map(s=>[s.id,draft[s.id]||'P']))};burst();log(`Saved attendance, ${batch?batchName(batch):'No batch'}: ${inBatch().filter(s=>draft[s.id]==='A').length} absent of ${inBatch().length}`),toast('Attendance saved')}
+ if(a==='saveAtt'){db.attendance[day]={...marks(),...Object.fromEntries(inBatch().map(s=>[s.id,draft[s.id]||'P']))};burst();log(`Saved attendance, ${batch?batchName(batch):'No batch'}: ${inBatch().filter(s=>draft[s.id]==='A').length} absent of ${inBatch().length}`),toast('Attendance saved')}
  if(a==='approve'){f.status='paid';burst();f.paidAt=today(),log(`Marked paid: ${feeName(f)}`),toast('Marked as paid')}
  if(a==='reject'){f.status='due';f.utr='';log(`Rejected payment: ${feeName(f)}`),toast('Payment rejected')}
  save();render()};
-document.onsubmit=e=>{e.preventDefault();const k=e.target.dataset.f,v=Object.fromEntries(new FormData(e.target)),next=a=>Math.max(0,...a.map(x=>x.id))+1;
+document.onsubmit=e=>{e.preventDefault();const k=e.target.dataset.f,v=Object.fromEntries(new FormData(e.target)),next=newId;
  if(k==='login'){const u=v.user.trim().toLowerCase(),now=Date.now();db.tries??={};const r=db.tries[u]??={n:0,until:0};
  if(now<r.until)return toast(`Locked. Try again in ${Math.ceil((r.until-now)/60000)} min`);
  const isOwner=u===db.user,t=db.teachers.find(t=>t.user===u);
  if(!(isOwner?v.pin===db.pins.owner:t&&v.pin===t.pin)){r.n++;if(r.n%5===0)r.until=now+60000*Math.min(30,2**(r.n/5-1));log(`Failed login for ${u.slice(0,20)}`,'Unknown');e.target.pin.value='';return toast(now<r.until?'Too many tries. Login locked':'Wrong username or PIN')}
  delete db.tries[u];if(t&&!isOwner)t.seen=Date.now();role=isOwner?'owner':'teacher';tid=isOwner?0:t.id;batch=null;draft=null;sessionStorage.setItem('hajri-role',role);sessionStorage.setItem('hajri-tid',tid);log('Logged in');page=tabs[role][0];return render(1)}
  if(k==='phone'){const id=+e.target.dataset.id;if(!owner())return;who(id).phone=v.phone;openId=id;log(`Changed phone for ${who(id).name}`);save();toast('Phone saved');return render()}
- if(k==='teacher'){const name=v.name.trim();const u=v.user.trim().toLowerCase();if(!name||!pinOk(v.pin))return toast('Use a name and a 4 to 8 digit PIN');if(u===db.user||db.teachers.some(t=>t.user===u))return toast('Username already taken');db.teachers.push({id:Math.max(0,...db.teachers.map(t=>t.id),...db.batches.map(b=>b.teacher||0))+1,name,user:u,pin:v.pin});log(`Added teacher ${name}`),toast('Teacher added')}
+ if(k==='teacher'){const name=v.name.trim();const u=v.user.trim().toLowerCase();if(!name||!pinOk(v.pin))return toast('Use a name and a 4 to 8 digit PIN');if(u===db.user||db.teachers.some(t=>t.user===u))return toast('Username already taken');db.teachers.push({id:newId(),name,user:u,pin:v.pin});log(`Added teacher ${name}`),toast('Teacher added')}
  if(k==='pins'){const u=v.user.trim().toLowerCase();
  if(v.current!==db.pins.owner){log('Wrong current PIN while changing owner login');return toast('Current PIN is wrong')}
  if(!/^[a-z0-9._]{3,20}$/.test(u)||db.teachers.some(t=>t.user===u))return toast('Choose another username');

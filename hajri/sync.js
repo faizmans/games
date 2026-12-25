@@ -2,24 +2,24 @@
 (async()=>{
 if(!SUPABASE_URL||!SUPABASE_KEY||!window.supabase)return;
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY),get=k=>localStorage.getItem(k),put=(k,v)=>localStorage.setItem(k,v);
-// The client never types the class email: a one-time setup link (#setup=...) connects the device.
-let {data:{session}}=await sb.auth.getSession();
-const code=location.hash.startsWith('#setup=')&&location.hash.slice(7);
-if(code){
-  history.replaceState(null,'',location.pathname+location.search);
-  try{
-    const [email,password]=JSON.parse(decodeURIComponent(atob(code)));
-    const r=await sb.auth.signInWithPassword({email,password});
-    if(r.error)throw r.error;
+// Opening page: each device signs in once with the class account created in Supabase.
+const {data:{session}}=await sb.auth.getSession();
+if(!session){
+  const gate=document.createElement('div');gate.id='gate';
+  gate.innerHTML=`<form><div class="mark">H</div><h1>Welcome to Hajri</h1><p>Sign in with your class account. You only do this once on this device.</p>
+  <label>Class email<input name="email" type="email" autocomplete="username" required></label>
+  <label>Password<input name="password" type="password" data-masked="1" autocomplete="current-password" required></label>
+  <label class="see"><input type="checkbox"> Show password</label><small role="alert"></small><button class="go">Sign in</button><p class="help">No account or forgot the password? Contact your Hajri provider.</p></form>`;
+  document.body.append(gate);document.body.style.overflow='hidden';
+  const f=gate.querySelector('form'),msg=f.querySelector('small'),btn=f.querySelector('.go');
+  f.querySelector('[type=checkbox]').onchange=e=>f.password.type=e.target.checked?'text':'password';
+  f.onsubmit=async e=>{e.preventDefault();e.stopPropagation();btn.disabled=true;btn.textContent='Signing in...';msg.textContent='';
+    const r=await sb.auth.signInWithPassword({email:f.email.value.trim(),password:f.password.value}).catch(error=>({error}));
+    if(r.error){msg.textContent=/invalid/i.test(r.error.message)?'Wrong email or password':'Could not sign in. Check your internet and try again';btn.disabled=false;btn.textContent='Sign in';return}
     // Never carry one class's data into another class
     if(get('hajri-uid')&&get('hajri-uid')!==r.data.session.user.id)localStorage.removeItem('hajri-v1');
-    localStorage.removeItem('hajri-at');put('hajri-uid',r.data.session.user.id);location.reload();return;
-  }catch(e){console.error(e);alert('This setup link did not work. Ask for a new one.')}
-}
-if(!session){
-  const note=document.createElement('p');note.textContent='This device is not connected yet. Open your setup link once. Until then, data stays on this device only.';
-  note.style.cssText='max-width:380px;margin:0 auto 12px;padding:12px 16px;border-radius:16px;background:#fff3cd;color:#5c4400;font-size:14px;text-align:center';
-  document.querySelector('#view').before(note);return;
+    localStorage.removeItem('hajri-at');put('hajri-uid',r.data.session.user.id);location.reload()};
+  return;
 }
 put('hajri-uid',session.user.id);
 const uid=session.user.id,table=()=>sb.from('app_state');let busy=false;
@@ -45,5 +45,18 @@ async function sync(){
     }
   }catch(e){console.error(e);toast('Sync failed. Will retry')}finally{busy=false}
 }
-await sync();setInterval(()=>{if(!document.hidden)sync()},4000);
+// On a newly connected device, nothing can be typed until the class data has arrived
+if(!get('hajri-at')){
+  const cover=document.createElement('div');cover.id='loading';cover.setAttribute('role','status');cover.textContent='Loading your class data...';document.body.append(cover);
+  document.activeElement?.blur();
+  while(!get('hajri-at')){await sync();if(!get('hajri-at')){cover.textContent='Waiting for internet. Retrying...';await new Promise(r=>setTimeout(r,3000))}}
+  cover.remove();
+}
+await sync();
+// Signing the device out is allowed only when everything has been saved online.
+const out=document.createElement('button');out.id='leave';out.type='button';out.textContent='Sign out of class account';document.querySelector('#view').after(out);
+out.onclick=async()=>{await sync();if(get('hajri-v1')!==get('hajri-synced'))return toast('Not saved online yet. Check your internet');
+  if(!confirm('Sign this device out of the class account?'))return;
+  await sb.auth.signOut();['hajri-v1','hajri-at','hajri-synced','hajri-uid'].forEach(k=>localStorage.removeItem(k));location.reload()};
+setInterval(()=>{if(!document.hidden)sync()},4000);
 })();
