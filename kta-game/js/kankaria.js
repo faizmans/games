@@ -161,14 +161,15 @@ window.KALUPUR = window.KALUPUR || {};
       landTex.wrapS = landTex.wrapT = THREE.RepeatWrapping;
       landTex.repeat.set(16, 16);
 
-      const outerRing = new THREE.Mesh(
-        new THREE.RingGeometry(LAKE_R, 240, 64),
+      // Kankaria surround terrain is seamlessly unified with K.Map's holed East City ground (ZERO Z-fighting!)
+      const lakeParkRing = new THREE.Mesh(
+        new THREE.RingGeometry(PROM_R_OUT, 185, 56),
         new THREE.MeshStandardMaterial({ map: landTex, roughness: 0.92 })
       );
-      outerRing.rotation.x = -Math.PI / 2;
-      outerRing.position.set(LAKE_CX, 0.025, LAKE_CZ);
-      outerRing.receiveShadow = true;
-      scene.add(outerRing);
+      lakeParkRing.rotation.x = -Math.PI / 2;
+      lakeParkRing.position.set(LAKE_CX, 0.03, LAKE_CZ);
+      lakeParkRing.receiveShadow = true;
+      scene.add(lakeParkRing);
 
       // Heritage Sandstone Circular Retaining Wall around Kankaria Lake (34-sided polygon!)
       const stoneMat = new THREE.MeshStandardMaterial({ map: T.createSandstoneTexture('#B5835A'), roughness: 0.84 });

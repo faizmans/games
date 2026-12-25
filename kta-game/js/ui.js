@@ -3071,10 +3071,10 @@ window.KALUPUR = window.KALUPUR || {};
           const cv = K.Player.currentVehicle;
           K.AudioFX.horn(cv.type, cv._customHorn || (K.Customs && K.Customs.activeHornId));
           K.Map.scatterPigeons(K.Player.position, 18);
-          if (K.Crowds) {
-            const ry = K.Player.currentVehicle.rotationY;
-            K.Crowds.reactToHorn(K.Player.position, new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)), 18);
-          }
+          const ryT = K.Player.currentVehicle.rotationY;
+          const hFwdT = new THREE.Vector3(Math.sin(ryT), 0, Math.cos(ryT));
+          if (K.Crowds) K.Crowds.reactToHorn(K.Player.position, hFwdT, 18);
+          if (K.Traffic && K.Traffic.reactToPlayerHorn) K.Traffic.reactToPlayerHorn(K.Player.position, hFwdT);
         }
       });
       bindTap('t-lights', () => { const on = K.Player.toggleHeadlights(); this.showToast(on ? 'Headlights ON' : 'Headlights OFF'); });

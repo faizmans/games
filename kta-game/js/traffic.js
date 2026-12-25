@@ -165,9 +165,25 @@ window.KALUPUR = window.KALUPUR || {};
       const rg = K.RoadGraph;
       if (!rg || !rg.ready) return;
 
+      const inDubai = !!(K.World && K.World.isDubai());
       for (let i = 0; i < this.vehicles.length; i++) {
         const tv = this.vehicles[i];
         if (K.Anime && K.Anime.isFrozenAt(tv.position.x, tv.position.z)) continue;
+
+        // Clean up Traffic Driver 3D Speech Bubble
+        if (tv.speechTimer > 0) {
+          tv.speechTimer -= dt;
+          if (tv.speechTimer <= 0 && tv.speechSprite) {
+            if (K.Perf) K.Perf.disposeObject(tv.speechSprite); else if (tv.mesh) tv.mesh.remove(tv.speechSprite);
+            tv.speechSprite = null;
+          }
+        }
+        // Apply Real Off-Center Crash Yaw Spin (angVel) from T-Bone / Side Impacts!
+        if (tv.angVel && Math.abs(tv.angVel) > 0.01) {
+          tv.rotationY += tv.angVel * dt;
+          tv.angVel *= Math.pow(0.08, dt);
+        }
+        if ((tv.panicTimer || 0) > 0) tv.panicTimer = Math.max(0, tv.panicTimer - dt);
 
         // Vertical gravity if knocked airborne by superhero/anime powers
         const gBase = K.Riverfront ? K.Riverfront.getGroundInfo(tv.position.x, tv.position.z, tv.position.y + 0.5) : { y: 0, slopeX: 0 };
@@ -261,8 +277,12 @@ window.KALUPUR = window.KALUPUR || {};
             blocked = true; break;
           }
         }
-        if (!blocked && K.Map && K.Map.isRedLightAhead && K.Map.isRedLightAhead(tv.position.x, tv.position.z, fwdX, fwdZ)) {
-          blocked = true;
+        if (!blocked && (tv.panicTimer || 0) <= 0) {
+          if (inDubai) {
+            if (K.Dubai && K.Dubai.isRedLightAhead && K.Dubai.isRedLightAhead(tv.position.x, tv.position.z, fwdX, fwdZ)) blocked = true;
+          } else {
+            if (K.Map && K.Map.isRedLightAhead && K.Map.isRedLightAhead(tv.position.x, tv.position.z, fwdX, fwdZ)) blocked = true;
+          }
         }
         if (!blocked) {
           for (let h = 0; h < allHumans.length; h++) {
@@ -278,7 +298,8 @@ window.KALUPUR = window.KALUPUR || {};
         // Slow naturally when negotiating tight turns or Kalupur Tower Roundabout
         const turnSlow = Math.max(0.48, 1.0 - Math.abs(diff) * 0.55);
         const dmgSpdScale = tv.hp <= 35 ? 0.58 : (tv.hp <= 65 ? 0.85 : 1.0);
-        const targetSpd = blocked ? 0 : tv.speed * turnSlow * dmgSpdScale;
+        const panicBoost = (tv.panicTimer || 0) > 0 ? 1.48 : 1.0;
+        const targetSpd = blocked ? 0 : tv.speed * turnSlow * dmgSpdScale * panicBoost;
 
         tv.vel.x += (fwdX * targetSpd - tv.vel.x) * Math.min(1, dt * 4.5);
         tv.vel.z += (fwdZ * targetSpd - tv.vel.z) * Math.min(1, dt * 4.5);
@@ -321,6 +342,76 @@ window.KALUPUR = window.KALUPUR || {};
         }
         if (tv.brakeLights) {
           tv.brakeLights.forEach((bl) => bl.material.color.setHex(blocked ? 0xFF2222 : 0x7F1D1D));
+        }
+      }
+    },
+
+    sayDriver(tv, text, dur = 3.2) {
+      if (!tv || !tv.mesh || tv.wrecked || !text) return;
+      if (tv.speechSprite) {
+        if (K.Perf) K.Perf.disposeObject(tv.speechSprite); else tv.mesh.remove(tv.speechSprite);
+        tv.speechSprite = null;
+      }
+      const sp = K.Textures.createSpeechSprite(text, {
+        speaker: (tv.label || 'DRIVER').slice(0, 18),
+        bg: '#FFF7E4',
+        accent: '#F59E0B'
+      });
+      sp.scale.set(3.45, 0.92, 1);
+      sp.position.set(0, 2.55, 0);
+      tv.mesh.add(sp);
+      tv.speechSprite = sp;
+      tv.speechTimer = dur;
+    },
+
+    reactToImpact(tv, impactSpd, isPlayerHit = false) {
+      if (!tv || !tv.isTraffic || tv.wrecked) return;
+      const inDxb = !!(K.World && K.World.isDubai());
+      if (isPlayerHit && !tv.speechSprite) {
+        const lines = inDxb
+          ? ['YALLA! WATCH THE PAINT!', 'HABIBI WHO GAVE YOU LICENSE?!', 'HEY! CALL RTA INSURANCE!']
+          : ['AREY BHAI ANDHA HAI KYA?!', 'MERI GAADI THOK DI BHAI!', 'OYE RIXA DEKH KE CHALA!', 'BAPU ROAD TERA NAHI CHE!'];
+        this.sayDriver(tv, lines[Math.floor(Math.random() * lines.length)], 3.2);
+        if (K.AudioFX && Math.random() < 0.7) K.AudioFX.horn(tv.type);
+      }
+      if (impactSpd > 11) tv.panicTimer = Math.max(tv.panicTimer || 0, 5.0);
+    },
+
+    reactToGunfire(origin, radius = 32) {
+      if (!origin || !this.vehicles) return;
+      const inDxb = !!(K.World && K.World.isDubai());
+      let shouted = false;
+      for (let i = 0; i < this.vehicles.length; i++) {
+        const tv = this.vehicles[i];
+        if (!tv || tv.wrecked || tv.hp <= 0) continue;
+        if (Math.hypot(tv.position.x - origin.x, tv.position.z - origin.z) < radius) {
+          tv.panicTimer = Math.max(tv.panicTimer || 0, 6.5);
+          tv.stunTimer = 0;
+          if (!shouted && !tv.speechSprite) {
+            shouted = true;
+            this.sayDriver(tv, inDxb ? 'SHOTS FIRED! FLOOR IT!!' : 'GOLI CHALI!! BHAGAO GAADI!', 3.2);
+          }
+        }
+      }
+    },
+
+    reactToPlayerHorn(origin, fwd) {
+      if (!origin || !this.vehicles) return;
+      const inDxb = !!(K.World && K.World.isDubai());
+      for (let i = 0; i < this.vehicles.length; i++) {
+        const tv = this.vehicles[i];
+        if (!tv || tv.wrecked) continue;
+        const dx = tv.position.x - origin.x, dz = tv.position.z - origin.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 14 && d > 1.0) {
+          const ahead = (dx * fwd.x + dz * fwd.z) / d;
+          if (ahead > 0.55) {
+            if (K.AudioFX) K.AudioFX.horn(tv.type);
+            if (!tv.speechSprite) {
+              this.sayDriver(tv, inDxb ? 'YALLA WAIT A SECOND!' : 'AREY UDA KE LE JAAUN KYA?!', 2.8);
+            }
+            break;
+          }
         }
       }
     },

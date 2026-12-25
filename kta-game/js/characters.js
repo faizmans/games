@@ -947,6 +947,10 @@ window.KALUPUR = window.KALUPUR || {};
         if ((v.city || 'ahmedabad') !== activeCity) continue;
         if (v !== this.currentVehicle && !v.isWatercraft && !v.isHelicopter) {
           if (K.Anime && K.Anime.isFrozenAt(v.position.x, v.position.z)) continue;
+          if (v.angVel && Math.abs(v.angVel) > 0.01) {
+            v.rotationY += v.angVel * dt;
+            v.angVel *= Math.pow(0.08, dt);
+          }
           v.vel.multiplyScalar(Math.pow(0.08, dt));
           v.position.x += v.vel.x * dt;
           v.position.z += v.vel.z * dt;
@@ -1339,6 +1343,7 @@ window.KALUPUR = window.KALUPUR || {};
             if (Math.hypot(v.position.x - rp.x, v.position.z - rp.z) < rp.radius) {
               if (rp.dirX !== undefined && (nFwdX * rp.dirX + nFwdZ * rp.dirZ) < 0.45) continue;
               v.vy = rp.launchVy;
+              v.pitchVel = -3.6; // Realistic nose-up ramp launch pitch!
               v.position.y = Math.max(v.position.y, curGroundY + 0.08);
               v.rampCooldown = 0.55;
               break;
@@ -1381,10 +1386,13 @@ window.KALUPUR = window.KALUPUR || {};
             v.position.y += v.vy * dt;
             if (v.position.y <= gInfo.y) {
               v.position.y = gInfo.y;
-              if (v.vy < -4.5) {
-                v.suspVel = Math.max(-4.2, v.vy * 0.34);
-                K.Physics.triggerShake(Math.min(0.48, Math.abs(v.vy) * 0.05));
-                if (K.UI && K.UI.haptic) K.UI.haptic(22);
+              if (v.vy < -4.2) {
+                v.suspVel = Math.max(-5.5, v.vy * 0.42);
+                v.pitchVel = (v.pitchVel || 0) + Math.min(2.6, Math.abs(v.vy) * 0.16);
+                if (K.AudioFX && Math.abs(v.vy) > 7.5) K.AudioFX.crash(Math.min(0.75, Math.abs(v.vy) / 22));
+                if (K.Physics) K.Physics.spawnDust(v.position.x, gInfo.y + 0.16, v.position.z, 0xD6C39A);
+                K.Physics.triggerShake(Math.min(0.55, Math.abs(v.vy) * 0.055));
+                if (K.UI && K.UI.haptic) K.UI.haptic(24);
               }
               if ((v.airTime || 0) >= 0.48 && K.UI && K.UI.triggerStuntBonus) {
                 const bonus = Math.min(250, Math.round(65 + v.airTime * 110));
@@ -1414,7 +1422,7 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
         v.suspVel += (-95 * v.suspY - 12 * v.suspVel) * dt;
-        v.suspY = Math.max(-0.02, Math.min(0.18, v.suspY + v.suspVel * dt));
+        v.suspY = Math.max(-0.14, Math.min(0.22, v.suspY + v.suspVel * dt));
 
         const wRad = (v.type === 'Scooter') ? 0.26 : (v.type === 'Auto-Rickshaw' || v.type === 'KTR Turbo Rixa' || v.type === 'Go-Kart') ? 0.28 : (v.type === 'Superbike') ? 0.32 : (v.type === 'AMTS Bus' || v.type === 'Desert Buggy') ? 0.44 : 0.34;
         v.wheels.forEach((w) => (w.rotation.x += (fwdVel * dt) / wRad));

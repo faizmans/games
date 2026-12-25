@@ -295,7 +295,12 @@ window.KALUPUR = window.KALUPUR || {};
               if (fwdDot > 0.55) {
                 const side = (rx * (-veh.vel.z) + rz * veh.vel.x) >= 0 ? 1 : -1;
                 c.dodgeDir.set((-veh.vel.z / vSpd) * side, 0, (veh.vel.x / vSpd) * side).normalize();
-                c.dodgeTimer = 1.1;
+                c.dodgeTimer = 1.15;
+                if (!c.speechSprite && this.chatterCooldown <= 1.5) {
+                  this.chatterCooldown = 3.2;
+                  const nearLines = ['AREY DEKH KE CHALA!!', 'BAAL-BAAL BACHA BHAI!', 'OYE BREAK MAAR!!', 'MARWAYEGA KYA?!'];
+                  this.say(c, nearLines[Math.floor(Math.random() * nearLines.length)], 2.8);
+                }
                 break;
               }
             }
@@ -304,17 +309,32 @@ window.KALUPUR = window.KALUPUR || {};
 
         let spd = 0;
         if (c.dodgeTimer > 0) {
-          spd = 3.8;
-          c.vel.x += (c.dodgeDir.x * spd - c.vel.x) * Math.min(1, dt * 8);
-          c.vel.z += (c.dodgeDir.z * spd - c.vel.z) * Math.min(1, dt * 8);
+          spd = 4.2;
+          c.vel.x += (c.dodgeDir.x * spd - c.vel.x) * Math.min(1, dt * 9);
+          c.vel.z += (c.dodgeDir.z * spd - c.vel.z) * Math.min(1, dt * 9);
           c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt;
           c.rig.root.rotation.y = Math.atan2(c.vel.x, c.vel.z);
+          if (dSqP < animSq) {
+            // Startled hands-up jump-back reflex!
+            c.rig.leftArm.shoulder.rotation.x = -2.25;
+            c.rig.rightArm.shoulder.rotation.x = -2.25;
+          }
         } else if (c.state === 'chat' && c.panicTimer <= 0) {
           // Natural gesturing conversation with partner + occasional ambient speech bubble!
           c.vel.multiplyScalar(Math.pow(0.05, dt));
-          if (dSqP < 180 && this.chatterCooldown <= 0 && Math.random() < 0.08) {
-            this.chatterCooldown = 6.5;
-            this.say(c, CROWD_CHATTER[Math.floor(Math.random() * CROWD_CHATTER.length)]);
+          if (dSqP < 140 && this.chatterCooldown <= 0 && Math.random() < 0.14) {
+            this.chatterCooldown = 5.5;
+            const aHero = K.Superheroes && K.Superheroes.getActiveHero ? K.Superheroes.getActiveHero() : null;
+            const pvAdm = K.Player && K.Player.currentVehicle;
+            if (aHero && aHero.id === 'salman_khan') {
+              this.say(c, 'AREY SALMAN BHAI KALUPUR MEIN!! EK SELFIE!', 3.6);
+            } else if (aHero && aHero.id === 'max_verstappen') {
+              this.say(c, 'MAX VERSTAPPEN #3 IN AMDAVAD!!', 3.4);
+            } else if (pvAdm && (pvAdm.type === 'F1 Car' || pvAdm.type === 'Bugatti' || pvAdm.type === 'Lamborghini' || pvAdm.type === 'Ferrari' || pvAdm.type === 'Hypercar')) {
+              this.say(c, `WAH BHAI KYA ${pvAdm.type.toUpperCase()} CHE!!`, 3.4);
+            } else {
+              this.say(c, CROWD_CHATTER[Math.floor(Math.random() * CROWD_CHATTER.length)]);
+            }
           }
           if (dSqP < animSq) {
             K.Characters.applyRealisticGait(c.rig, 0, 0, t + i * 0.6, { blend: 0 });

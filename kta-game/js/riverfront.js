@@ -202,11 +202,18 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     getRoadSurfaceY(x, z, roads) {
+      // Exact 1-to-1 Graph Elevation: Asphalt & Junctions = 0.130m, Sidewalks = 0.068m, Unpaved = 0.0m!
+      if (K.RoadGraph && K.RoadGraph.ready) {
+        const snap = K.RoadGraph.projectToRoad(x, z, -1);
+        if (snap) {
+          if (snap.inDrivableArea) return 0.130;
+          if (snap.dist <= snap.halfWidth + 1.85) return 0.068;
+        }
+      }
       if (!roads) return 0.0;
       for (let i = 0; i < roads.length; i++) {
         const rd = roads[i];
-        const hw = (rd.width || 10) * 0.5 + 1.8;
-        const hwSq = hw * hw;
+        const hw = (rd.width || 10) * 0.5;
         const pts = rd.pts;
         for (let j = 0; j < pts.length - 1; j++) {
           const ax = pts[j][0], az = pts[j][1];
@@ -214,8 +221,9 @@ window.KALUPUR = window.KALUPUR || {};
           const abx = bx - ax, abz = bz - az;
           const l2 = abx * abx + abz * abz || 1;
           const t = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / l2));
-          const dx = x - (ax + t * abx), dz = z - (az + t * abz);
-          if (dx * dx + dz * dz <= hwSq) return 0.125;
+          const d = Math.hypot(x - (ax + t * abx), z - (az + t * abz));
+          if (d <= hw) return 0.130;
+          if (d <= hw + 1.85) return 0.068;
         }
       }
       return 0.0;

@@ -329,6 +329,28 @@ window.KALUPUR = window.KALUPUR || {};
         return okAr && okNi && okRc && okCu;
       });
 
+      check('Living World Reactions & Enhanced Suspension/Torque Physics (Dubai Red Lights, Driver Reactions, Crowd Reflex)', () => {
+        const okTr = !!(K.Traffic && typeof K.Traffic.reactToImpact === 'function' && typeof K.Traffic.reactToGunfire === 'function' && typeof K.Traffic.reactToPlayerHorn === 'function');
+        const okDxb = !!(K.Dubai && typeof K.Dubai.isRedLightAhead === 'function' && typeof K.Dubai.sayCitizen === 'function');
+        return okTr && okDxb;
+      });
+
+      check('Accurate Kalupur Road Design, Open Kankaria Lake Hole, Sindhi Arcade & Sidewalk-Clear Props', () => {
+        const sindhiRd = (K.KALUPUR_ROADS || []).find((r) => r.name === 'Sindhi Market Lane');
+        const okSindhi = !!(sindhiRd && sindhiRd.pts[0][1] === 108);
+        const okLake = !!(K.Kankaria && K.Kankaria.isInLakeWater(274, 350));
+        const okSig = !!(K.Map && K.Map.trafficSignals && K.Map.trafficSignals.length === 3);
+        return okSindhi && okLake && okSig;
+      });
+
+      check('Zero-Blinking Graph-Driven Roads (Ahmedabad + Dubai), 6.5x Z-Buffer Precision & 1-to-1 Road Physics', () => {
+        const camNearOk = !!(K.Perf && K.Perf.camera && K.Perf.camera.near >= 0.35);
+        const nodesOk = !!(K.RoadGraph && K.RoadGraph.nodes && K.RoadGraph.nodes.some((n) => n.junctionRadius > 0));
+        const dxbFlushOk = !!(K.Dubai && Math.abs(K.Dubai.getGroundInfo(-200, -10, 0.2).y - 0.130) < 0.01);
+        const amdPhysOk = !!(K.Riverfront && Math.abs(K.Riverfront.getRoadSurfaceY(174, 16, K.KALUPUR_ROADS) - 0.130) < 0.01);
+        return camNearOk && nodesOk && dxbFlushOk && amdPhysOk;
+      });
+
       const passed = results.filter((r) => r.ok).length;
       const failed = results.length - passed;
       if (typeof console !== 'undefined' && console.table) console.table(results);

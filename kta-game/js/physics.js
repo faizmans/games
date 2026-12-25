@@ -529,6 +529,10 @@ window.KALUPUR = window.KALUPUR || {};
           if (K.NPCs && K.NPCs.applyDamage) K.NPCs.applyDamage(h, 110, nx, nz, 14, 7.2, 14, { lethal: true, cash: 40 });
         }
       }
+      // City-wide panic reflex to explosion blast wave (pedestrians & drivers flee!)
+      if (inDxb && K.Dubai && K.Dubai.panicNearby) K.Dubai.panicNearby(pos, 38, false);
+      else if (!inDxb && K.NPCs && K.NPCs.panicNearby) K.NPCs.panicNearby(pos, 38, false);
+      if (K.Traffic && K.Traffic.reactToGunfire) K.Traffic.reactToGunfire(pos, 40);
       if (K.PoliceSystem) K.PoliceSystem.reportCrime(2);
     },
 
@@ -589,6 +593,7 @@ window.KALUPUR = window.KALUPUR || {};
               const spd = Math.hypot(v.vel.x, v.vel.z);
               if (spd > 6 && s === 0) {
                 AudioFX.crash(Math.min(1, spd / 24));
+                this.spawnDust(hc.x, (v.position.y || 0) + 0.65, hc.z, 0xFEF08A);
                 if (spd > 8.5) this.damageVehicle(v, (spd - 7.5) * 1.35, 'Wall impact');
                 if (v === Player.currentVehicle) { this.triggerShake(Math.min(0.7, spd / 32)); if (spd > 15 && K.Combat) K.Combat.takeDamage(Math.min(24, (spd - 13) * 1.4), 'High-speed wall crash!'); }
               }
@@ -650,8 +655,9 @@ window.KALUPUR = window.KALUPUR || {};
                         this.triggerShake(Math.min(0.8, impactSpd / 24));
                         if (vA.isPolice || vB.isPolice) { PoliceSystem.reportCrime(1); if (impactSpd > 8 && K.Combat) K.Combat.takeDamage(Math.min(20, impactSpd * 0.9), 'Rammed by KTR Patrol Cruiser!'); }
                       }
-                      if (vA.isTraffic) vA.stunTimer = 1.6;
-                      if (vB.isTraffic) vB.stunTimer = 1.6;
+                      const hitByPlayer = (vA === Player.currentVehicle || vB === Player.currentVehicle);
+                      if (vA.isTraffic) { vA.stunTimer = 1.6; if (K.Traffic && K.Traffic.reactToImpact) K.Traffic.reactToImpact(vA, impactSpd, hitByPlayer); }
+                      if (vB.isTraffic) { vB.stunTimer = 1.6; if (K.Traffic && K.Traffic.reactToImpact) K.Traffic.reactToImpact(vB, impactSpd, hitByPlayer); }
                     }
                   }
                 }

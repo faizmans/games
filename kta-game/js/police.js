@@ -999,6 +999,10 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
 
+        if (pc.angVel && Math.abs(pc.angVel) > 0.01) {
+          pc.rotationY += pc.angVel * dt;
+          pc.angVel *= Math.pow(0.08, dt);
+        }
         pc.position.x += pc.vel.x * dt;
         pc.position.z += pc.vel.z * dt;
 

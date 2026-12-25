@@ -1426,7 +1426,7 @@ window.KALUPUR = window.KALUPUR || {};
       const spots = [
         { x: -22, z: -62, rotY: 0.4 }, { x: -232, z: 34, rotY: -Math.PI / 2 },
         { x: -448, z: 36, rotY: Math.PI / 2 }, { x: -28, z: 120, rotY: 0 },
-        { x: 158, z: 22, rotY: -Math.PI / 2 }, { x: 184, z: 298, rotY: -Math.PI / 2 }
+        { x: 156, z: 27, rotY: -Math.PI / 2 }, { x: 184, z: 298, rotY: -Math.PI / 2 }
       ];
       spots.forEach((sp, idx) => {
         const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); g.rotation.y = sp.rotY;
@@ -1444,9 +1444,9 @@ window.KALUPUR = window.KALUPUR || {};
       const matLab = new THREE.MeshBasicMaterial({ map: createPoleBannerTexture(true), side: THREE.DoubleSide });
       const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.3 });
       const bannerSpots = [
-        { x: -24, z: -42, rotY: 0.6 }, { x: -66, z: -2, rotY: 0.5 }, { x: -124, z: 62, rotY: 0.4 },
-        { x: 162, z: -12, rotY: 0 }, { x: 162, z: 72, rotY: 0 }, { x: 52, z: 114, rotY: Math.PI / 2 },
-        { x: -58, z: 164, rotY: 0 }, { x: -234, z: -26, rotY: 0 }, { x: -234, z: 76, rotY: 0 }, { x: -470, z: 54, rotY: 0 }
+        { x: -39, z: -44, rotY: 0.6 }, { x: -78, z: 2, rotY: 0.5 }, { x: -126, z: 62, rotY: 0.4 },
+        { x: 153, z: -12, rotY: 0 }, { x: 162, z: 72, rotY: 0 }, { x: 52, z: 113, rotY: Math.PI / 2 },
+        { x: -58, z: 164, rotY: 0 }, { x: -234, z: -26, rotY: 0 }, { x: -234, z: 76, rotY: 0 }, { x: -474, z: 54, rotY: 0 }
       ];
       bannerSpots.forEach((sp, idx) => {
         const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); g.rotation.y = sp.rotY;

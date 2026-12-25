@@ -194,12 +194,13 @@ window.KALUPUR = window.KALUPUR || {};
       urbanTex.wrapS = urbanTex.wrapT = THREE.RepeatWrapping;
       urbanTex.repeat.set(18, 26);
 
+      // Exact Non-Overlapping Urban Ground (x ∈ [-112.5, +332.0] — ZERO coplanar overlap with JBR Beach or Al Qudra Dunes!)
       const mainGround = new THREE.Mesh(
-        new THREE.PlaneGeometry(460, 920),
+        new THREE.PlaneGeometry(444.5, 920),
         new THREE.MeshStandardMaterial({ map: urbanTex, roughness: 0.88 })
       );
       mainGround.rotation.x = -Math.PI / 2;
-      mainGround.position.set(112, 0, 0);
+      mainGround.position.set(109.75, 0, 0);
       mainGround.receiveShadow = true;
       g.add(mainGround);
 
@@ -225,18 +226,19 @@ window.KALUPUR = window.KALUPUR || {};
       const foamStrip = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 545), new THREE.MeshBasicMaterial({ color: 0xE0F2FE, transparent: true, opacity: 0.38, depthWrite: false }));
       foamStrip.rotation.x = -Math.PI / 2; foamStrip.position.set(-135.8, SEA_WATER_Y + 0.10, 82); g.add(foamStrip);
 
-      // Massive Eastern Al Qudra Arabian Desert Dunes (x ∈ [330, 580], rolling analytical dune height!)
-      const duneGeo = new THREE.PlaneGeometry(250, 920, 18, 42);
+      // Exact Non-Overlapping Eastern Al Qudra Arabian Desert Dunes (x ∈ [332, 580], fine mesh so sand NEVER pokes through Al Qudra Hwy!)
+      const duneGeo = new THREE.PlaneGeometry(248, 920, 26, 64);
       duneGeo.rotateX(-Math.PI / 2);
       const dPos = duneGeo.attributes.position;
       for (let i = 0; i < dPos.count; i++) {
-        const wx = dPos.getX(i) + 455;
+        const wx = dPos.getX(i) + 456;
         const wz = dPos.getZ(i);
-        dPos.setY(i, this.getDesertDuneHeight(wx, wz));
+        const h = this.getDesertDuneHeight(wx, wz);
+        dPos.setY(i, Math.abs(wz - 265) < 18 ? -0.02 : h);
       }
       duneGeo.computeVertexNormals();
       const dunes = new THREE.Mesh(duneGeo, sandMat);
-      dunes.position.set(455, 0, 0);
+      dunes.position.set(456, 0, 0);
       dunes.receiveShadow = true;
       g.add(dunes);
 
@@ -275,17 +277,20 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     getDesertDuneHeight(x, z) {
-      // Keep Al Qudra Desert Highway (z ≈ 265) flat & drivable while surrounding dunes roll dramatically!
+      // Keep Al Qudra Desert Highway corridor (z ∈ [247..283]) completely flat & below tarmac while surrounding dunes roll dramatically!
       if (x <= 332) return 0;
-      const hwyFlat = Math.min(1, Math.max(0, (Math.abs(z - 265) - 11) / 16));
+      const hwyFlat = Math.min(1, Math.max(0, (Math.abs(z - 265) - 18) / 18));
       const blend = Math.min(1, (x - 332) / 34) * hwyFlat;
       return blend * (2.6 + Math.sin(x * 0.045 + z * 0.025) * 2.1 + Math.cos(z * 0.038 - x * 0.022) * 1.6);
     },
 
-    // 2. Authentic Dubai E11 Superhighway, UAE Curbs, Physical Causeway Guardrails, SALIK Toll Gates & Working Traffic Signals!
+    // 2. TRUE GRAPH-DRIVEN ZERO-BLINKING DUBAI E11 SUPERHIGHWAYS, FLUSH CAUSEWAYS, SALIK GATES & SMART SIGNALS!
     buildDubaiRoads(g) {
       const T = K.Textures;
-      const junctionMat = new THREE.MeshStandardMaterial({ map: T.createDubaiJunctionTexture(), roughness: 0.48, metalness: 0.14 });
+      const junctionMat = new THREE.MeshStandardMaterial({
+        map: T.createDubaiJunctionTexture(), roughness: 0.46, metalness: 0.14,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+      });
       this.roadMaterials.push(junctionMat);
       const swMat = new THREE.MeshStandardMaterial({ color: 0xC8BEB0, roughness: 0.72 });
       const medMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.55 });
@@ -296,66 +301,97 @@ window.KALUPUR = window.KALUPUR || {};
       const salikOrange = new THREE.MeshStandardMaterial({ color: 0xE85D04, roughness: 0.24, metalness: 0.52 });
       const studMat = new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
 
-      let segIdx = 0;
-      K.DUBAI_ROADS.forEach((rd) => {
-        for (let i = 0; i < rd.pts.length - 1; i++) {
-          const [x1, z1] = rd.pts[i], [x2, z2] = rd.pts[i + 1];
-          const dx = x2 - x1, dz = z2 - z1;
-          const len = Math.hypot(dx, dz);
-          if (len < 1) continue;
-          const ang = Math.atan2(dx, dz);
-          const mx = (x1 + x2) * 0.5, mz = (z1 + z2) * 0.5;
-          segIdx++;
-          const isPalmCauseway = (rd.name.includes('Palm') || rd.name.includes('Burj Al Arab')) && mx < -110;
-          const yBase = isPalmCauseway ? 0.24 : 0.12 + (segIdx % 8) * 0.0004;
+      // Unified Flat Elevation Stack across ALL Dubai Roads & Causeways (ZERO cliff, ZERO Z-fighting!):
+      // Ground = 0.000 | Sidewalk Top = 0.068 | Asphalt = 0.130 (polygonOffset -1) | Junctions = 0.146 (polygonOffset -2)
+      const Y_ROAD = 0.130;
+      const Y_JUNC = 0.146;
+      const Y_SW_TOP = 0.068;
 
-          // Concrete causeway bridge deck over Gulf water OR tiled Emirati boulevard sidewalk on land
-          const baseH = isPalmCauseway ? 2.4 : 0.15;
-          const baseDeck = new THREE.Mesh(new THREE.BoxGeometry(rd.width + 4.0, baseH, len + 1.4), swMat);
-          baseDeck.position.set(mx, isPalmCauseway ? -0.96 : 0.04, mz);
-          baseDeck.rotation.y = ang; baseDeck.receiveShadow = true; g.add(baseDeck);
+      if (K.RoadGraph && K.RoadGraph.ready && K.RoadGraph.edges.length > 0) {
+        K.RoadGraph.edges.forEach((e) => {
+          const fullLen = e.len;
+          if (fullLen < 1.0) return;
+          const ang = Math.atan2(e.dx, e.dz);
+          const nA = K.RoadGraph.nodes[e.a], nB = K.RoadGraph.nodes[e.b];
+          const jRadA = nA ? (nA.junctionRadius || 0) : 0;
+          const jRadB = nB ? (nB.junctionRadius || 0) : 0;
+          const rawMidX = (e.ax + e.bx) * 0.5;
+          const isCauseway = (e.name.includes('Palm') || e.name.includes('Burj Al Arab')) && rawMidX < -118;
 
-          const tex = T.createDubaiAsphaltTexture(rd.style || 'city');
-          tex.repeat.set(1, Math.max(1.5, Math.round(len / 18)));
-          const rMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.44, metalness: 0.15 });
+          // Trim asphalt cleanly tucked under circular junction discs -> ZERO overlapping road planes!
+          const aTrim = jRadA > 0 ? Math.min(fullLen * 0.44, Math.max(0, jRadA - 1.35)) : 0;
+          const bTrim = jRadB > 0 ? Math.min(fullLen * 0.44, Math.max(0, jRadB - 1.35)) : 0;
+          const aspLen = Math.max(1.2, fullLen - aTrim - bTrim);
+          const aspMidOff = (aTrim - bTrim) * 0.5;
+          const amx = (e.ax + e.bx) * 0.5 + e.dx * aspMidOff;
+          const amz = (e.az + e.bz) * 0.5 + e.dz * aspMidOff;
+
+          // Trim sidewalks & concrete causeway decks cleanly outside intersections so they NEVER cross-slice!
+          const swTrimA = jRadA > 0 ? Math.min(fullLen * 0.46, jRadA + 0.35) : 0;
+          const swTrimB = jRadB > 0 ? Math.min(fullLen * 0.46, jRadB + 0.35) : 0;
+          const swLen = fullLen - swTrimA - swTrimB;
+          const swMidOff = (swTrimA - swTrimB) * 0.5;
+          const smx = (e.ax + e.bx) * 0.5 + e.dx * swMidOff;
+          const smz = (e.az + e.bz) * 0.5 + e.dz * swMidOff;
+
+          if (swLen > 1.5) {
+            const deckH = isCauseway ? 2.26 : 0.12;
+            const deckY = isCauseway ? (Y_SW_TOP - deckH * 0.5) : (Y_SW_TOP - deckH * 0.5);
+            const baseDeck = new THREE.Mesh(new THREE.BoxGeometry(e.width + 4.0, deckH, swLen), swMat);
+            baseDeck.position.set(smx, deckY, smz);
+            baseDeck.rotation.y = ang; baseDeck.receiveShadow = true; g.add(baseDeck);
+          }
+
+          const tex = T.createDubaiAsphaltTexture(e.style || 'city');
+          tex.repeat.set(1, Math.max(1.2, Math.round(aspLen / 18)));
+          const rMat = new THREE.MeshStandardMaterial({
+            map: tex, roughness: 0.44, metalness: 0.14,
+            polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+          });
           this.roadMaterials.push(rMat);
 
-          const road = new THREE.Mesh(new THREE.PlaneGeometry(rd.width, len + 1.2), rMat);
+          const road = new THREE.Mesh(new THREE.PlaneGeometry(e.width, aspLen), rMat);
           road.rotation.x = -Math.PI / 2; road.rotation.z = -ang;
-          road.position.set(mx, yBase, mz); road.receiveShadow = true; g.add(road);
+          road.position.set(amx, Y_ROAD, amz); road.receiveShadow = true; g.add(road);
 
-          // Landscaped raised center median ONLY clear of intersections (leaves wide open intersection turns!)
-          if (rd.divider && len > 42) {
-            const medLen = Math.max(10, len - 32);
+          // Landscaped Raised Center Median Strictly Between Intersections!
+          const medLen = swLen - 12.0;
+          if (e.divider && medLen > 12) {
             const med = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.28, medLen), medMat);
-            med.position.set(mx, yBase + 0.14, mz); med.rotation.y = ang; g.add(med);
+            med.position.set(smx, Y_ROAD + 0.14, smz); med.rotation.y = ang; g.add(med);
             const strip = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.08, medLen - 1.2), planterMat);
-            strip.position.set(mx, yBase + 0.30, mz); strip.rotation.y = ang; g.add(strip);
+            strip.position.set(smx, Y_ROAD + 0.30, smz); strip.rotation.y = ang; g.add(strip);
           }
 
-          // Physical Illuminated Coastal Highway Guardrails on Palm Trunk & Burj Al Arab Causeways (matches physics 1:1!)
-          if (isPalmCauseway && len > 30) {
-            const halfRail = rd.width * 0.5 + 0.9;
+          // Illuminated Steel Coastal Highway Guardrails along Palm Trunk & Burj Al Arab Causeways!
+          if (isCauseway && swLen > 16) {
+            const halfRail = e.width * 0.5 + 0.9;
             const perpX = Math.cos(ang), perpZ = -Math.sin(ang);
             [-1, 1].forEach((side) => {
-              const rx = mx + perpX * halfRail * side;
-              const rz = mz + perpZ * halfRail * side;
-              const rail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.85, len - 6), railSteel);
-              rail.position.set(rx, yBase + 0.44, rz); rail.rotation.y = ang; g.add(rail);
-              const led = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, len - 6), studMat);
-              led.position.set(rx - perpX * 0.16 * side, yBase + 0.72, rz - perpZ * 0.16 * side); led.rotation.y = ang; g.add(led);
+              const rx = smx + perpX * halfRail * side;
+              const rz = smz + perpZ * halfRail * side;
+              const rail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.85, swLen - 4), railSteel);
+              rail.position.set(rx, Y_ROAD + 0.44, rz); rail.rotation.y = ang; g.add(rail);
+              const led = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, swLen - 4), studMat);
+              led.position.set(rx - perpX * 0.16 * side, Y_ROAD + 0.72, rz - perpZ * 0.16 * side); led.rotation.y = ang; g.add(led);
             });
           }
-        }
-      });
+        });
+      }
 
-      // Seamless Dubai Crosswalk Junction Aprons at EVERY intersection
+      // Seamless Dubai Crosswalk Junction Aprons + Rounded Sidewalk Corner Aprons at EVERY Intersection!
       if (K.RoadGraph && K.RoadGraph.junctions) {
         K.RoadGraph.junctions.forEach((jn) => {
-          const isPalm = jn.x < -120;
-          const jDisc = new THREE.Mesh(new THREE.CircleGeometry(jn.radius + 0.6, 24), junctionMat);
+          const swApron = new THREE.Mesh(new THREE.CircleGeometry(jn.radius + 2.0, 28), swMat);
+          swApron.rotation.x = -Math.PI / 2;
+          swApron.position.set(jn.x, Y_SW_TOP, jn.z);
+          swApron.receiveShadow = true;
+          g.add(swApron);
+
+          const jDisc = new THREE.Mesh(new THREE.CircleGeometry(jn.radius + 0.5, 28), junctionMat);
           jDisc.rotation.x = -Math.PI / 2;
-          jDisc.position.set(jn.x, isPalm ? 0.249 : 0.128, jn.z);
+          jDisc.position.set(jn.x, Y_JUNC, jn.z);
+          jDisc.receiveShadow = true;
           g.add(jDisc);
         });
       }
@@ -402,7 +438,7 @@ window.KALUPUR = window.KALUPUR || {};
         if (isClearOfJunctions(x, 265, 18)) addDubaiLamp(x, 265, Math.PI / 2, 0.12);
       }
       for (let x = -355; x <= -145; x += 52) {
-        if (isClearOfJunctions(x, -10, 18)) addDubaiLamp(x, -10, Math.PI / 2, 0.24);
+        if (isClearOfJunctions(x, -10, 18)) addDubaiLamp(x, -10, Math.PI / 2, 0.13);
       }
 
       // Iconic Orange-Gold Dubai SALIK Toll Gate Arches + Highway Directional Gantries on Sheikh Zayed Rd!
@@ -862,8 +898,8 @@ window.KALUPUR = window.KALUPUR || {};
       // Private Triangular Man-Made Island Plinth
       const island = new THREE.Mesh(new THREE.CylinderGeometry(34, 38, 2.4, 24), sandMat);
       island.position.y = -0.95; island.receiveShadow = true; baa.add(island);
-      const plaza = new THREE.Mesh(new THREE.CylinderGeometry(31, 31, 0.3, 24), new THREE.MeshStandardMaterial({ color: 0xE2DDD5, roughness: 0.65 }));
-      plaza.position.y = 0.15; plaza.receiveShadow = true; baa.add(plaza);
+      const plaza = new THREE.Mesh(new THREE.CylinderGeometry(31, 31, 0.24, 24), new THREE.MeshStandardMaterial({ color: 0xE2DDD5, roughness: 0.65 }));
+      plaza.position.y = 0.04; plaza.receiveShadow = true; baa.add(plaza);
 
       // Iconic Billowing White Sail Tower (78m game height!)
       const spine = new THREE.Mesh(new THREE.BoxGeometry(5.5, 76, 12), exoSteel);
@@ -1069,9 +1105,9 @@ window.KALUPUR = window.KALUPUR || {};
         }
       });
 
-      // Expanded Crescent Island Plinth at West Tip (x ∈ [-470, -372], z ∈ [-130, 110])
+      // Expanded Crescent Island Plinth at West Tip (top at y = 0.04m cleanly below Crescent Road y = 0.130m!)
       const crescent = new THREE.Mesh(new THREE.BoxGeometry(98, 2.2, 240), sandMat);
-      crescent.position.set(-422, -0.82, -10); crescent.receiveShadow = true; g.add(crescent);
+      crescent.position.set(-422, -1.06, -10); crescent.receiveShadow = true; g.add(crescent);
 
       // Iconic ATLANTIS, THE PALM Coral-Pink Twin Arabesque Towers & Royal Arch!
       const hGrp = new THREE.Group();
@@ -1095,8 +1131,8 @@ window.KALUPUR = window.KALUPUR || {};
 
       // Line Palm Jumeirah Trunk Causeway along BOTH outer coastal boardwalks (leaving center 4 lanes 100% open & glitch-free!)
       for (let px = -360; px <= -140; px += 36) {
-        this.addDubaiPalm(g, px, 0.24, -19.8);
-        this.addDubaiPalm(g, px, 0.24, -0.2);
+        this.addDubaiPalm(g, px, 0.06, -19.8);
+        this.addDubaiPalm(g, px, 0.06, -0.2);
       }
     },
 
@@ -1481,23 +1517,23 @@ window.KALUPUR = window.KALUPUR || {};
         return { y: METRO_Y, slopeX: 0, slopeZ: 0, surface: 'dubai_metro' };
       }
 
-      // 4A. Burj Al Arab Causeway & Private Island Plaza
+      // 4A. Burj Al Arab Causeway & Private Island Plaza (Flush y = 0.130 tarmac!)
       if (Math.abs(z - BAA_Z) <= 10.0 && x >= -270 && x <= -115) {
-        return { y: 0.24, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
+        return { y: 0.130, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
       }
       if (Math.hypot(x - BAA_X, z - BAA_Z) <= 35.5) {
-        return { y: 0.30, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
+        return { y: 0.16, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
       }
 
-      // 4B. Expanded Palm Jumeirah Trunk Causeway, Fronds & Atlantis Crescent Island
+      // 4B. Expanded Palm Jumeirah Trunk Causeway, Fronds & Atlantis Crescent Island (Flush y = 0.130!)
       if (Math.abs(z + 10) <= 10.5 && x >= -398 && x <= -115) {
-        return { y: 0.24, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
+        return { y: 0.130, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
       }
       if ((Math.abs(z + 68) <= 12.5 || Math.abs(z - 48) <= 12.5) && x >= -350 && x <= -150) {
-        return { y: 0.22, slopeX: 0, slopeZ: 0, surface: 'sand' };
+        return { y: 0.130, slopeX: 0, slopeZ: 0, surface: 'sand' };
       }
       if (x >= -472 && x <= -372 && z >= -130 && z <= 110) {
-        return { y: 0.24, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
+        return { y: 0.130, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
       }
 
       // 5. Smooth Sloped JBR-to-Marina Pier Boardwalk Ramp & Boat Pier Deck!
@@ -1525,8 +1561,9 @@ window.KALUPUR = window.KALUPUR || {};
       // 7. Paved Dubai Superhighways & Boulevards ALWAYS take priority over beach sand & Al Qudra dunes!
       if (K.RoadGraph && K.RoadGraph.ready && K.RoadGraph.activeCity === 'dubai') {
         const rSnap = K.RoadGraph.projectToRoad(x, z, -1);
-        if (rSnap && rSnap.inDrivableArea) {
-          return { y: 0.125, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
+        if (rSnap) {
+          if (rSnap.inDrivableArea) return { y: 0.130, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
+          if (rSnap.dist <= rSnap.halfWidth + 2.0) return { y: 0.068, slopeX: 0, slopeZ: 0, surface: 'dubai_tarmac' };
         }
       }
 
@@ -1669,6 +1706,34 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
       }
+    },
+
+    // Accurate Dubai Traffic Signal Query for RHD Autonomous Traffic Stopping!
+    isRedLightAhead(x, z, fx, fz) {
+      if (!this.trafficSignals || !this.trafficSignals.length) return false;
+      for (let i = 0; i < this.trafficSignals.length; i++) {
+        const s = this.trafficSignals[i];
+        const dx = s.x - x, dz = s.z - z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 8.0 && dist < 21.0) {
+          const approaching = (dx * fx + dz * fz) / dist;
+          if (approaching > 0.72 && (s.state === 'red' || s.state === 'yellow')) return true;
+        }
+      }
+      return false;
+    },
+
+    sayCitizen(c, text, dur = 3.2, accent = '#38BDF8') {
+      if (!c || c.isDead || !c.rig || !c.rig.root || !text) return;
+      if (c.speechSprite) {
+        if (K.Perf) K.Perf.disposeObject(c.speechSprite); else c.rig.root.remove(c.speechSprite);
+        c.speechSprite = null;
+      }
+      const sp = K.Textures.createSpeechSprite(text, { speaker: 'DUBAI LOCAL', bg: '#FFF7E4', accent });
+      sp.scale.set(3.4, 0.94, 1); sp.position.set(0, 2.52, 0);
+      c.rig.root.add(sp);
+      c.speechSprite = sp;
+      c.speechTimer = dur;
     },
 
     isInsideMuseum(pos) {
@@ -1867,7 +1932,47 @@ window.KALUPUR = window.KALUPUR || {};
         if (dSq > lodSq) { c.rig.root.visible = false; continue; }
         c.rig.root.visible = true;
         if (c.rig.setDetailLOD) c.rig.setDetailLOD(dSq < 484);
+        // Clean up expired speech bubbles on Dubai citizens (fixes permanently stuck panic bubbles!)
+        if (c.speechTimer > 0) {
+          c.speechTimer -= dt;
+          if (c.speechTimer <= 0 && c.speechSprite) {
+            if (K.Perf) K.Perf.disposeObject(c.speechSprite); else c.rig.root.remove(c.speechSprite);
+            c.speechSprite = null;
+          }
+        }
         if (c.isDead || c.knockdownTimer > 0 || c._ambClaimed) { K.NPCs.stepKnockdown(c, dt); c.rig.root.position.copy(c.pos); continue; }
+
+        // Oncoming Vehicle Dodge Reflex for Dubai Pedestrians + Startled Reaction!
+        if ((c.dodgeTimer || 0) > 0) c.dodgeTimer = Math.max(0, c.dodgeTimer - dt);
+        if ((c.dodgeTimer || 0) <= 0 && dSq < 2500) {
+          const pvD = K.Player && K.Player.currentVehicle;
+          if (pvD && !pvD.isTrain && !pvD.isHelicopter && K.Player.speed > 5.0) {
+            const rx = c.pos.x - pvD.position.x, rz = c.pos.z - pvD.position.z;
+            const distV = Math.hypot(rx, rz);
+            if (distV < 9.5) {
+              const vSpd = Math.hypot(pvD.vel.x, pvD.vel.z) || 1;
+              const fwdDot = (rx * pvD.vel.x + rz * pvD.vel.z) / (distV * vSpd);
+              if (fwdDot > 0.55) {
+                const side = (rx * (-pvD.vel.z) + rz * pvD.vel.x) >= 0 ? 1 : -1;
+                c.dodgeTimer = 1.15;
+                c.goal.set(c.pos.x + (-pvD.vel.z / vSpd) * side * 6.5, 0, c.pos.z + (pvD.vel.x / vSpd) * side * 6.5);
+                c.panicTimer = Math.max(c.panicTimer || 0, 2.2);
+                if (!c.speechSprite && Math.random() < 0.45) {
+                  this.sayCitizen(c, 'YALLA HABIBI WATCH OUT!!', 2.8, '#F59E0B');
+                }
+              }
+            }
+          }
+        }
+        // Star-Struck Admiration when cruising slowly in a Supercar / F1 or walking as Salman Khan / Hero!
+        if (dSq < 64 && !c.speechSprite && (c.panicTimer || 0) <= 0 && Math.random() < dt * 0.22) {
+          const aHero = K.Superheroes && K.Superheroes.getActiveHero ? K.Superheroes.getActiveHero() : null;
+          const pvAdm = K.Player && K.Player.currentVehicle;
+          if (aHero && aHero.id === 'salman_khan') this.sayCitizen(c, 'WALLAH SALMAN BHAI IN DUBAI!!', 3.4, '#22D3EE');
+          else if (pvAdm && (pvAdm.type === 'F1 Car' || pvAdm.type === 'Bugatti' || pvAdm.type === 'Lamborghini' || pvAdm.type === 'Ferrari')) {
+            this.sayCitizen(c, `MASHALLAH ${pvAdm.type.toUpperCase()}!!`, 3.2, '#FACC15');
+          }
+        }
         const dx = c.goal.x - c.pos.x, dz = c.goal.z - c.pos.z, d = Math.hypot(dx, dz);
         if (d < 1.2) {
           const a = Math.random() * Math.PI * 2;

@@ -967,6 +967,7 @@ window.KALUPUR = window.KALUPUR || {};
       if (K.Physics) K.Physics.triggerShake(spec.shake);
       if (K.UI && K.UI.haptic) K.UI.haptic((spec.id === 'shotgun' || spec.id === 'sniper' || spec.id === 'deagle') ? 24 : 12);
 
+      if (K.Traffic && K.Traffic.reactToGunfire) K.Traffic.reactToGunfire(pPos, 32);
       if (K.World && K.World.isDubai()) {
         if (K.Dubai && K.Dubai.panicNearby) K.Dubai.panicNearby(pPos, 28, false);
         if (K.DubaiHospital && K.DubaiHospital.alertThreat) K.DubaiHospital.alertThreat(pPos, true, false);

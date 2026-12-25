@@ -164,8 +164,10 @@ window.KALUPUR = window.KALUPUR || {};
       }
       if (this.camera) {
         const inDubai = K.World && K.World.activeCity === 'dubai';
-        const wantFar = inDubai ? Math.max(p.farClip, 1380) : p.farClip;
-        if (Math.abs(this.camera.far - wantFar) > 5) {
+        const wantNear = (K.UI && K.UI.streetViewMode) ? 0.35 : 0.65;
+        const wantFar = inDubai ? Math.max(p.farClip, 1120) : p.farClip;
+        if (Math.abs(this.camera.far - wantFar) > 5 || Math.abs(this.camera.near - wantNear) > 0.05) {
+          this.camera.near = wantNear;
           this.camera.far = wantFar;
           this.camera.updateProjectionMatrix();
         }
