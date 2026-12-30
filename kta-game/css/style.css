@@ -3905,590 +3905,349 @@ body {
 }
 
 /* =========================================================================
-   v44 — COLLECTOR'S EDITION GRAPHIC-NOVEL COMIC PRELOADER DESIGN SYSTEM
-         Heavy Ink Gutters · Cream Newsprint Frame · Ben-Day Halftones
-         Jagged SVG Starbursts · Zero Overlap on iPhone & Desktop
+   CINEMATIC REAL-ASSET PRELOADER OVERLAY (z-index: 9999, Animated Grain,
+   Optical Vignette, Glowing Progress Bar & Smooth Fade-Out!)
    ========================================================================= */
-#zyrac-preloader.comic-preloader {
+#zyrac-preloader.cin-preloader {
   position: fixed !important;
   inset: 0 !important;
-  z-index: 200 !important;
+  z-index: 9999 !important;
   display: flex !important;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 30% 20%, #1C1612 0%, #0B0C10 68%, #07080B 100%) !important;
-  padding: calc(10px + var(--safe-top)) calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left));
-  overflow-y: auto;
-  overflow-x: hidden;
-  transition: opacity 0.34s ease, transform 0.34s ease;
+  padding: calc(18px + var(--safe-top)) calc(18px + var(--safe-right)) calc(18px + var(--safe-bottom)) calc(18px + var(--safe-left));
+  background: radial-gradient(ellipse at 50% 24%, #1E130B 0%, #0B0D14 54%, #050609 100%) !important;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.55s ease;
 }
-#zyrac-preloader.comic-preloader.is-exiting {
-  opacity: 0;
-  transform: scale(1.03);
+#zyrac-preloader.cin-preloader.is-exiting {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden;
+}
+
+/* Soft Breathing Atmospheric Horizon Glow */
+.cin-pre-aurora {
+  position: fixed;
+  inset: -12%;
   pointer-events: none;
+  background:
+    radial-gradient(circle at 26% 28%, rgba(232, 93, 4, 0.22) 0%, transparent 48%),
+    radial-gradient(circle at 76% 72%, rgba(56, 189, 248, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 52% 88%, rgba(250, 204, 21, 0.10) 0%, transparent 42%);
+  filter: blur(36px);
+  animation: cinAuroraBreath 9s ease-in-out infinite alternate;
 }
-.comic-halftone-bg {
+@keyframes cinAuroraBreath {
+  0%   { transform: scale(1) translate3d(0, 0, 0); opacity: 0.82; }
+  100% { transform: scale(1.07) translate3d(1.5%, -1.5%, 0); opacity: 1; }
+}
+
+/* Subtle Animated Film Grain Texture */
+.cin-pre-grain {
+  position: fixed;
+  inset: -40%;
+  pointer-events: none;
+  opacity: 0.065;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  animation: cinGrainDrift 1.6s steps(4) infinite;
+}
+@keyframes cinGrainDrift {
+  0%   { transform: translate3d(0, 0, 0); }
+  25%  { transform: translate3d(-2%, 1.5%, 0); }
+  50%  { transform: translate3d(1.5%, -2%, 0); }
+  75%  { transform: translate3d(-1%, -1%, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+/* Deep Optical Cinema Vignette */
+.cin-pre-vignette {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background-image:
-    radial-gradient(rgba(232, 93, 4, 0.16) 1.6px, transparent 1.6px),
-    radial-gradient(rgba(250, 204, 21, 0.08) 1.1px, transparent 1.1px);
-  background-size: 16px 16px, 24px 24px;
-  background-position: 0 0, 8px 8px;
+  background: radial-gradient(ellipse at center, transparent 38%, rgba(3, 4, 7, 0.84) 100%);
 }
 
-/* Collector's Comic Page Container (Newsprint Cream Gutter Border!) */
-.comic-page {
+/* Centered Editorial Stage */
+.cin-pre-stage {
   position: relative;
   z-index: 2;
-  width: min(880px, 100%);
-  background: #FFF7E4;
-  border: 4px solid #09090B;
-  box-shadow: 9px 9px 0 #09090B;
-  padding: 10px;
+  width: min(640px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  animation: comicPageSlam 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  align-items: center;
+  gap: 28px;
+  animation: cinStageIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-@keyframes comicPageSlam {
-  0% { opacity: 0; transform: translateY(14px) scale(0.97); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes cinStageIn {
+  0%   { opacity: 0; transform: translateY(16px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 
-/* Masthead + Classic Corner Issue Box */
-.comic-masthead {
+.cin-pre-header {
+  text-align: center;
   display: flex;
-  align-items: stretch;
+  flex-direction: column;
+  align-items: center;
   gap: 10px;
-  background: #14151B;
-  border: 3.5px solid #09090B;
-  padding: 7px 10px;
-  box-shadow: 4px 4px 0 #09090B;
 }
-.comic-corner-box {
-  width: 62px;
-  background: #FFF7E4;
-  border: 2.5px solid #09090B;
-  box-shadow: 2.5px 2.5px 0 #E85D04;
-  display: flex;
-  flex-direction: column;
+.cin-pre-eyebrow {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  flex-shrink: 0;
-  overflow: hidden;
-}
-.comic-corner-top {
-  width: 100%;
-  text-align: center;
-  background: #E85D04;
-  color: #FFFFFF;
-  font-size: 0.52rem;
-  font-weight: 800;
-  letter-spacing: 0.10em;
-  padding: 1.5px 0;
-  border-bottom: 2px solid #09090B;
-}
-.comic-corner-mid {
-  padding: 3px;
-  background: #111113;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.comic-logo-img {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-}
-.comic-corner-bot {
-  width: 100%;
-  text-align: center;
-  background: #FACC15;
-  color: #09090B;
-  font-size: 0.50rem;
-  font-weight: 800;
-  padding: 1.5px 0;
-  border-top: 2px solid #09090B;
-}
-
-.comic-title-block {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-.comic-kicker-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 2px;
-  flex-wrap: wrap;
-}
-.comic-kicker-pill {
-  background: #E85D04;
-  color: #FFFFFF;
-  font-size: 0.56rem;
-  font-weight: 800;
-  letter-spacing: 0.10em;
-  padding: 1.5px 7px;
-  border: 1.5px solid #09090B;
-}
-.comic-kicker-edition {
-  color: #FACC15;
-  font-size: 0.56rem;
+  gap: 9px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: #E2C6A6;
+  font-size: 0.66rem;
   font-weight: 700;
-  letter-spacing: 0.10em;
-}
-.comic-main-title {
-  margin: 0;
-  font-family: 'Bangers', 'Space Grotesk', Impact, sans-serif;
-  font-size: clamp(1.65rem, 4.5vw, 2.55rem);
-  letter-spacing: 0.06em;
-  line-height: 0.94;
-  color: #FFF7E4;
-  text-shadow:
-    -1.5px -1.5px 0 #09090B,
-     1.5px -1.5px 0 #09090B,
-    -1.5px  1.5px 0 #09090B,
-     3.5px  4px   0 #E85D04;
-}
-
-.comic-handle-badge {
-  align-self: center;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  background: #FACC15;
-  color: #09090B;
-  text-decoration: none;
-  padding: 5px 10px;
-  border: 2.5px solid #09090B;
-  box-shadow: 3px 3px 0 #E85D04;
-  transform: rotate(1.5deg);
-  flex-shrink: 0;
-  transition: transform 0.12s ease, background 0.12s ease;
-}
-.comic-handle-sub {
-  font-size: 0.50rem;
-  font-weight: 800;
   letter-spacing: 0.12em;
-  line-height: 1;
+  text-transform: uppercase;
+  backdrop-filter: blur(10px);
 }
-.comic-handle-at {
-  font-size: 0.72rem;
-  font-weight: 800;
-  line-height: 1.2;
+.cin-pre-logo {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  border-radius: 4px;
 }
-.comic-handle-badge:hover {
-  background: #E85D04;
-  color: #FFFFFF;
-  transform: rotate(0deg) scale(1.03);
-}
-
-/* 3-Panel Graphic-Novel Comic Spread */
-.comic-spread {
-  --px: 0px;
-  --py: 0px;
-  display: grid;
-  grid-template-columns: 1.42fr 1fr;
-  gap: 9px;
-  cursor: pointer;
-  user-select: none;
-}
-.comic-side-col {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-.comic-panel {
-  position: relative;
-  overflow: hidden;
-  border: 3.5px solid #09090B;
-  box-shadow: 4px 4px 0 #09090B;
-  background: #14161D;
-  transition: transform 0.12s ease;
-}
-.comic-panel:active {
-  transform: scale(0.992);
-}
-.comic-panel-hero {
-  min-height: 274px;
-}
-.comic-panel-dubai {
-  height: 152px;
-}
-.comic-panel-boss {
-  flex: 1;
-  min-height: 112px;
-  background: #181922;
-  padding: 8px;
-  display: flex;
-  align-items: stretch;
-}
-.comic-art-svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.comic-parallax-art {
-  transform: scale(1.035) translate3d(var(--px), var(--py), 0);
-  transition: transform 0.18s ease-out;
-}
-
-/* Comic Captions & Jagged Starburst */
-.comic-caption {
-  position: absolute;
-  font-size: 0.60rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  padding: 3px 8px;
-  background: #FACC15;
-  color: #09090B;
-  border: 2.5px solid #09090B;
-  box-shadow: 2.5px 2.5px 0 #09090B;
-}
-.comic-cap-tl { top: 8px; left: 8px; transform: rotate(-1.5deg); }
-
-.comic-hero-burst {
-  position: absolute;
-  bottom: 6px;
-  right: 8px;
-  width: 116px;
-  height: 56px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transform: rotate(-6deg);
-  pointer-events: none;
-}
-.comic-hero-burst svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(3px 3px 0 #09090B);
-}
-.comic-hero-burst span {
-  position: relative;
-  z-index: 2;
-  font-family: 'Bangers', 'Space Grotesk', Impact, sans-serif;
-  font-size: 1.25rem;
-  letter-spacing: 0.08em;
-  color: #FFFFFF;
-  text-shadow: 1.5px 1.5px 0 #09090B;
-}
-
-/* Panel 3: Faiz Portrait + Tailed Comic Speech Bubble */
-.comic-boss-grid {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  width: 100%;
-}
-.comic-faiz-portrait {
-  width: 82px;
-  height: auto;
-  flex-shrink: 0;
-  display: block;
-  box-shadow: 3px 3px 0 #09090B;
-}
-.comic-boss-right {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
-}
-.comic-speech-bubble {
-  position: relative;
-  background: #FFF7E4;
-  color: #09090B;
-  border: 2.5px solid #09090B;
-  border-radius: 10px;
-  padding: 6px 9px;
-  box-shadow: 3px 3px 0 #09090B;
-}
-.comic-speech-bubble::before {
-  content: '';
-  position: absolute;
-  left: -9px;
-  top: 16px;
-  border-top: 7px solid transparent;
-  border-bottom: 7px solid transparent;
-  border-right: 9px solid #09090B;
-}
-.comic-speech-bubble::after {
-  content: '';
-  position: absolute;
-  left: -5px;
-  top: 18px;
-  border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent;
-  border-right: 7px solid #FFF7E4;
-}
-.comic-speech-kicker {
-  display: block;
-  font-size: 0.56rem;
-  font-weight: 800;
-  letter-spacing: 0.10em;
-  color: #E85D04;
-  margin-bottom: 1px;
-}
-.comic-speech-copy {
+.cin-pre-title {
   margin: 0;
-  font-size: 0.71rem;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: clamp(2.15rem, 6.8vw, 4.25rem);
   font-weight: 700;
-  line-height: 1.24;
-  color: #111113;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FDE8CE 56%, #F59E0B 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 18px 46px rgba(232, 93, 4, 0.28);
 }
-.comic-badge-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+.cin-pre-tagline {
+  margin: 0;
+  color: rgba(226, 232, 240, 0.72);
+  font-size: 0.84rem;
+  letter-spacing: 0.01em;
 }
-.comic-badge-strip span {
-  font-size: 0.55rem;
-  font-weight: 800;
-  padding: 2px 6px;
-  background: #09090B;
+.cin-pre-handle {
   color: #FACC15;
-  border: 1.5px solid #E85D04;
+  text-decoration: none;
+  font-weight: 700;
+}
+.cin-pre-handle:hover { color: #FFFFFF; }
+
+/* Glassmorphic Loading Deck */
+.cin-pre-deck {
+  width: 100%;
+  padding: 20px 22px 16px;
+  border-radius: 18px;
+  background: rgba(14, 16, 23, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-/* Bottom Inked Command & Loading Deck */
-.comic-command-deck {
-  background: #14151B;
-  border: 3.5px solid #09090B;
-  box-shadow: 4px 4px 0 #09090B;
-  padding: 10px 12px 8px;
+.cin-pre-telemetry {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.comic-progress-head {
-  display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
-.comic-stage-wrap {
+.cin-pre-status-col {
   display: flex;
   flex-direction: column;
+  gap: 3px;
   min-width: 0;
 }
-.comic-stage-title {
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #FACC15;
+.cin-pre-status {
+  color: #F8FAFC;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
-.comic-stage-sub {
-  font-size: 0.69rem;
-  color: #CBD5E1;
+.cin-pre-sub {
+  color: rgba(148, 163, 184, 0.86);
+  font-size: 0.74rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.comic-pct-badge {
-  background: #E85D04;
-  color: #FFFFFF;
-  font-size: 0.88rem;
-  font-weight: 800;
-  padding: 3px 10px;
-  border: 2.5px solid #09090B;
-  box-shadow: 2.5px 2.5px 0 #09090B;
-  font-variant-numeric: tabular-nums;
+.cin-pre-pct-col {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
   flex-shrink: 0;
 }
-.comic-progress-track {
-  height: 15px;
-  background: #09090B;
-  border: 2.5px solid #09090B;
-  overflow: hidden;
-  position: relative;
+.cin-pre-count {
+  color: rgba(148, 163, 184, 0.75);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
 }
-.comic-progress-fill {
+.cin-pre-pct {
+  color: #FACC15;
+  font-size: 1.48rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 18px rgba(250, 204, 21, 0.42);
+}
+
+/* Sleek Glowing Progress Track & Smooth CSS Width Transition */
+.cin-progress-track {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.cin-progress-fill {
+  position: relative;
   height: 100%;
   width: 0%;
-  background: repeating-linear-gradient(
-    -45deg,
-    #E85D04 0px,
-    #E85D04 11px,
-    #FACC15 11px,
-    #FACC15 22px
-  );
-  background-size: 31px 31px;
-  animation: comicStripeScroll 0.65s linear infinite;
-  transition: width 0.12s linear;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #C2410C 0%, #E85D04 45%, #FACC15 100%);
+  box-shadow: 0 0 18px rgba(232, 93, 4, 0.75), 0 0 32px rgba(250, 204, 21, 0.35);
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
-@keyframes comicStripeScroll {
-  0% { background-position: 0 0; }
-  100% { background-position: 31px 0; }
-}
-
-.comic-action-row {
-  display: flex;
-  align-items: stretch;
-  gap: 9px;
-}
-.comic-perf-group {
-  display: flex;
-  gap: 5px;
-}
-.comic-perf-btn {
-  background: #232632;
-  color: #CBD5E1;
-  border: 2.5px solid #09090B;
-  box-shadow: 2.5px 2.5px 0 #09090B;
-  padding: 0 11px;
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  cursor: pointer;
-  min-height: 44px;
-  transition: transform 0.08s ease, background 0.12s ease;
-}
-.comic-perf-btn.active {
-  background: #FACC15;
-  color: #09090B;
-}
-.comic-perf-btn:active {
-  transform: translate(2px, 2px);
-  box-shadow: 0 0 0 #09090B;
-}
-
-.comic-play-btn {
-  flex: 1;
-  min-height: 46px;
-  background: #252834;
-  color: #94A3B8;
-  border: 3px solid #09090B;
-  box-shadow: 4px 4px 0 #09090B;
-  font-family: 'Bangers', 'Space Grotesk', Impact, sans-serif;
-  font-size: 1.4rem;
-  letter-spacing: 0.08em;
-  cursor: not-allowed;
-  transition: transform 0.08s ease, background 0.15s ease;
-}
-.comic-play-btn .comic-play-go { display: none; }
-.comic-play-btn.is-ready {
-  background: #E85D04;
-  color: #FFFFFF;
-  cursor: pointer;
-  box-shadow: 5px 5px 0 #09090B;
-  text-shadow: 2px 2px 0 #09090B;
-  animation: comicBtnReady 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes comicBtnReady {
-  0% { transform: scale(0.95); }
-  55% { transform: scale(1.025); }
-  100% { transform: scale(1); }
-}
-.comic-play-btn.is-ready .comic-play-wait { display: none; }
-.comic-play-btn.is-ready .comic-play-go { display: inline; }
-.comic-play-btn.is-ready:hover { background: #FF6B14; }
-.comic-play-btn.is-ready:active {
-  transform: translate(3px, 3px);
-  box-shadow: 1px 1px 0 #09090B;
-}
-
-.comic-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.60rem;
-  color: #94A3B8;
-  gap: 8px;
-}
-.comic-footer-links {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.comic-link-btn {
-  background: transparent;
-  border: none;
-  padding: 0;
-  color: #FACC15;
-  text-decoration: none;
-  font-size: 0.62rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.comic-link-btn:hover { color: #FFFFFF; }
-
-/* Jagged SVG Starburst Tap Pop FX */
-.comic-pop-fx {
-  position: fixed;
-  z-index: 260;
-  width: 148px;
-  height: 70px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  transform: translate(-50%, -50%) rotate(-8deg) scale(0.5);
-  animation: comicPopAnim 0.64s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.comic-pop-svg {
+.cin-progress-fill::after {
+  content: "";
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(3px 3px 0 #09090B);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.38) 50%, transparent 100%);
+  animation: cinBarSweep 1.8s linear infinite;
 }
-.comic-pop-txt {
-  position: relative;
-  z-index: 2;
-  font-family: 'Bangers', 'Space Grotesk', Impact, sans-serif;
-  font-size: 1.35rem;
-  letter-spacing: 0.08em;
+@keyframes cinBarSweep {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
 }
-@keyframes comicPopAnim {
-  0% { opacity: 0; transform: translate(-50%, -40%) rotate(-12deg) scale(0.45); }
-  26% { opacity: 1; transform: translate(-50%, -68%) rotate(-4deg) scale(1.12); }
-  100% { opacity: 0; transform: translate(-50%, -125%) rotate(5deg) scale(0.95); }
+.cin-progress-tip {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translate(30%, -50%);
+  border-radius: 50%;
+  background: #FFFBEB;
+  box-shadow: 0 0 14px #FACC15, 0 0 26px #E85D04;
 }
 
-/* Mobile Portrait Optimization (Fits Cleanly Inside 100dvh Without Overlap!) */
-@media (max-width: 720px) {
-  .comic-page {
-    padding: 7px;
-    gap: 6px;
-    border-width: 3px;
-    box-shadow: 5px 5px 0 #09090B;
-  }
-  .comic-masthead { padding: 5px 7px; gap: 7px; }
-  .comic-corner-box { width: 48px; }
-  .comic-logo-img { width: 18px; height: 18px; }
-  .comic-corner-top, .comic-corner-bot { font-size: 0.44rem; }
-  .comic-kicker-edition { display: none; }
-  .comic-handle-badge { padding: 4px 7px; }
-  .comic-handle-at { font-size: 0.62rem; }
-  .comic-spread { grid-template-columns: 1fr; gap: 6px; }
-  .comic-panel-hero { min-height: 160px; height: 166px; }
-  .comic-hero-burst { width: 92px; height: 46px; bottom: 4px; right: 5px; }
-  .comic-hero-burst span { font-size: 1.0rem; }
-  .comic-side-col { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .comic-panel-dubai { height: 112px; }
-  .comic-panel-boss { min-height: 112px; padding: 6px; }
-  .comic-faiz-portrait { width: 52px; }
-  .comic-speech-bubble { padding: 5px 6px; }
-  .comic-speech-bubble::before, .comic-speech-bubble::after { display: none; }
-  .comic-speech-copy { font-size: 0.59rem; line-height: 1.2; }
-  .comic-badge-strip { display: none; }
-  .comic-command-deck { padding: 8px 9px 7px; gap: 6px; }
-  .comic-action-row { flex-direction: column; gap: 6px; }
-  .comic-perf-group { width: 100%; }
-  .comic-perf-btn { flex: 1; min-height: 36px; font-size: 0.62rem; }
-  .comic-play-btn { min-height: 44px; font-size: 1.28rem; }
-  .comic-footer span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Controls Row: Graphics Pills + Glowing PLAY / START Button */
+.cin-pre-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 2px;
+}
+.cin-perf-group {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  gap: 3px;
+}
+.cin-perf-btn {
+  border: 0;
+  background: transparent;
+  color: rgba(203, 213, 225, 0.72);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 7px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.cin-perf-btn:hover { color: #FFFFFF; }
+.cin-perf-btn.active {
+  background: rgba(232, 93, 4, 0.24);
+  color: #FACC15;
+  box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.45);
+}
+
+.cin-play-btn {
+  position: relative;
+  flex: 1;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 11px 22px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(203, 213, 225, 0.65);
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: not-allowed;
+  transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+.cin-play-go { display: none; }
+.cin-play-btn.is-ready {
+  cursor: pointer;
+  border-color: rgba(250, 204, 21, 0.78);
+  background: linear-gradient(135deg, #E85D04 0%, #F59E0B 55%, #FACC15 100%);
+  color: #090A0F;
+  box-shadow: 0 0 24px rgba(232, 93, 4, 0.65), 0 10px 28px rgba(0, 0, 0, 0.45);
+  animation: cinPlayGlow 2.1s ease-in-out infinite;
+}
+.cin-play-btn.is-ready .cin-play-wait { display: none; }
+.cin-play-btn.is-ready .cin-play-go { display: inline-flex; align-items: center; justify-content: center; }
+.cin-play-btn.is-ready:hover {
+  transform: translateY(-1px) scale(1.015);
+  box-shadow: 0 0 34px rgba(250, 204, 21, 0.85), 0 14px 34px rgba(0, 0, 0, 0.52);
+}
+.cin-play-btn.is-ready:active { transform: translateY(0) scale(0.99); }
+@keyframes cinPlayGlow {
+  0%, 100% { box-shadow: 0 0 22px rgba(232, 93, 4, 0.60), 0 10px 28px rgba(0, 0, 0, 0.45); }
+  50%      { box-shadow: 0 0 36px rgba(250, 204, 21, 0.85), 0 12px 32px rgba(0, 0, 0, 0.50); }
+}
+
+.cin-pre-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(148, 163, 184, 0.68);
+  font-size: 0.64rem;
+}
+.cin-pre-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.cin-link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: rgba(226, 232, 240, 0.78);
+  text-decoration: none;
+  font-size: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.cin-link-btn:hover { color: #FACC15; }
+
+@media (max-width: 600px) {
+  .cin-pre-stage { gap: 18px; }
+  .cin-pre-deck { padding: 15px 15px 13px; gap: 12px; }
+  .cin-pre-controls { flex-direction: column; align-items: stretch; }
+  .cin-perf-group { justify-content: center; }
+  .cin-perf-btn { flex: 1; text-align: center; }
+  .cin-pre-footer { flex-direction: column; gap: 4px; text-align: center; }
 }
 
 /* =========================================================================
@@ -5080,5 +4839,338 @@ body {
   #hud-top-right .starter-quest-pill {
     max-width: min(162px, calc(50vw - 12px)) !important;
     width: min(162px, calc(50vw - 12px)) !important;
+  }
+}
+
+/* =========================================================================
+   GTA-STYLE HUD OVERLAY: CIRCULAR GLASS RADAR, DOCKED HEALTH/ARMOR/STAMINA
+   BARS, TOP-RIGHT 5 SVG WANTED STARS (SLOW SEARCH FLASH) & GREEN CASH COUNTER
+   ========================================================================= */
+.gta-radar-dock {
+  background: rgba(10, 12, 18, 0.72) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 22px !important;
+  padding: 9px 9px 6px !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+#gta-radar-frame.radar-frame {
+  position: relative;
+  border-radius: 50% !important;
+  border: 3px solid rgba(18, 22, 32, 0.92) !important;
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.22),
+    0 10px 26px rgba(0, 0, 0, 0.65),
+    inset 0 0 22px rgba(0, 0, 0, 0.72);
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+#gta-radar-frame.radar-wanted-red {
+  border-color: rgba(239, 68, 68, 0.88) !important;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.62), inset 0 0 20px rgba(239, 68, 68, 0.25);
+}
+#gta-radar-frame.radar-wanted-blue {
+  border-color: rgba(59, 130, 246, 0.88) !important;
+  box-shadow: 0 0 16px rgba(59, 130, 246, 0.62), inset 0 0 20px rgba(59, 130, 246, 0.25);
+}
+#gta-radar-frame.radar-searching {
+  border-color: rgba(250, 204, 21, 0.72) !important;
+}
+.radar-glass-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.12) 0%, transparent 48%, rgba(0, 0, 0, 0.32) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+/* Docked Segmented Semi-Transparent Health, Armor & Stamina Bars Directly Under Radar */
+.gta-vitals-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 7px;
+  padding: 4px 5px;
+  border-radius: 10px;
+  background: rgba(8, 10, 16, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.gta-bars-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.gta-bar-wrap {
+  position: relative;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.11);
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+.gta-bar-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent 23%, rgba(8, 10, 16, 0.45) 23%, rgba(8, 10, 16, 0.45) 25%);
+}
+.gta-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+}
+.gta-bar-hp .gta-bar-fill {
+  background: linear-gradient(90deg, #16A34A 0%, #22C55E 65%, #4ADE80 100%);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.55);
+}
+.gta-bar-hp .gta-bar-fill.is-low {
+  background: linear-gradient(90deg, #B91C1C 0%, #EF4444 75%, #F87171 100%) !important;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+  animation: gtaLowHpPulse 0.7s ease-in-out infinite;
+}
+@keyframes gtaLowHpPulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.48; }
+}
+.gta-bar-armor .gta-bar-fill {
+  background: linear-gradient(90deg, #0284C7 0%, #38BDF8 100%);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.52);
+}
+.gta-bar-stamina .gta-bar-fill {
+  background: linear-gradient(90deg, #EAB308 0%, #22D3EE 100%);
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.52);
+}
+.gta-bar-stamina .gta-bar-fill.is-exhausted {
+  background: linear-gradient(90deg, #EA580C 0%, #FACC15 100%);
+  opacity: 0.65;
+}
+
+/* Top-Right GTA Status Cluster: Bold Green Cash Counter ($000,000) + 5 Sleek SVG Stars */
+.gta-status-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  padding: 5px 10px 6px;
+  border-radius: 12px;
+  background: rgba(9, 11, 17, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+.gta-cash-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.gta-cash-counter {
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+  color: #4ADE80;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 2px 0 rgba(5, 16, 8, 0.92),
+    0 0 14px rgba(74, 222, 128, 0.42);
+}
+.gta-cash-delta {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.gta-cash-delta.is-gain { color: #86EFAC; }
+.gta-cash-delta.is-loss { color: #FCA5A5; }
+
+.gta-stars-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.gta-star-svg {
+  width: 17px;
+  height: 17px;
+  fill: rgba(255, 255, 255, 0.16);
+  stroke: rgba(9, 10, 15, 0.85);
+  stroke-width: 1.6;
+  transition: fill 0.16s ease, filter 0.16s ease, transform 0.16s ease;
+}
+.gta-star-svg.active {
+  fill: #F8FAFC;
+  filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.95));
+  transform: scale(1.06);
+}
+.gta-star-svg.active.siren-alt {
+  fill: #60A5FA;
+  filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.95));
+}
+/* Slow GTA Search-Mode Flashing when Player Breaks Line-of-Sight! */
+.gta-stars-row.is-searching .gta-star-svg.active {
+  fill: #FACC15;
+  filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.85));
+  animation: gtaStarSearchFlash 1.15s ease-in-out infinite;
+}
+@keyframes gtaStarSearchFlash {
+  0%, 100% { opacity: 1; transform: scale(1.06); }
+  50%      { opacity: 0.22; transform: scale(0.95); }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .gta-radar-dock {
+    padding: 5px 5px 4px !important;
+    border-radius: 16px !important;
+  }
+  .gta-vitals-dock {
+    margin-top: 4px;
+    padding: 3px 4px;
+    gap: 3px;
+  }
+  .gta-bar-wrap { height: 5px; }
+  .gta-status-cluster {
+    padding: 4px 8px;
+    max-width: min(162px, calc(50vw - 12px)) !important;
+    width: min(162px, calc(50vw - 12px)) !important;
+  }
+  .gta-cash-counter { font-size: 0.90rem; }
+  .gta-star-svg { width: 13px; height: 13px; }
+}
+
+/* =========================================================================
+   MOBILE TOUCH HUD ERGONOMICS, ZERO-OVERLAP & MULTI-TOUCH CAPTURE FIX
+   ========================================================================= */
+#mobile-controls,
+#mobile-controls * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+#mobile-controls button,
+#t-steer-pad,
+#t-steer-slider,
+#joy-base {
+  touch-action: none !important;
+}
+/* Keep SPRINT & LAND pills cleanly ABOVE the floating joystick capture zone */
+#joy-touch-zone { z-index: 29 !important; }
+#touch-foot-left,
+#touch-foot-right,
+#touch-drive-left,
+#touch-drive-right { z-index: 33 !important; }
+#touch-foot-left .touch-sprint-pill { position: relative; z-index: 35 !important; pointer-events: auto !important; }
+/* Let #t-steer-pad capture all slide-through touches cleanly without child-button flicker */
+#t-steer-pad .steer-btn { pointer-events: none !important; }
+
+/* Avoid duplicate 5 stars inside #wanted-pill since #gta-wanted-stars SVG stars sit directly above */
+#wanted-pill #wanted-stars-box { display: none !important; }
+
+@media (max-width: 900px), (pointer: coarse) {
+  /* 1. Sleek Compact Top-Left Identity Pill (Removes Duplicate HP/Armor/Cash on Mobile!) */
+  #hud-top-left {
+    top: calc(8px + var(--safe-top)) !important;
+    left: calc(8px + var(--safe-left)) !important;
+    width: min(162px, calc(50vw - 12px)) !important;
+    padding: 5px 7px !important;
+  }
+  #hud-top-left .vitals-row,
+  #hud-top-left #hud-cash-mobile,
+  #hud-top-left #hud-locals-row {
+    display: none !important;
+  }
+  #hud-top-left > .border-top {
+    margin-top: 3px !important;
+    padding-top: 3px !important;
+  }
+
+  /* 2. Circular Radar + Docked Health/Armor/Stamina Bars Cleanly Below Identity Pill (ZERO Overlap!) */
+  #hud-bottom-left {
+    top: calc(68px + var(--safe-top)) !important;
+    bottom: auto !important;
+    left: calc(8px + var(--safe-left)) !important;
+    width: auto !important;
+  }
+  #gta-radar-frame.radar-frame {
+    width: 78px !important;
+    height: 78px !important;
+  }
+  #radar-footer-meta {
+    font-size: 0.56rem !important;
+    padding: 0 2px !important;
+  }
+
+  /* 3. Driving Speedometer Anchored Cleanly Bottom-Center Between Left Steer & Right Pedals! */
+  body.driving-mode #hud-bottom-right {
+    top: auto !important;
+    right: auto !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    bottom: calc(14px + var(--safe-bottom)) !important;
+    align-items: center !important;
+    max-width: min(132px, 34vw) !important;
+    z-index: 31 !important;
+  }
+  body.driving-mode #speedometer-card {
+    text-align: center !important;
+    padding: 4px 8px !important;
+  }
+  body.driving-mode #speedometer-card > div:first-child,
+  body.driving-mode #speedometer-card > div:nth-child(2),
+  body.driving-mode .f1-telem-row {
+    justify-content: center !important;
+  }
+
+  /* 4. Comfortable Ergonomic Thumb Targets (On-Foot & Driving) */
+  #touch-foot-right {
+    right: calc(10px + var(--safe-right)) !important;
+    bottom: calc(14px + var(--safe-bottom)) !important;
+    max-width: 156px !important;
+    gap: 7px !important;
+  }
+  #touch-foot-right .t-btn {
+    width: 66px !important;
+    height: 52px !important;
+    font-size: 0.62rem !important;
+  }
+  #touch-foot-right .t-btn.active,
+  #touch-foot-right .t-btn.pressed {
+    transform: scale(0.92) !important;
+    box-shadow: 0 0 18px rgba(232, 93, 4, 0.72) !important;
+  }
+  #touch-foot-right .t-mini {
+    min-height: 32px !important;
+    padding: 0 8px !important;
+  }
+
+  /* 5. Clean Notification Stack Clearance Below Top-Right Cash + Stars */
+  .district-banner,
+  #toast-area.ktr-toast-stack,
+  .cheat-banner {
+    top: calc(196px + var(--safe-top)) !important;
+  }
+  body.area-banner-open #toast-area.ktr-toast-stack {
+    top: calc(224px + var(--safe-top)) !important;
+  }
+}
+
+/* Mobile Landscape (Wide & Short Screens <= 520px height): Zero Vertical Collisions! */
+@media (max-height: 520px) and (pointer: coarse) {
+  #hud-bottom-left {
+    top: calc(58px + var(--safe-top)) !important;
+    bottom: auto !important;
+  }
+  #gta-radar-frame.radar-frame {
+    width: 64px !important;
+    height: 64px !important;
+  }
+  #touch-foot-right .t-btn {
+    width: 56px !important;
+    height: 44px !important;
+  }
+  body.driving-mode #hud-bottom-right {
+    bottom: calc(10px + var(--safe-bottom)) !important;
   }
 }

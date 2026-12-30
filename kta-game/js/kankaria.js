@@ -161,13 +161,13 @@ window.KALUPUR = window.KALUPUR || {};
       landTex.wrapS = landTex.wrapT = THREE.RepeatWrapping;
       landTex.repeat.set(16, 16);
 
-      // Kankaria surround terrain is seamlessly unified with K.Map's holed East City ground (ZERO Z-fighting!)
+      // Exact Circular Lake Collar (R: 82..120m) Bridging the 164x164m Ground Cutout Corners with ZERO Overlap on Kalupur!
       const lakeParkRing = new THREE.Mesh(
-        new THREE.RingGeometry(PROM_R_OUT, 185, 56),
+        new THREE.RingGeometry(LAKE_R, 120, 56),
         new THREE.MeshStandardMaterial({ map: landTex, roughness: 0.92 })
       );
       lakeParkRing.rotation.x = -Math.PI / 2;
-      lakeParkRing.position.set(LAKE_CX, 0.03, LAKE_CZ);
+      lakeParkRing.position.set(LAKE_CX, 0.018, LAKE_CZ);
       lakeParkRing.receiveShadow = true;
       scene.add(lakeParkRing);
 

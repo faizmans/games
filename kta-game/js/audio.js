@@ -31,6 +31,53 @@ window.KALUPUR = window.KALUPUR || {};
     waveNode: null,
     waveGain: null,
 
+    _rainPcm: null,
+    _gunPcm: null,
+    _prewarmed: false,
+
+    // Precomputes procedural audio distortion curves & noise buffers safely BEFORE Web Audio unlock!
+    preloadSynthCaches() {
+      if (this._prewarmed) return true;
+      const samples = 256;
+      const curve = new Float32Array(samples);
+      for (let i = 0; i < samples; i++) {
+        const x = (i * 2) / samples - 1;
+        curve[i] = Math.tanh(x * 2.4);
+      }
+      this._shaperCurve = curve;
+      const rLen = 44100;
+      const rain = new Float32Array(rLen);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < rLen; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.950 * b2 + w * 0.048;
+        rain[i] = (b0 + b1 + b2 + w * 0.018) * 0.35;
+      }
+      this._rainPcm = rain;
+      const gun = new Float32Array(11025);
+      for (let i = 0; i < gun.length; i++) gun[i] = (Math.random() * 2 - 1) * Math.exp(-i / 2200);
+      this._gunPcm = gun;
+      this._prewarmed = true;
+      return true;
+    },
+
+    // Safely creates & unlocks Web Audio API inside a direct user click / tap gesture!
+    unlockOnUserGesture() {
+      try {
+        const c = this.ensure();
+        if (c && c.state === 'suspended') {
+          const res = c.resume();
+          if (res && typeof res.catch === 'function') res.catch(() => {});
+        }
+        return !!(c && c.state !== 'closed');
+      } catch (err) {
+        console.warn('[AudioFX] Web Audio unlock skipped:', err);
+        return false;
+      }
+    },
+
     init(savedMuted) {
       this.muted = !!savedMuted;
       if (this.masterGain && this.ctx) {

@@ -3,22 +3,24 @@ window.KALUPUR = window.KALUPUR || {};
 (function (K) {
   'use strict';
 
-  // Authentic Ahmedabad Vehicle Fleet (16 Road-Locked Autonomous Roaming Vehicles!)
+  // Authentic Ahmedabad Vehicle Fleet (AMTS Red Buses, Janmarg BRTS Blue/White Buses, Green/Yellow Autos, White Hatchbacks & Activa Scooters!)
   const FLEET_TEMPLATES = [
+    { type: 'BRTS Bus', color: 0x0284C7, speed: 10.5, mass: 3800, minRoadW: 15.0, preferBrts: true, hullCircles: [{ x: 0, z: 2.2, r: 1.25 }, { x: 0, z: 0, r: 1.25 }, { x: 0, z: -2.2, r: 1.25 }], driverSeat: [ -0.55, 1.35, 2.7 ] },
+    { type: 'BRTS Bus', color: 0x0284C7, speed: 10.2, mass: 3800, minRoadW: 15.0, preferBrts: true, hullCircles: [{ x: 0, z: 2.2, r: 1.25 }, { x: 0, z: 0, r: 1.25 }, { x: 0, z: -2.2, r: 1.25 }], driverSeat: [ -0.55, 1.35, 2.7 ] },
     { type: 'AMTS Bus', color: 0xDC2626, speed: 9.6, mass: 3600, minRoadW: 11.5, hullCircles: [{ x: 0, z: 2.1, r: 1.25 }, { x: 0, z: 0, r: 1.25 }, { x: 0, z: -2.1, r: 1.25 }], driverSeat: [ -0.55, 1.35, 2.6 ] },
     { type: 'AMTS Bus', color: 0xDC2626, speed: 9.2, mass: 3600, minRoadW: 11.5, hullCircles: [{ x: 0, z: 2.1, r: 1.25 }, { x: 0, z: 0, r: 1.25 }, { x: 0, z: -2.1, r: 1.25 }], driverSeat: [ -0.55, 1.35, 2.6 ] },
-    { type: 'Auto-Rickshaw', color: 0xEAB308, speed: 10.8, mass: 380, minRoadW: 8.5, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: [ 0, 0.44, 0.24 ] },
-    { type: 'Auto-Rickshaw', color: 0xEAB308, speed: 10.4, mass: 380, minRoadW: 8.5, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: [ 0, 0.44, 0.24 ] },
-    { type: 'Auto-Rickshaw', color: 0xFACC15, speed: 11.0, mass: 380, minRoadW: 8.5, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: [ 0, 0.44, 0.24 ] },
-    { type: 'Auto-Rickshaw', color: 0xEAB308, speed: 10.6, mass: 380, minRoadW: 8.5, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: [ 0, 0.44, 0.24 ] },
-    { type: 'Scooter', color: 0xF8FAFC, speed: 12.2, mass: 165, minRoadW: 8.0, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: [ 0, 0.72, -0.05 ] },
-    { type: 'Scooter', color: 0x0EA5E9, speed: 11.8, mass: 165, minRoadW: 8.0, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: [ 0, 0.72, -0.05 ] },
-    { type: 'Scooter', color: 0xD95D39, speed: 11.5, mass: 165, minRoadW: 8.0, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: [ 0, 0.72, -0.05 ] },
-    { type: 'Scooter', color: 0x94A3B8, speed: 11.9, mass: 165, minRoadW: 8.0, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: [ 0, 0.72, -0.05 ] },
-    { type: 'Sports Car', color: 0xF43F5E, speed: 13.6, mass: 1150, minRoadW: 9.5, hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }], driverSeat: [ -0.46, 0.56, -0.05 ] },
-    { type: 'Sports Car', color: 0x8B5CF6, speed: 12.8, mass: 1150, minRoadW: 9.5, hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }], driverSeat: [ -0.46, 0.56, -0.05 ] },
-    { type: 'Sports Car', color: 0x22D3EE, speed: 14.0, mass: 1150, minRoadW: 9.5, hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }], driverSeat: [ -0.46, 0.56, -0.05 ] },
-    { type: 'Sports Car', color: 0xE2E8F0, speed: 13.0, mass: 1150, minRoadW: 9.5, hullCircles: [{ x: 0, z: 1.35, r: 1.05 }, { x: 0, z: 0, r: 1.08 }, { x: 0, z: -1.35, r: 1.05 }], driverSeat: [ -0.46, 0.56, -0.05 ] },
+    { type: 'Auto-Rickshaw', color: 0x15803D, speed: 10.8, mass: 380, minRoadW: 6.5, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: [ 0, 0.44, 0.24 ] },
+    { type: 'Auto-Rickshaw', color: 0x166534, speed: 10.4, mass: 380, minRoadW: 6.5, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: [ 0, 0.44, 0.24 ] },
+    { type: 'Auto-Rickshaw', color: 0x15803D, speed: 11.0, mass: 380, minRoadW: 6.5, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: [ 0, 0.44, 0.24 ] },
+    { type: 'Auto-Rickshaw', color: 0x166534, speed: 10.6, mass: 380, minRoadW: 6.5, hullCircles: [{ x: 0, z: 0.85, r: 0.82 }, { x: 0, z: 0, r: 0.88 }, { x: 0, z: -0.85, r: 0.88 }], driverSeat: [ 0, 0.44, 0.24 ] },
+    { type: 'Scooter', color: 0xF8FAFC, speed: 12.2, mass: 165, minRoadW: 6.5, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: [ 0, 0.72, -0.05 ] },
+    { type: 'Scooter', color: 0xCBD5E1, speed: 11.8, mass: 165, minRoadW: 6.5, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: [ 0, 0.72, -0.05 ] },
+    { type: 'Scooter', color: 0x0EA5E9, speed: 11.5, mass: 165, minRoadW: 6.5, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: [ 0, 0.72, -0.05 ] },
+    { type: 'Scooter', color: 0x991B1B, speed: 11.9, mass: 165, minRoadW: 6.5, hullCircles: [{ x: 0, z: 0.48, r: 0.52 }, { x: 0, z: -0.48, r: 0.52 }], driverSeat: [ 0, 0.72, -0.05 ] },
+    { type: 'Hatchback', color: 0xF8FAFC, speed: 13.0, mass: 1020, minRoadW: 9.0, hullCircles: [{ x: 0, z: 1.25, r: 0.96 }, { x: 0, z: 0, r: 0.98 }, { x: 0, z: -1.25, r: 0.96 }], driverSeat: [ -0.44, 0.58, -0.05 ] },
+    { type: 'Hatchback', color: 0xFFFFFF, speed: 12.6, mass: 1020, minRoadW: 9.0, hullCircles: [{ x: 0, z: 1.25, r: 0.96 }, { x: 0, z: 0, r: 0.98 }, { x: 0, z: -1.25, r: 0.96 }], driverSeat: [ -0.44, 0.58, -0.05 ] },
+    { type: 'Hatchback', color: 0xE2E8F0, speed: 13.2, mass: 1020, minRoadW: 9.0, hullCircles: [{ x: 0, z: 1.25, r: 0.96 }, { x: 0, z: 0, r: 0.98 }, { x: 0, z: -1.25, r: 0.96 }], driverSeat: [ -0.44, 0.58, -0.05 ] },
+    { type: 'Hatchback', color: 0xF1F5F9, speed: 12.8, mass: 1020, minRoadW: 9.0, hullCircles: [{ x: 0, z: 1.25, r: 0.96 }, { x: 0, z: 0, r: 0.98 }, { x: 0, z: -1.25, r: 0.96 }], driverSeat: [ -0.44, 0.58, -0.05 ] },
     { type: 'Mini Tempo', color: 0x0F766E, speed: 10.0, mass: 950, minRoadW: 9.5, hullCircles: [{ x: 0, z: 1.25, r: 0.98 }, { x: 0, z: 0, r: 1.02 }, { x: 0, z: -1.25, r: 1.02 }], driverSeat: [ -0.42, 0.86, 0.95 ] },
     { type: 'Mini Tempo', color: 0x2563EB, speed: 9.8, mass: 950, minRoadW: 9.5, hullCircles: [{ x: 0, z: 1.25, r: 0.98 }, { x: 0, z: 0, r: 1.02 }, { x: 0, z: -1.25, r: 1.02 }], driverSeat: [ -0.42, 0.86, 0.95 ] }
   ];
@@ -75,15 +77,16 @@ window.KALUPUR = window.KALUPUR || {};
         driver.root.position.copy(dSeat);
         mesh.add(driver.root);
 
-        const isBus = tpl.type === 'AMTS Bus';
-        const isCar = tpl.type === 'Sports Car';
+        const isBrts = tpl.type === 'BRTS Bus';
+        const isBus = tpl.type === 'AMTS Bus' || isBrts;
+        const isCar = tpl.type === 'Sports Car' || tpl.type === 'Hatchback';
         const isRixa = tpl.type === 'Auto-Rickshaw';
         const isTempo = tpl.type === 'Mini Tempo';
 
         this.vehicles.push({
           ...tpl,
           driverSeat: dSeat,
-          label: isBus ? 'AMTS City Bus' : isCar ? 'Kalupur Street Coupe' : isRixa ? 'Amdavad Auto-Rickshaw' : isTempo ? 'City Cargo Tempo' : 'Street Scooter',
+          label: isBrts ? 'Janmarg BRTS AC Bus' : isBus ? 'AMTS Red City Bus' : tpl.type === 'Hatchback' ? 'GJ-01 White Hatchback' : isCar ? 'Kalupur Street Coupe' : isRixa ? 'Amdavad Green-Yellow Auto' : isTempo ? 'City Cargo Tempo' : 'Activa Street Scooter',
           isTraffic: true,
           mesh,
           driverRig: driver,
@@ -341,7 +344,13 @@ window.KALUPUR = window.KALUPUR || {};
           }
         }
         if (tv.brakeLights) {
-          tv.brakeLights.forEach((bl) => bl.material.color.setHex(blocked ? 0xFF2222 : 0x7F1D1D));
+          tv.brakeLights.forEach((bl) => bl.material.color.setHex(blocked ? 0xFF2A2A : 0x7F1D1D));
+        }
+        if (tv.mesh && tv.mesh.userData) {
+          const udT = tv.mesh.userData;
+          const sigB = Math.floor(performance.now() / 300) % 2 === 0;
+          if (udT.turnSignalsL) udT.turnSignalsL.forEach((s) => s.material.color.setHex((sigB && steerY > 0.16) ? 0xF59E0B : 0x78350F));
+          if (udT.turnSignalsR) udT.turnSignalsR.forEach((s) => s.material.color.setHex((sigB && steerY < -0.16) ? 0xF59E0B : 0x78350F));
         }
       }
     },

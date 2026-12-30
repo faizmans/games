@@ -6,6 +6,8 @@ window.KALUPUR = window.KALUPUR || {};
   const Combat = {
     health: 100,
     armor: 50,
+    stamina: 100,
+    staminaExhausted: false,
     activeGadget: 'fists', // 'fists' | 'bat'
     damageFlashAlpha: 0,
     hurtCooldown: 0,
@@ -39,6 +41,8 @@ window.KALUPUR = window.KALUPUR || {};
       this.scene = scene;
       this.health = (profile && typeof profile.health === 'number') ? Math.max(20, profile.health) : 100;
       this.armor = (profile && typeof profile.armor === 'number') ? profile.armor : 50;
+      this.stamina = 100;
+      this.staminaExhausted = false;
       this.activeGadget = 'fists';
       this.crackers = [];
       this.sparks = [];
@@ -96,6 +100,8 @@ window.KALUPUR = window.KALUPUR || {};
     heal(hpAdd, armorAdd) {
       this.health = Math.min(100, this.health + hpAdd);
       this.armor = Math.min(this.getMaxArmor(), this.armor + armorAdd);
+      this.stamina = 100;
+      this.staminaExhausted = false;
       K.AudioFX.heal();
     },
 
@@ -446,6 +452,9 @@ window.KALUPUR = window.KALUPUR || {};
       const isGlass = d.kind === 'glass';
       if (isGlass) K.AudioFX.glassShatter();
       else K.AudioFX.woodSmash();
+      if (K.PoliceSystem && K.PoliceSystem.reportCrime) {
+        K.PoliceSystem.reportCrime(1, 'property');
+      }
 
       const shardMat = isGlass
         ? new THREE.MeshStandardMaterial({ color: 0x7DD3FC, roughness: 0.1, metalness: 0.85, transparent: true, opacity: 0.8 })

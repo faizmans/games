@@ -9,18 +9,34 @@ window.KALUPUR = window.KALUPUR || {};
     const rimMat = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.78, roughness: 0.26 });
     const hlMat = new THREE.MeshBasicMaterial({ color: 0xFEF9C3 });
     const blMat = new THREE.MeshBasicMaterial({ color: 0x7F1D1D });
-    const beamMat = new THREE.MeshBasicMaterial({ color: 0xFEF9C3, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
-    const wheels = [], frontWheelPivots = [], headlights = [], brakeLights = [], lightBeams = [];
+    const beamTex = (K.Sprites25D && K.Sprites25D.createHeadlightConeTexture) ? K.Sprites25D.createHeadlightConeTexture() : null;
+    const beamMat = K.Perf
+      ? K.Perf.getMat('vehLedBeamCone', () => new THREE.MeshBasicMaterial({ map: beamTex, color: 0xFFFBEB, transparent: true, opacity: 0.56, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }))
+      : new THREE.MeshBasicMaterial({ map: beamTex, color: 0xFFFBEB, transparent: true, opacity: 0.56, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const wheels = [], frontWheelPivots = [], headlights = [], brakeLights = [], lightBeams = [], turnSignalsL = [], turnSignalsR = [];
+    const amberOffMat = new THREE.MeshBasicMaterial({ color: 0x78350F });
 
     const caliperMat = K.Perf ? K.Perf.getMat('vehCaliper', () => new THREE.MeshBasicMaterial({ color: 0xDC2626 })) : new THREE.MeshBasicMaterial({ color: 0xDC2626 });
     const hubMat = K.Perf ? K.Perf.getMat('vehHubDark', () => new THREE.MeshStandardMaterial({ color: 0x18181B, metalness: 0.72, roughness: 0.35 })) : new THREE.MeshStandardMaterial({ color: 0x18181B, metalness: 0.72, roughness: 0.35 });
-    const shadowMat = K.Perf ? K.Perf.getMat('vehContactShadow', () => new THREE.MeshBasicMaterial({ color: 0x05070B, transparent: true, opacity: 0.42, depthWrite: false })) : new THREE.MeshBasicMaterial({ color: 0x05070B, transparent: true, opacity: 0.42, depthWrite: false });
+    const softShadowTex = (K.Sprites25D && K.Sprites25D.createSoftDropShadowTexture) ? K.Sprites25D.createSoftDropShadowTexture() : null;
+    const shadowMat = K.Perf
+      ? K.Perf.getMat('vehSoftDropShadow', () => new THREE.MeshBasicMaterial({ map: softShadowTex, color: 0xFFFFFF, transparent: true, opacity: 0.78, depthWrite: false }))
+      : new THREE.MeshBasicMaterial({ map: softShadowTex, color: 0xFFFFFF, transparent: true, opacity: 0.78, depthWrite: false });
 
     function addContactShadow(sw, sl) {
-      const sh = new THREE.Mesh(new THREE.PlaneGeometry(sw, sl), shadowMat);
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(sw * 1.24, sl * 1.18), shadowMat);
       sh.rotation.x = -Math.PI / 2;
-      sh.position.set(0, 0.015, 0);
+      sh.position.set(0, 0.018, 0);
       g.add(sh);
+    }
+
+    function addTurnSignals(xOff, yPos, zFront, zRear) {
+      [[-xOff, turnSignalsL], [xOff, turnSignalsR]].forEach(([tx, arr]) => {
+        const fSig = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.08), amberOffMat.clone());
+        fSig.position.set(tx, yPos, zFront); g.add(fSig); arr.push(fSig);
+        const rSig = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.08), amberOffMat.clone());
+        rSig.position.set(tx, yPos, zRear); g.add(rSig); arr.push(rSig);
+      });
     }
 
     function buildWheel(r, w) {
@@ -169,6 +185,79 @@ window.KALUPUR = window.KALUPUR || {};
         bl.position.set(hx, 0.66, -1.88); g.add(bl); brakeLights.push(bl);
       });
       addGroundBeam(1.8, 2.8);
+    } else if (type === 'BRTS Bus') {
+      // Authentic Ahmedabad JANMARG BRTS Low-Floor Blue & White AC City Bus!
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.24, metalness: 0.28, envMapIntensity: 1.25 });
+      const brtsBlue = new THREE.MeshStandardMaterial({ color: 0x0284C7, roughness: 0.26, metalness: 0.42, envMapIntensity: 1.35 });
+      const brtsOrange = new THREE.MeshStandardMaterial({ color: 0xEA580C, roughness: 0.30, metalness: 0.35 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x0B1220, roughness: 0.08, metalness: 0.90 });
+
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(2.38, 1.15, 7.2), brtsBlue);
+      lower.position.y = 0.96; lower.castShadow = true; g.add(lower);
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(2.36, 1.28, 7.12), whiteMat);
+      upper.position.y = 2.16; upper.castShadow = true; g.add(upper);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.40, 0.22, 7.16), brtsOrange);
+      stripe.position.y = 1.52; g.add(stripe);
+      const winBand = new THREE.Mesh(new THREE.BoxGeometry(2.40, 0.78, 6.2), glassMat);
+      winBand.position.y = 2.24; g.add(winBand);
+      const acPod = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.28, 2.8), whiteMat);
+      acPod.position.set(0, 2.94, 0.1); g.add(acPod);
+
+      const ledDest = K.Textures.createShopBoard('JANMARG BRTS · 101', 'કાલુપુર ↔ આશ્રમ રોડ ↔ ઇસ્કોન', '#090D16', '#38BDF8', 1.9, 0.42);
+      ledDest.position.set(0, 2.66, 3.60); g.add(ledDest);
+      const sideSignR = K.Textures.createShopBoard('JANMARG · AHMEDABAD BRTS', 'જનમાર્ગ · GJ-01 BV 2026', '#0C4A6E', '#FACC15', 4.6, 0.68);
+      sideSignR.position.set(1.21, 1.02, 0); sideSignR.rotation.y = Math.PI / 2; g.add(sideSignR);
+      const sideSignL = sideSignR.clone(); sideSignL.position.x = -1.21; sideSignL.rotation.y = -Math.PI / 2; g.add(sideSignL);
+
+      [[-1.16, 2.2, true], [1.16, 2.2, true], [-1.16, -2.2, false], [1.16, -2.2, false]].forEach((wp) => {
+        const pivot = new THREE.Group(); pivot.position.set(wp[0], 0.44, wp[1]);
+        const wm = buildWheel(0.44, 0.32); pivot.add(wm); g.add(pivot);
+        wheels.push(wm); if (wp[2]) frontWheelPivots.push(pivot);
+      });
+      [-0.80, 0.80].forEach((hx) => {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.08), hlMat.clone());
+        hl.position.set(hx, 0.82, 3.62); g.add(hl); headlights.push(hl);
+        const bl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.08), blMat.clone());
+        bl.position.set(hx, 0.92, -3.62); g.add(bl); brakeLights.push(bl);
+      });
+      addContactShadow(2.55, 7.35);
+      addGroundBeam(3.6, 3.6);
+    } else if (type === 'Hatchback') {
+      // Authentic Compact White/Silver Indian Hatchback (Swift / WagonR GJ-01 Street Car!)
+      const paint = new THREE.MeshStandardMaterial({ color: colorHex || 0xF1F5F9, roughness: 0.18, metalness: 0.52, envMapIntensity: 1.35 });
+      const glass = new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.10, metalness: 0.88 });
+      const bumperMat = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.65 });
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.54, 3.68), paint);
+      lower.position.set(0, 0.56, 0); lower.castShadow = true; g.add(lower);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.62, 2.05), paint);
+      cabin.position.set(0, 1.12, -0.26); cabin.castShadow = true; g.add(cabin);
+      const winBand = new THREE.Mesh(new THREE.BoxGeometry(1.60, 0.44, 1.86), glass);
+      winBand.position.set(0, 1.14, -0.24); g.add(winBand);
+      const grill = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.24, 0.08), bumperMat);
+      grill.position.set(0, 0.48, 1.85); g.add(grill);
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.12), new THREE.MeshBasicMaterial({ map: K.Textures.createLicensePlate('GJ-01 KH 4821', false) }));
+      plate.position.set(0, 0.42, -1.86); plate.rotation.y = Math.PI; g.add(plate);
+      [[-0.86, 1.16, true], [0.86, 1.16, true], [-0.86, -1.16, false], [0.86, -1.16, false]].forEach((wp) => {
+        const pivot = new THREE.Group(); pivot.position.set(wp[0], 0.30, wp[1]);
+        const wm = buildWheel(0.30, 0.22); pivot.add(wm); g.add(pivot);
+        wheels.push(wm); if (wp[2]) frontWheelPivots.push(pivot);
+      });
+      // Side-View Mirrors + Glass Sunroof + Amber Turn Signals on Hatchback!
+      [-0.94, 0.94].forEach((mx) => {
+        const mir = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.12), paint);
+        mir.position.set(mx, 0.96, 0.52); g.add(mir);
+      });
+      const sunroof = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.03, 0.62), glass);
+      sunroof.position.set(0, 1.44, -0.18); g.add(sunroof);
+      [-0.62, 0.62].forEach((hx) => {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.08), hlMat.clone());
+        hl.position.set(hx, 0.62, 1.85); g.add(hl); headlights.push(hl);
+        const bl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.08), blMat.clone());
+        bl.position.set(hx, 0.68, -1.85); g.add(bl); brakeLights.push(bl);
+      });
+      addTurnSignals(0.78, 0.62, 1.85, -1.85);
+      addContactShadow(1.92, 3.85);
+      addGroundBeam(1.85, 2.8);
     } else if (type === 'AMTS Bus') {
       const redMat = new THREE.MeshStandardMaterial({ color: 0xDC2626, roughness: 0.35, metalness: 0.35 });
       const creamMat = new THREE.MeshStandardMaterial({ color: 0xFEF3C7, roughness: 0.4 });
@@ -195,6 +284,9 @@ window.KALUPUR = window.KALUPUR || {};
         const bl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.08), blMat.clone());
         bl.position.set(hx, 0.86, -3.42); g.add(bl); brakeLights.push(bl);
       });
+      addTurnSignals(1.02, 0.86, 3.42, -3.42);
+      addContactShadow(2.50, 7.0);
+      addGroundBeam(3.45, 3.5);
     } else {
       const paint = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.14, metalness: 0.74, envMapIntensity: 1.35 });
       const glass = new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.12, metalness: 0.88 });
@@ -232,11 +324,116 @@ window.KALUPUR = window.KALUPUR || {};
         const bl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.08), blMat.clone());
         bl.position.set(hx, 0.66, -1.98); g.add(bl); brakeLights.push(bl);
       });
+      const sRoof = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.03, 0.68), glass);
+      sRoof.position.set(0, 1.35, -0.14); g.add(sRoof);
+      addTurnSignals(0.84, 0.64, 1.98, -1.98);
       addContactShadow(2.12, 4.25);
       addGroundBeam(2.0, 3.2);
     }
 
-    g.userData = { wheels, frontWheelPivots, headlights, brakeLights, lightBeams };
+    g.userData = { wheels, frontWheelPivots, headlights, brakeLights, lightBeams, turnSignalsL, turnSignalsR };
+    return g;
+  }
+
+  // Official GJ-01 Gujarat Police Patrol Jeep (White Bolero/Scorpio PCR with Blue & Red Stripes!)
+  function buildGujaratPoliceJeepMesh() {
+    const g = new THREE.Group();
+    const whiteBody = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.20, metalness: 0.32, envMapIntensity: 1.3 });
+    const blueStripe = new THREE.MeshStandardMaterial({ color: 0x1D4ED8, roughness: 0.30, metalness: 0.45 });
+    const redStripe = new THREE.MeshStandardMaterial({ color: 0xDC2626, roughness: 0.30, metalness: 0.40 });
+    const darkTrim = new THREE.MeshStandardMaterial({ color: 0x18181B, roughness: 0.62 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x090D16, roughness: 0.10, metalness: 0.90 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.20, metalness: 0.88 });
+    const tireMat = K.Perf ? K.Perf.getMat('gpTire', () => new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.85 })) : new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.85 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.80, roughness: 0.25 });
+
+    const wheels = [], frontWheelPivots = [], headlights = [], brakeLights = [], lightBeams = [];
+
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.72, 4.35), whiteBody);
+    lower.position.set(0, 0.72, 0); lower.castShadow = true; g.add(lower);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.74, 2.78), whiteBody);
+    cabin.position.set(0, 1.42, -0.35); cabin.castShadow = true; g.add(cabin);
+    const winBand = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.50, 2.52), glassMat);
+    winBand.position.set(0, 1.44, -0.32); g.add(winBand);
+
+    // Signature Gujarat Police Blue + Red Side Livery Stripes
+    const bStr = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.14, 4.18), blueStripe);
+    bStr.position.set(0, 0.82, 0); g.add(bStr);
+    const rStr = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.08, 4.18), redStripe);
+    rStr.position.set(0, 0.69, 0); g.add(rStr);
+
+    // Heavy Front Steel Bullbar & Rear Tailgate Mounted Spare Wheel
+    const bull = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.52, 0.18), chromeMat);
+    bull.position.set(0, 0.68, 2.24); g.add(bull);
+    const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 14), tireMat);
+    spare.rotation.x = Math.PI / 2; spare.position.set(0, 0.96, -2.26); g.add(spare);
+
+    // Official GUJARAT POLICE · GJ-01 Side & Front Signage + Number Plate
+    const sideL = K.Textures.createShopBoard('GUJARAT POLICE · PCR', 'ગુજરાત પોલીસ · DIAL 100 · GJ-01', '#0F172A', '#38BDF8', 2.4, 0.42);
+    sideL.position.set(-1.04, 0.84, -0.15); sideL.rotation.y = -Math.PI / 2; g.add(sideL);
+    const sideR = sideL.clone(); sideR.position.x = 1.04; sideR.rotation.y = Math.PI / 2; g.add(sideR);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.14), new THREE.MeshBasicMaterial({ map: K.Textures.createLicensePlate('GJ-01 GA 0100', false) }));
+    plate.position.set(0, 0.46, 2.20); g.add(plate);
+
+    // Rooftop Red & Blue Siren Beacon Light Bar
+    const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.08, 0.26), darkTrim);
+    barBase.position.set(0, 1.84, -0.05); g.add(barBase);
+    const redBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.22), new THREE.MeshBasicMaterial({ color: 0xEF4444 }));
+    redBeacon.position.set(-0.34, 1.92, -0.05);
+    const blueBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.22), new THREE.MeshBasicMaterial({ color: 0x3B82F6 }));
+    blueBeacon.position.set(0.34, 1.92, -0.05);
+    g.add(redBeacon, blueBeacon);
+
+    const redHalo = K.Textures.createGlowSprite('#EF4444');
+    redHalo.scale.set(3.5, 3.5, 1); redHalo.position.set(-0.38, 2.06, -0.05);
+    const blueHalo = K.Textures.createGlowSprite('#3B82F6');
+    blueHalo.scale.set(3.5, 3.5, 1); blueHalo.position.set(0.38, 2.06, -0.05);
+    g.add(redHalo, blueHalo);
+
+    [[-0.98, 1.44, true], [0.98, 1.44, true], [-0.98, -1.42, false], [0.98, -1.42, false]].forEach(([wx, wz, isF]) => {
+      const piv = new THREE.Group(); piv.position.set(wx, 0.38, wz);
+      const wg = new THREE.Group();
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.28, 14), tireMat);
+      tire.rotation.z = Math.PI / 2; tire.castShadow = true;
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.30, 10), rimMat);
+      rim.rotation.z = Math.PI / 2;
+      wg.add(tire, rim); piv.add(wg); g.add(piv); wheels.push(wg);
+      if (isF) frontWheelPivots.push(piv);
+    });
+    [-0.70, 0.70].forEach((hx) => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.18, 0.08), new THREE.MeshBasicMaterial({ color: 0xFEF9C3 }));
+      hl.position.set(hx, 0.84, 2.19); g.add(hl); headlights.push(hl);
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.08), new THREE.MeshBasicMaterial({ color: 0x7F1D1D }));
+      bl.position.set(hx, 0.86, -2.19); g.add(bl); brakeLights.push(bl);
+    });
+
+    // Side Mirrors, Soft Blurred Drop Shadow, Warm LED Headlight Cone & Blinking Amber Turn Signals on GJ-01 Police Jeep!
+    [-1.06, 1.06].forEach((mx) => {
+      const mir = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.12), darkTrim);
+      mir.position.set(mx, 1.36, 0.72); g.add(mir);
+    });
+    const turnSignalsL = [], turnSignalsR = [];
+    const ambOff = new THREE.MeshBasicMaterial({ color: 0x78350F });
+    [[-0.88, turnSignalsL], [0.88, turnSignalsR]].forEach(([tx, arr]) => {
+      const fS = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.08), ambOff.clone());
+      fS.position.set(tx, 0.84, 2.19); g.add(fS); arr.push(fS);
+      const rS = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.08), ambOff.clone());
+      rS.position.set(tx, 0.86, -2.19); g.add(rS); arr.push(rS);
+    });
+    const shTex = (K.Sprites25D && K.Sprites25D.createSoftDropShadowTexture) ? K.Sprites25D.createSoftDropShadowTexture() : null;
+    const shM = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.65, 5.15),
+      new THREE.MeshBasicMaterial({ map: shTex, color: 0xFFFFFF, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    shM.rotation.x = -Math.PI / 2; shM.position.y = 0.018; g.add(shM);
+    const coneTex = (K.Sprites25D && K.Sprites25D.createHeadlightConeTexture) ? K.Sprites25D.createHeadlightConeTexture() : null;
+    const cone = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 9.6),
+      new THREE.MeshBasicMaterial({ map: coneTex, color: 0xFFFBEB, transparent: true, opacity: 0.56, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+    );
+    cone.rotation.x = -Math.PI / 2; cone.position.set(0, 0.145, 7.0); cone.visible = false; g.add(cone); lightBeams.push(cone);
+
+    g.userData = { wheels, frontWheelPivots, headlights, brakeLights, lightBeams, turnSignalsL, turnSignalsR, redBeacon, blueBeacon, redHalo, blueHalo };
     return g;
   }
 
@@ -2144,6 +2341,7 @@ window.KALUPUR = window.KALUPUR || {};
     buildAuthenticRixaMesh,
     buildKtrTurboRixaMesh,
     buildPoliceInterceptorMesh,
+    buildGujaratPoliceJeepMesh,
     buildPoliceChopperMesh,
     buildMilitaryTruckMesh,
     buildExpressTrainMesh,

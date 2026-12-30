@@ -23,7 +23,13 @@ window.KALUPUR = window.KALUPUR || {};
       tex.wrapS = THREE.ClampToEdgeWrapping;
       tex.wrapT = THREE.ClampToEdgeWrapping;
     } else {
-      tex.anisotropy = K.IS_MOBILE ? 4 : 8;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      const maxAniso = (K.Perf && K.Perf.renderer && K.Perf.renderer.capabilities && K.Perf.renderer.capabilities.getMaxAnisotropy)
+        ? K.Perf.renderer.capabilities.getMaxAnisotropy()
+        : (K.IS_MOBILE ? 8 : 16);
+      tex.anisotropy = Math.min(maxAniso, K.IS_MOBILE ? 8 : 16);
     }
     if (cacheKey) { tex._ktrShared = true; TEX_CACHE[cacheKey] = tex; }
     return tex;
@@ -65,6 +71,43 @@ window.KALUPUR = window.KALUPUR || {};
   }
 
   // Photorealistic Old City Ahmedabad Architectural Facade (Plaster grain, cornices, recessed sky-lit glass & shutters)
+  // Brick-and-Wood Authentic Ahmedabad Pol Haveli Facade Texture
+  function createPolHaveliTexture(brickHex = '#7C4330', woodHex = '#4A2811') {
+    const key = `pol_haveli_v70:${brickHex}|${woodHex}`;
+    return makeCanvasTexture(512, 512, (ctx, W, H) => {
+      ctx.fillStyle = brickHex; ctx.fillRect(0, 0, W, H);
+      // Exposed heritage terracotta brick courses
+      for (let y = 0; y < H - 110; y += 16) {
+        const off = (Math.floor(y / 16) % 2) * 18;
+        ctx.fillStyle = 'rgba(28, 12, 6, 0.28)'; ctx.fillRect(0, y, W, 2);
+        for (let x = off; x < W; x += 36) ctx.fillRect(x, y, 2, 16);
+      }
+      // Horizontal carved teak timber tie-beams & cornice bands
+      for (let y = 78; y < H - 100; y += 84) {
+        ctx.fillStyle = woodHex; ctx.fillRect(0, y, W, 14);
+        ctx.fillStyle = 'rgba(255, 224, 178, 0.16)'; ctx.fillRect(0, y, W, 2);
+      }
+      // Traditional arched Pol shuttered windows with warm amber indoor glow
+      for (let y = 16; y < H - 125; y += 84) {
+        for (let x = 28; x < W - 44; x += 92) {
+          ctx.fillStyle = woodHex; ctx.fillRect(x - 6, y - 4, 56, 56);
+          const lit = ((x * 5 + y * 3) % 7) > 2;
+          ctx.fillStyle = lit ? '#F59E0B' : '#1E293B';
+          ctx.fillRect(x + 2, y + 4, 40, 42);
+          ctx.fillStyle = woodHex;
+          ctx.fillRect(x + 20, y + 4, 4, 42);
+          ctx.fillRect(x + 2, y + 23, 40, 4);
+        }
+      }
+      // Ground-floor wooden Pol otla & carved doorway shutters
+      ctx.fillStyle = '#2A1D17'; ctx.fillRect(0, H - 110, W, 110);
+      for (let x = 22; x < W - 40; x += 118) {
+        ctx.fillStyle = woodHex; ctx.fillRect(x, H - 98, 92, 92);
+        ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 2; ctx.strokeRect(x + 4, H - 94, 84, 84);
+      }
+    }, key);
+  }
+
   function createOldCityBuildingTexture(wallHex, shutterHex, winHex) {
     const key = `bldg_v33:${wallHex}|${shutterHex}|${winHex}`;
     return makeCanvasTexture(512, 512, (ctx, W, H) => {
@@ -75,9 +118,14 @@ window.KALUPUR = window.KALUPUR || {};
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      for (let i = 0; i < 1600; i++) {
-        ctx.fillStyle = (i % 3 === 0) ? 'rgba(255,255,255,0.028)' : 'rgba(0,0,0,0.045)';
-        ctx.fillRect((i * 79) % W, (i * 113) % H, 6, 3);
+      // Smooth weathered stucco plaster washes (zero blocky pixel rectangles!)
+      for (let i = 0; i < 220; i++) {
+        const px = (i * 83) % W, py = (i * 137) % H, r = 10 + (i % 24);
+        const rg = ctx.createRadialGradient(px, py, 1, px, py, r);
+        rg.addColorStop(0, i % 2 === 0 ? 'rgba(255,248,238,0.032)' : 'rgba(18,14,10,0.042)');
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
       }
       for (let sx = 18; sx < W; sx += 58) {
         ctx.fillStyle = 'rgba(0,0,0,0.06)';
@@ -185,13 +233,61 @@ window.KALUPUR = window.KALUPUR || {};
     }, key);
   }
 
-  // Realistic AAA Multi-Tier Indian Urban Asphalt (Arterial 4-Lane, City 2-Lane, Bazaar Lane, Roundabout)
+  // Realistic AAA Multi-Tier Ahmedabad Urban Asphalt (Janmarg BRTS Red Corridor, Arterial, City, Brick Pol Lane!)
   function createAsphaltTexture(style = 'city') {
-    const cacheKey = `asphalt_v17_${style}`;
+    const cacheKey = `asphalt_v70_${style}`;
     const baseTex = makeCanvasTexture(512, 512, (ctx, W, H) => {
+      if (style === 'pol_lane') {
+        // Authentic Narrow Old-City Ahmedabad Stone/Brick Paved Pol Lane with Side Drainage Gutters!
+        ctx.fillStyle = '#4B433C';
+        ctx.fillRect(0, 0, W, H);
+        for (let row = 0; row < 16; row++) {
+          const y = row * 32;
+          const off = (row % 2) * 32;
+          for (let x = -32 + off; x < W; x += 64) {
+            const shade = ((row * 13 + x) % 5) - 2;
+            ctx.fillStyle = shade > 0 ? '#5A5047' : shade < 0 ? '#3E3832' : '#4E463F';
+            ctx.fillRect(x + 2, y + 2, 60, 28);
+          }
+        }
+        // Dark weathered roadside stone gutter channels
+        ctx.fillStyle = 'rgba(20, 18, 16, 0.45)';
+        ctx.fillRect(0, 0, 26, H);
+        ctx.fillRect(W - 26, 0, 26, H);
+        return;
+      }
+
       // Rich dark charcoal weathered bitumen base
       ctx.fillStyle = style === 'lane' ? '#25262B' : '#1B1E25';
       ctx.fillRect(0, 0, W, H);
+
+      // Authentic Ahmedabad Janmarg BRTS Central Red-Asphalt Bus Corridor!
+      if (style === 'brts') {
+        const brtsX = Math.round(W * 0.34);
+        const brtsW = Math.round(W * 0.32);
+        ctx.fillStyle = '#7E2525';
+        ctx.fillRect(brtsX, 0, brtsW, H);
+        // Subtle bus tire wear tracks inside red BRTS corridor
+        ctx.fillStyle = 'rgba(42, 10, 10, 0.34)';
+        ctx.fillRect(brtsX + 26, 0, 24, H);
+        ctx.fillRect(brtsX + brtsW - 50, 0, 24, H);
+        // Crisp white solid BRTS corridor separator lines
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillRect(brtsX - 5, 0, 6, H);
+        ctx.fillRect(brtsX + brtsW - 1, 0, 6, H);
+        // Dashed yellow central BRTS lane divider
+        ctx.fillStyle = '#FACC15';
+        for (let dy = 12; dy < H; dy += 64) ctx.fillRect(W / 2 - 2, dy, 4, 34);
+        // Painted "BRTS" & "JANMARG" road stencils inside red lane!
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 248, 235, 0.78)';
+        ctx.font = 'bold 30px "Space Grotesk", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('BRTS', W / 2, H * 0.28);
+        ctx.font = 'bold 20px "JetBrains Mono", monospace';
+        ctx.fillText('JANMARG', W / 2, H * 0.74);
+        ctx.restore();
+      }
 
       // Subtle roadside gutter dust / sandy edge gradient (authentic Ahmedabad street edges!)
       const gutL = ctx.createLinearGradient(0, 0, 52, 0);
@@ -205,7 +301,9 @@ window.KALUPUR = window.KALUPUR || {};
 
       // Polished dark rubber tire-wear tracks per lane
       ctx.fillStyle = 'rgba(8, 10, 14, 0.34)';
-      if (style === 'arterial') {
+      if (style === 'brts') {
+        [52, 104, W - 104, W - 52].forEach((tx) => ctx.fillRect(tx - 10, 0, 20, H));
+      } else if (style === 'arterial') {
         [68, 118, 174, 214, W - 214, W - 174, W - 118, W - 68].forEach((tx) => {
           ctx.fillRect(tx - 11, 0, 22, H);
         });
@@ -215,16 +313,18 @@ window.KALUPUR = window.KALUPUR || {};
         });
       }
 
-      // Coarse stone aggregate micro-grain + subtle mineral flecks
-      for (let i = 0; i < 6200; i++) {
-        const v = 22 + ((i * 23) % 34);
-        ctx.fillStyle = `rgb(${v},${v + 1},${v + 3})`;
-        ctx.fillRect((i * 137) % W, (i * 263) % H, 2, 2);
+      // Smooth blended bitumen aggregate & organic tonal variation (zero pixelated squares!)
+      for (let i = 0; i < 180; i++) {
+        const px = (i * 97) % W, py = (i * 173) % H, r = 14 + (i % 28);
+        const rg = ctx.createRadialGradient(px, py, 2, px, py, r);
+        rg.addColorStop(0, i % 2 === 0 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.055)');
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
       }
-      // Subtle sunlit quartz aggregate highlights
-      ctx.fillStyle = 'rgba(203, 213, 225, 0.08)';
-      for (let i = 0; i < 900; i++) {
-        ctx.fillRect((i * 199) % W, (i * 311) % H, 2, 2);
+      for (let i = 0; i < 3800; i++) {
+        const v = 24 + ((i * 23) % 28);
+        ctx.fillStyle = `rgba(${v},${v + 1},${v + 3},0.48)`;
+        ctx.fillRect((i * 137) % W, (i * 263) % H, 1.2, 1.2);
       }
 
       // Subtle repaired bitumen tar crack lines & patched asphalt rectangles
@@ -629,11 +729,18 @@ window.KALUPUR = window.KALUPUR || {};
       ctx.fillStyle = style === 'arterial' ? '#13161E' : '#181C25';
       ctx.fillRect(0, 0, W, H);
 
-      // Subtle micro-aggregate asphalt grain (clean UAE superhighway sheen)
-      for (let i = 0; i < 3600; i++) {
+      // Ultra-smooth satin Emirati tarmac gradient & micro-aggregate
+      for (let i = 0; i < 140; i++) {
+        const px = (i * 89) % W, py = (i * 163) % H, r = 16 + (i % 30);
+        const rg = ctx.createRadialGradient(px, py, 2, px, py, r);
+        rg.addColorStop(0, i % 2 === 0 ? 'rgba(255,255,255,0.022)' : 'rgba(0,0,0,0.048)');
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+      }
+      for (let i = 0; i < 2400; i++) {
         const x = (i * 97) % W, y = (i * 151) % H;
-        ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.09)';
-        ctx.fillRect(x, y, 2, 2);
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.024)' : 'rgba(0,0,0,0.06)';
+        ctx.fillRect(x, y, 1.1, 1.1);
       }
 
       // Authentic UAE Red-and-White Painted Road Curbs along both outer edges!
@@ -692,17 +799,271 @@ window.KALUPUR = window.KALUPUR || {};
     }, 'dxb_junction_v56');
   }
 
+  // =========================================================================
+  // AAA SMOOTH PROCEDURAL PBR ROUGHNESS & BUMP MAPS (ZERO PIXELATION!)
+  // =========================================================================
+  function makeDataMap(w, h, drawFn, cacheKey) {
+    if (cacheKey && TEX_CACHE[cacheKey]) return TEX_CACHE[cacheKey];
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    drawFn(ctx, w, h);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.LinearEncoding;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    const maxAniso = (K.Perf && K.Perf.renderer && K.Perf.renderer.capabilities && K.Perf.renderer.capabilities.getMaxAnisotropy)
+      ? K.Perf.renderer.capabilities.getMaxAnisotropy() : (K.IS_MOBILE ? 8 : 16);
+    tex.anisotropy = Math.min(maxAniso, K.IS_MOBILE ? 8 : 16);
+    if (cacheKey) { tex._ktrShared = true; TEX_CACHE[cacheKey] = tex; }
+    return tex;
+  }
+
+  function createAsphaltPBRMaps(style = 'city') {
+    const rKey = `pbr_asp_r_${style}`;
+    const bKey = `pbr_asp_b_${style}`;
+    const roughnessMap = makeDataMap(512, 512, (ctx, W, H) => {
+      // Base matte bitumen roughness ~0.78 (gray 198)
+      ctx.fillStyle = 'rgb(198,198,198)';
+      ctx.fillRect(0, 0, W, H);
+      // Polished tire tracks (smoother roughness ~0.46)
+      const tracks = style === 'arterial' ? [82, 174, W - 174, W - 82] : [115, 172, W - 172, W - 115];
+      tracks.forEach((tx) => {
+        const g = ctx.createLinearGradient(tx - 24, 0, tx + 24, 0);
+        g.addColorStop(0, 'rgba(115,115,115,0)');
+        g.addColorStop(0.5, 'rgba(110,110,110,0.72)');
+        g.addColorStop(1, 'rgba(115,115,115,0)');
+        ctx.fillStyle = g; ctx.fillRect(tx - 24, 0, 48, H);
+      });
+      // Smooth organic damp puddle pockets (glossy dark roughness ~0.12)
+      for (let i = 0; i < 18; i++) {
+        const px = ((i * 113 + 47) % (W - 60)) + 30;
+        const py = ((i * 179 + 31) % (H - 60)) + 30;
+        const r = 28 + (i % 4) * 18;
+        const pg = ctx.createRadialGradient(px, py, 3, px, py, r);
+        pg.addColorStop(0, 'rgba(24,24,24,0.88)');
+        pg.addColorStop(0.55, 'rgba(55,55,55,0.52)');
+        pg.addColorStop(1, 'rgba(198,198,198,0)');
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+      }
+    }, rKey);
+
+    const bumpMap = makeDataMap(256, 256, (ctx, W, H) => {
+      ctx.fillStyle = 'rgb(128,128,128)';
+      ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 240; i++) {
+        const px = (i * 73) % W, py = (i * 131) % H, r = 6 + (i % 14);
+        const bg = ctx.createRadialGradient(px, py, 1, px, py, r);
+        bg.addColorStop(0, i % 2 === 0 ? 'rgba(165,165,165,0.22)' : 'rgba(90,90,90,0.22)');
+        bg.addColorStop(1, 'rgba(128,128,128,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+      }
+    }, bKey);
+
+    return { roughnessMap, bumpMap };
+  }
+
+  function createBuildingPBRMaps() {
+    const roughnessMap = makeDataMap(512, 512, (ctx, W, H) => {
+      // Matte lime-plaster wall = roughness 0.88 (224)
+      ctx.fillStyle = 'rgb(224,224,224)';
+      ctx.fillRect(0, 0, W, H);
+      // Mirror-smooth recessed glass windows = roughness 0.10 (26) matching createOldCityBuildingTexture!
+      for (let y = 18; y < H - 135; y += 78) {
+        for (let x = 24; x < W - 36; x += 82) {
+          ctx.fillStyle = 'rgb(24,24,24)';
+          ctx.fillRect(x, y, 48, 42);
+        }
+      }
+      // Ground-floor corrugated metal shop shutters = satin roughness 0.44 (112)
+      ctx.fillStyle = 'rgb(112,112,112)';
+      ctx.fillRect(14, H - 114, W - 28, 102);
+    }, 'pbr_oldcity_bldg_r');
+
+    const bumpMap = makeDataMap(512, 512, (ctx, W, H) => {
+      ctx.fillStyle = 'rgb(142,142,142)';
+      ctx.fillRect(0, 0, W, H);
+      // Raised floor cornices
+      for (let y = 0; y < H - 120; y += 78) {
+        ctx.fillStyle = 'rgb(218,218,218)'; ctx.fillRect(0, y, W, 6);
+        ctx.fillStyle = 'rgb(88,88,88)'; ctx.fillRect(0, y + 6, W, 5);
+      }
+      // Recessed window frames
+      for (let y = 18; y < H - 135; y += 78) {
+        for (let x = 24; x < W - 36; x += 82) {
+          ctx.fillStyle = 'rgb(52,52,52)'; ctx.fillRect(x - 3, y - 2, 54, 46);
+          ctx.fillStyle = 'rgb(96,96,96)'; ctx.fillRect(x, y, 48, 42);
+        }
+      }
+      // Corrugated shutter ribs
+      for (let y = H - 112; y < H - 14; y += 6) {
+        ctx.fillStyle = 'rgb(185,185,185)'; ctx.fillRect(16, y, W - 32, 3);
+      }
+    }, 'pbr_oldcity_bldg_b');
+    return { roughnessMap, bumpMap };
+  }
+
+  function createSandstonePBRMaps() {
+    const roughnessMap = makeDataMap(256, 256, (ctx, W, H) => {
+      ctx.fillStyle = 'rgb(212,212,212)';
+      ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 90; i++) {
+        const px = (i * 59) % W, py = (i * 101) % H, r = 10 + (i % 16);
+        const g = ctx.createRadialGradient(px, py, 2, px, py, r);
+        g.addColorStop(0, i % 2 === 0 ? 'rgba(170,170,170,0.4)' : 'rgba(242,242,242,0.4)');
+        g.addColorStop(1, 'rgba(212,212,212,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+      }
+    }, 'pbr_sandstone_r');
+    const bumpMap = makeDataMap(256, 256, (ctx, W, H) => {
+      ctx.fillStyle = 'rgb(168,168,168)';
+      ctx.fillRect(0, 0, W, H);
+      for (let y = 0; y < H; y += 22) {
+        ctx.fillStyle = 'rgb(64,64,64)'; ctx.fillRect(0, y, W, 2);
+        const off = (y / 22) % 2 === 0 ? 0 : 22;
+        for (let x = off; x < W; x += 44) ctx.fillRect(x, y, 2, 22);
+      }
+    }, 'pbr_sandstone_b');
+    return { roughnessMap, bumpMap };
+  }
+
+  function createSidewalkPBRMaps() {
+    const roughnessMap = makeDataMap(256, 256, (ctx, W, H) => {
+      ctx.fillStyle = 'rgb(208,208,208)'; ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 16; i++) {
+        const px = (i * 67 + 20) % W, py = (i * 97 + 15) % H, r = 20 + (i % 3) * 14;
+        const g = ctx.createRadialGradient(px, py, 2, px, py, r);
+        g.addColorStop(0, 'rgba(85,85,85,0.65)'); g.addColorStop(1, 'rgba(208,208,208,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+      }
+    }, 'pbr_sidewalk_r');
+    const bumpMap = makeDataMap(256, 256, (ctx, W, H) => {
+      ctx.fillStyle = 'rgb(162,162,162)'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgb(68,68,68)'; ctx.lineWidth = 2;
+      for (let y = 0; y < H; y += 32) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        const off = (y / 32) % 2 === 0 ? 0 : 16;
+        for (let x = off; x < W; x += 32) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 32); ctx.stroke(); }
+      }
+    }, 'pbr_sidewalk_b');
+    return { roughnessMap, bumpMap };
+  }
+
+  function createGroundPBRMaps(baseHex, accentHex, cacheId) {
+    const map = makeCanvasTexture(512, 512, (ctx, W, H) => {
+      ctx.fillStyle = baseHex; ctx.fillRect(0, 0, W, H);
+      // Smooth overlapping radial mineral washes — zero blocky squares!
+      for (let i = 0; i < 260; i++) {
+        const px = (i * 91) % W, py = (i * 149) % H, r = 18 + (i % 34);
+        const rg = ctx.createRadialGradient(px, py, 2, px, py, r);
+        rg.addColorStop(0, i % 2 === 0 ? accentHex : 'rgba(0,0,0,0.065)');
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+      }
+      // Subtle smooth stone paving expansion joints
+      ctx.strokeStyle = 'rgba(0,0,0,0.08)'; ctx.lineWidth = 1.5;
+      for (let p = 0; p < W; p += 64) {
+        ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(W, p); ctx.stroke();
+      }
+    }, `pbr_gnd_c_${cacheId}`);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+
+    const roughnessMap = makeDataMap(256, 256, (ctx, W, H) => {
+      ctx.fillStyle = 'rgb(218,218,218)'; ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 45; i++) {
+        const px = (i * 61) % W, py = (i * 107) % H, r = 16 + (i % 24);
+        const g = ctx.createRadialGradient(px, py, 2, px, py, r);
+        g.addColorStop(0, i % 3 === 0 ? 'rgba(128,128,128,0.55)' : 'rgba(244,244,244,0.35)');
+        g.addColorStop(1, 'rgba(218,218,218,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+      }
+    }, `pbr_gnd_r_${cacheId}`);
+
+    const bumpMap = makeDataMap(256, 256, (ctx, W, H) => {
+      ctx.fillStyle = 'rgb(134,134,134)'; ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 160; i++) {
+        const px = (i * 53) % W, py = (i * 89) % H, r = 8 + (i % 14);
+        const g = ctx.createRadialGradient(px, py, 1, px, py, r);
+        g.addColorStop(0, i % 2 === 0 ? 'rgba(164,164,164,0.28)' : 'rgba(104,104,104,0.28)');
+        g.addColorStop(1, 'rgba(134,134,134,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+      }
+    }, `pbr_gnd_b_${cacheId}`);
+
+    return { map, roughnessMap, bumpMap };
+  }
+
+  function createDubaiSkyscraperPBR(tintHex) {
+    const map = makeCanvasTexture(512, 512, (ctx, W, H) => {
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, tintHex);
+      bg.addColorStop(0.55, '#1B2D45');
+      bg.addColorStop(1, '#0F1826');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+      // Crisp 512x512 architectural glass curtain wall with soft sky gradient reflections & warm luxury interiors!
+      for (let y = 10; y < H; y += 26) {
+        for (let x = 8; x < W - 8; x += 24) {
+          const seed = (x * 13 + y * 29) % 19;
+          const wg = ctx.createLinearGradient(x, y, x, y + 18);
+          if (seed > 13) {
+            wg.addColorStop(0, '#FEF3C7'); wg.addColorStop(0.6, '#D97706'); wg.addColorStop(1, '#78350F');
+          } else if (seed > 8) {
+            wg.addColorStop(0, '#BAE6FD'); wg.addColorStop(0.5, '#38BDF8'); wg.addColorStop(1, '#0C4A6E');
+          } else {
+            wg.addColorStop(0, '#475569'); wg.addColorStop(0.5, '#1E293B'); wg.addColorStop(1, '#0F172A');
+          }
+          ctx.fillStyle = wg;
+          ctx.fillRect(x, y, 18, 18);
+        }
+        // Brushed metallic floor spandrel
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.28)';
+        ctx.fillRect(0, y - 4, W, 3);
+      }
+    }, `pbr_dxb_sky_c_${tintHex}`);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+
+    const roughnessMap = makeDataMap(512, 512, (ctx, W, H) => {
+      // Brushed aluminum mullions = 0.36 (92)
+      ctx.fillStyle = 'rgb(96,96,96)'; ctx.fillRect(0, 0, W, H);
+      // Mirror-smooth curtain wall glass panes = 0.07 (18)!
+      ctx.fillStyle = 'rgb(18,18,18)';
+      for (let y = 10; y < H; y += 26) {
+        for (let x = 8; x < W - 8; x += 24) ctx.fillRect(x, y, 18, 18);
+      }
+    }, 'pbr_dxb_sky_r');
+
+    const bumpMap = makeDataMap(512, 512, (ctx, W, H) => {
+      ctx.fillStyle = 'rgb(192,192,192)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgb(92,92,92)';
+      for (let y = 10; y < H; y += 26) {
+        for (let x = 8; x < W - 8; x += 24) ctx.fillRect(x, y, 18, 18);
+      }
+    }, 'pbr_dxb_sky_b');
+    return { map, roughnessMap, bumpMap };
+  }
+
   K.Textures = {
     makeCanvasTexture,
     drawZyracLogo,
     createZyracBrandedBoard,
     createShopBoard,
     createOldCityBuildingTexture,
+    createPolHaveliTexture,
     createSandstoneTexture,
     createAsphaltTexture,
     createDubaiAsphaltTexture,
     createJunctionTexture,
     createDubaiJunctionTexture,
+    createAsphaltPBRMaps,
+    createBuildingPBRMaps,
+    createSandstonePBRMaps,
+    createSidewalkPBRMaps,
+    createGroundPBRMaps,
+    createDubaiSkyscraperPBR,
     createSidewalkTexture,
     createKerbTexture,
     createRoadArrowTexture,

@@ -17,12 +17,12 @@ window.KALUPUR = window.KALUPUR || {};
 
       const requiredMods = [
         'Perf', 'Textures', 'AudioFX', 'Physics', 'RoadGraph', 'Weather', 'Vehicles',
-        'Map', 'Riverfront', 'Flood', 'Kankaria', 'Metro', 'Zyrac', 'SameerTrading', 'MFClinic', 'Dubai', 'DubaiLife', 'DubaiHospital', 'Luxury', 'Customs', 'Races', 'Heists', 'Gameplay', 'World',
+        'Map', 'Riverfront', 'Flood', 'Kankaria', 'Metro', 'Zyrac', 'Sprites25D', 'MapData', 'SameerTrading', 'MFClinic', 'Dubai', 'DubaiLife', 'DubaiHospital', 'Luxury', 'Customs', 'Races', 'Heists', 'Gameplay', 'Cinematic', 'World',
         'Aviation', 'StreetView', 'Superheroes', 'Anime', 'Weapons', 'Combat', 'Businesses',
         'Cheats', 'PoliceSystem', 'Traffic', 'Crowds', 'Characters', 'Player',
         'NPCs', 'Missions', 'Multiplayer', 'UI', 'Main', 'Diagnostics'
       ];
-      check('All 43 Core K.* Namespaces Loaded', () => requiredMods.every((m) => !!K[m]));
+      check('All 46 Core K.* Namespaces Loaded', () => requiredMods.every((m) => !!K[m]));
 
       check('Official ZYRAC Brand Palette (#E85D04 / #111113) & Logo Renderer', () => {
         return !!(K.ZYRAC_BRAND && K.ZYRAC_BRAND.orange === '#E85D04' && K.ZYRAC_BRAND.black === '#111113' && typeof K.Textures.drawZyracLogo === 'function' && typeof K.Textures.createZyracBrandedBoard === 'function');
@@ -190,9 +190,9 @@ window.KALUPUR = window.KALUPUR || {};
         return outfitsOk && resOk && domOk;
       });
 
-      check('Zero-Lag Anti-Stutter Engine & Graphic-Novel Comic Preloader', () => {
+      check('Zero-Lag Anti-Stutter Engine & Real Async Asset Preloader', () => {
         const perfOk = !!(K.Perf && typeof K.Perf.optimizeSceneShadows === 'function');
-        const preOk = !!(document.getElementById('comic-spread') && document.getElementById('pre-enter-btn') && K.Preloader && typeof K.Preloader.spawnComicPop === 'function');
+        const preOk = !!(document.getElementById('zyrac-preloader') && document.getElementById('pre-bar-fill') && document.getElementById('pre-enter-btn') && K.Preloader && typeof K.Preloader.preloadAssets === 'function');
         return perfOk && preOk;
       });
 
@@ -204,9 +204,14 @@ window.KALUPUR = window.KALUPUR || {};
         return pOk && gridOk && mmOk && lodOk;
       });
 
-      check('Collector’s Edition Comic Preloader Cover & Accurate Vector Artwork', () => {
-        const coverOk = !!(document.querySelector('.comic-page') && document.querySelector('.comic-corner-box') && document.querySelector('.comic-faiz-portrait') && document.querySelector('.comic-hero-burst'));
-        return coverOk && !!(K.Preloader && typeof K.Preloader.spawnComicPop === 'function');
+      check('Cinematic Full-Screen Preloader UI, Dynamic 0–100% Real Tracking & Fallback Resilience', () => {
+        const preEl = document.getElementById('zyrac-preloader');
+        const cs = preEl ? getComputedStyle(preEl) : null;
+        const zOk = !!(cs && parseInt(cs.zIndex, 10) >= 9999 && cs.position === 'fixed');
+        const stats = K.Preloader && K.Preloader.getStats ? K.Preloader.getStats() : null;
+        const uiOk = !!(document.querySelector('.cin-pre-grain') && document.querySelector('.cin-pre-vignette') && document.getElementById('pre-asset-count'));
+        const audOk = !!(K.AudioFX && typeof K.AudioFX.preloadSynthCaches === 'function' && typeof K.AudioFX.unlockOnUserGesture === 'function');
+        return zOk && uiOk && audOk && !!(stats && stats.total >= 12 && stats.pct === 100 && stats.ready);
       });
 
       check('Enhanced 3-Bed FM/MF Hospital, Live Comic Chat & Zero-Circling Chase/Ambulance', () => {
@@ -345,10 +350,80 @@ window.KALUPUR = window.KALUPUR || {};
 
       check('Zero-Blinking Graph-Driven Roads (Ahmedabad + Dubai), 6.5x Z-Buffer Precision & 1-to-1 Road Physics', () => {
         const camNearOk = !!(K.Perf && K.Perf.camera && K.Perf.camera.near >= 0.35);
-        const nodesOk = !!(K.RoadGraph && K.RoadGraph.nodes && K.RoadGraph.nodes.some((n) => n.junctionRadius > 0));
+        const nodesOk = !!(K.RoadGraph && K.RoadGraph.nodes && K.RoadGraph.nodes.some((n) => n.isTrueIntersection));
         const dxbFlushOk = !!(K.Dubai && Math.abs(K.Dubai.getGroundInfo(-200, -10, 0.2).y - 0.130) < 0.01);
         const amdPhysOk = !!(K.Riverfront && Math.abs(K.Riverfront.getRoadSurfaceY(174, 16, K.KALUPUR_ROADS) - 0.130) < 0.01);
         return camNearOk && nodesOk && dxbFlushOk && amdPhysOk;
+      });
+
+      check('Crash-Free Runtime Guard (Riverfront Channel API, Zyrac LED Colors, Mobile PolygonOffset & 4-Slab Ground)', () => {
+        const rfOk = !!(K.Riverfront && typeof K.Riverfront.isInRiverChannel === 'function');
+        const zyLedOk = !!(K.Zyrac && (!K.Zyrac.ledBorders.length || !Number.isNaN(K.Zyrac.ledBorders[0].color.r)));
+        const noColinearJunc = !!(K.RoadGraph && K.RoadGraph.junctions.every((j) => j.degree >= 3 || j.isCrosswalk === false));
+        return rfOk && zyLedOk && noColinearJunc;
+      });
+
+      check('HD Retina Resolution (60 FPS VSync, 2x Radar/Map, MSAA, Smooth Spring Camera & Clean Flow Guards)', () => {
+        const p = K.Perf && K.Perf.getProfile ? K.Perf.getProfile() : null;
+        const fpsOk = !!(p && p.targetFps === 60 && p.maxDpr >= 1.65);
+        const mm = document.getElementById('minimap-canvas');
+        const fm = document.getElementById('fullmap-canvas');
+        const resOk = !!(mm && mm.width === 352 && fm && fm.width === 1080);
+        const camOk = !!(K.Main && typeof K.Main.snapCamera === 'function');
+        return fpsOk && resOk && camOk;
+      });
+
+      check('AAA Cinematic Engine (PBR Roughness/Bump Maps, Soft Shadows, Wet Planar Reflections, Volumetric Sun, DoF & Film Grade)', () => {
+        const c = K.Cinematic;
+        const okCin = !!(c && c.enabled && c.skyMat && c.reflectRT && c.sceneRT && c.postMat && c.wetMeshes && c.wetMeshes.ahmedabad);
+        const okPbr = !!(K.Textures && typeof K.Textures.createAsphaltPBRMaps === 'function' && typeof K.Textures.createDubaiSkyscraperPBR === 'function');
+        return okCin && okPbr;
+      });
+
+      check('GTA HUD Overlay (Circular Radar + Buildings/Traffic/Police, Docked HP/Armor/Stamina, 5 SVG Stars, Smooth Cash) & Police PATROL/PURSUIT/SEARCH AI', () => {
+        const hudOk = !!(
+          document.getElementById('gta-radar-frame') &&
+          document.getElementById('radar-hp-bar') &&
+          document.getElementById('radar-armor-bar') &&
+          document.getElementById('radar-stamina-bar') &&
+          document.getElementById('gta-cash-counter') &&
+          document.querySelectorAll('#gta-wanted-stars .gta-star-svg').length === 5
+        );
+        const uiOk = !!(K.UI && typeof K.UI.tickSmoothCash === 'function' && typeof K.UI.drawRadarDynamicEntities === 'function');
+        const stOk = !!(K.Combat && typeof K.Combat.stamina === 'number');
+        const polOk = !!(
+          K.PoliceSystem &&
+          typeof K.PoliceSystem.wantedLevel === 'number' &&
+          ['PATROL', 'PURSUIT', 'SEARCH'].includes(K.PoliceSystem.aiState) &&
+          typeof K.PoliceSystem.pickOffscreenRoadSpawn === 'function' &&
+          typeof K.PoliceSystem.despawnDistantUnits === 'function'
+        );
+        return hudOk && uiOk && stOk && polOk;
+      });
+
+      check('Authentic Ahmedabad Map Upgrade (Janmarg BRTS Red Corridors, Pol Lanes, 7 Shop Types, Stepwell Vav, GJ-01 Police Jeep, BRTS Bus & OSM MapData)', () => {
+        const mdOk = !!(K.MapData && K.MapData.data && K.MapData.data.buildings.length >= 16 && typeof K.MapData.loadFromOverpass === 'function' && window.mapData === K.MapData.data);
+        const brtsOk = !!(K.KALUPUR_ROADS && K.KALUPUR_ROADS.some((r) => r.brts) && K.KALUPUR_ROADS.some((r) => r.style === 'pol_lane'));
+        const vehOk = !!(K.Vehicles && typeof K.Vehicles.buildGujaratPoliceJeepMesh === 'function');
+        const osmUi = !!(document.getElementById('btn-osm-fetch') && document.getElementById('btn-osm-export'));
+        return mdOk && brtsOk && vehOk && osmUi;
+      });
+
+      check('High-Detail 2.5D Offscreen Vehicle Sprites (5 Ahmedabad Classes), Radial LED Cones, Turn Signals & Articulated Humans', () => {
+        const s = K.Sprites25D;
+        const okFn = !!(s && typeof s.createOffscreenVehicleSprite === 'function' && typeof window.createOffscreenVehicleSprite === 'function' && typeof s.drawArticulatedHuman25D === 'function');
+        const sp1 = okFn ? s.createOffscreenVehicleSprite('Auto-Rickshaw', 0x15803D) : null;
+        const sp2 = okFn ? s.createOffscreenVehicleSprite('Gujarat Police', 0xF8FAFC, { isPolice: true }) : null;
+        const okSp = !!(sp1 && sp1.width >= 100 && sp2 && sp2.height >= 200);
+        const okHum = !!(K.Player && K.Player.rig && K.Player.rig.contactShadow);
+        return okFn && okSp && okHum;
+      });
+
+      check('Mobile Touch HUD Ergonomics, Pointer Capture, Zero-Overlap Radar & Driving Layout', () => {
+        const ids = ['joy-base', 't-sprint-toggle', 't-ride', 't-talk', 't-jump', 't-hit', 't-steer-pad', 't-steer-slider', 't-gas', 't-brake', 't-nitro', 't-drift', 't-exit-veh', 't-horn', 't-lights', 't-steer-mode'];
+        const allDom = ids.every((id) => !!document.getElementById(id));
+        const okMode = !!(K.UI && typeof K.UI.syncMobileControlMode === 'function' && K.UI.touchInput && 'fire' in K.UI.touchInput);
+        return allDom && okMode;
       });
 
       const passed = results.filter((r) => r.ok).length;

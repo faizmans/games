@@ -55,8 +55,8 @@ window.KALUPUR = window.KALUPUR || {};
   ];
 
   K.KALUPUR_ROADS = [
-    { name: 'Kalupur Rd', style: 'arterial', width: 16, divider: true, pts: [[134, -142], [144, -118], [156, -72], [168, -26], [174, 16], [176, 84], [166, 168]] },
-    { name: 'Central Spine · Relief Link', style: 'arterial', width: 13, pts: [[-244, 22], [-212, 18], [-156, -4], [-66, -12], [44, 4], [124, 14], [174, 16]] },
+    { name: 'Kalupur Station Rd · Janmarg BRTS', style: 'brts', width: 17.5, brts: true, divider: false, pts: [[134, -142], [144, -118], [156, -72], [168, -26], [174, 16], [176, 84], [166, 168]] },
+    { name: 'CG Road · Relief Central Spine', style: 'arterial', width: 13, divider: true, pts: [[-244, 22], [-212, 18], [-156, -4], [-66, -12], [44, 4], [124, 14], [174, 16]] },
     { name: 'Tankshal Rd', style: 'city', width: 11.5, pts: [[-212, 146], [-182, 142], [-116, 66], [-56, -8], [-13.5, -60.5]] },
     { name: 'Kalupur Tower Roundabout', style: 'roundabout', width: 9.5, isRoundabout: true, pts: [[4.6, -68], [1.5, -60.5], [-6, -57.4], [-13.5, -60.5], [-16.6, -68], [-13.5, -75.5], [-6, -78.6], [1.5, -75.5], [4.6, -68]] },
     { name: 'Tankshal Rd East', style: 'city', width: 11.5, pts: [[4.6, -68], [88, -110], [144, -118]] },
@@ -74,9 +74,11 @@ window.KALUPUR = window.KALUPUR || {};
     { name: 'Swaminarayan Mandir Rd', style: 'city', width: 9.5, pts: [[-178, -106], [-174, -74], [-160, -62], [-144, -62], [-128, -42], [-124, -6]] },
     { name: 'Jayanti Dalal Rd', style: 'city', width: 10.5, pts: [[-212, 146], [-212, 18], [-212, -106]] },
     { name: 'Riverfront East Drive', style: 'arterial', width: 15, divider: true, pts: [[-244, -172], [-244, -106], [-244, 22], [-244, 146], [-244, 210]] },
-    { name: 'Riverfront West Drive', style: 'arterial', width: 15, divider: true, pts: [[-462, -172], [-462, -60], [-462, 22], [-462, 146], [-462, 210]] },
+    { name: 'Ashram Rd · Riverfront West BRTS', style: 'brts', width: 17.5, brts: true, divider: false, pts: [[-462, -172], [-462, -60], [-462, 22], [-462, 146], [-462, 210]] },
     { name: 'Gandhi–Riverfront Arch Bridge', style: 'bridge', width: 14.5, isBridge: true, pts: [[-244, 146], [-462, 146]] },
-    { name: 'Kankaria Lake Link Rd', style: 'city', width: 12.5, pts: [[166, 168], [176, 224], [174, 266], [170, 312]] }
+    { name: 'Kankaria Lake Link Rd', style: 'city', width: 12.5, pts: [[166, 168], [176, 224], [174, 266], [170, 312]] },
+    { name: 'Khadia Heritage Pol Lane', style: 'pol_lane', width: 6.8, pts: [[68, -100], [72, -64], [78, -28], [86, 10]] },
+    { name: 'Doshivada Ni Pol Lane', style: 'pol_lane', width: 6.8, pts: [[-116, 66], [-94, 42], [-66, 22], [-56, -8]] }
   ];
 
   K.LANDMARKS = [

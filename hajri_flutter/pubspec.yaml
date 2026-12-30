@@ -1,0 +1,17 @@
+name: hajri
+description: Hajri owner and teacher app
+publish_to: none
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+dependencies:
+  flutter: {sdk: flutter}
+  flutter_riverpod: ^2.5.1
+  supabase_flutter: ^2.5.0
+  shared_preferences: ^2.2.0
+  qr_flutter: ^4.1.0
+  share_plus: ^10.0.0
+  url_launcher: ^6.3.0
+dev_dependencies:
+  flutter_test: {sdk: flutter}
+flutter:
+  uses-material-design: true

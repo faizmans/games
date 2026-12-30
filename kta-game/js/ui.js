@@ -1030,13 +1030,15 @@ window.KALUPUR = window.KALUPUR || {};
     renderFullMap() {
       const canvas = document.getElementById('fullmap-canvas');
       const ctx = canvas.getContext('2d');
-      const W = canvas.width, H = canvas.height;
+      const W = 540, H = 440;
+      const scaleX = canvas.width / W, scaleY = canvas.height / H;
+      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
       if (K.World && K.World.isDubai()) {
         const toD = (x, z) => ({ mx: ((x + 530) / 1100) * W, my: ((z + 450) / 900) * H });
         ctx.fillStyle = '#181A22'; ctx.fillRect(0, 0, W, H);
-        const seaEdge = toD(-124, 0).mx;
+        const seaEdge = toD(-135, 0).mx;
         ctx.fillStyle = '#0B556E'; ctx.fillRect(0, 0, seaEdge, H);
-        const bL = toD(-132, -190), bR = toD(-98, 355);
+        const bL = toD(-136, -190), bR = toD(-112.5, 355);
         ctx.fillStyle = '#C59B63'; ctx.fillRect(bL.mx, bL.my, bR.mx - bL.mx, bR.my - bL.my);
         const dL = toD(332, -450).mx;
         ctx.fillStyle = '#B88952'; ctx.fillRect(dL, 0, W - dL, H);
@@ -1123,6 +1125,38 @@ window.KALUPUR = window.KALUPUR || {};
       for (let t = 0; t < 5; t++) { ctx.beginPath(); ctx.moveTo(rx + 6 + t * 5, 0); ctx.lineTo(rx + 6 + t * 5, H); ctx.stroke(); }
 
       // Crisp 2-pass AAA game map roads: outer light sidewalk/curb border + inner dark asphalt + golden arterial centerlines
+      // If user loaded a live OpenStreetMap Overpass area, render it cleanly on the Full Map!
+      if (K.MapData && K.MapData.osmOverlay && K.MapData.osmOverlay.roads && K.MapData.osmOverlay.roads.length) {
+        const ov = K.MapData.osmOverlay;
+        const toO = (x, z) => ({ mx: ((x + 480) / 960) * W, my: ((z + 400) / 800) * H });
+        ctx.fillStyle = '#0F131B'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(51, 65, 85, 0.65)';
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+        ctx.lineWidth = 0.8;
+        (ov.buildings || []).forEach((b) => {
+          const p = toO(b.x - b.w / 2, b.z - b.d / 2);
+          ctx.fillRect(p.mx, p.my, (b.w / 960) * W, (b.d / 800) * H);
+          ctx.strokeRect(p.mx, p.my, (b.w / 960) * W, (b.d / 800) * H);
+        });
+        ov.roads.forEach((rd) => {
+          ctx.strokeStyle = rd.brts ? '#DC2626' : rd.style === 'arterial' ? '#F59E0B' : rd.style === 'pol_lane' ? '#94A3B8' : '#38BDF8';
+          ctx.lineWidth = rd.brts ? 4.2 : rd.style === 'arterial' ? 3.0 : rd.style === 'pol_lane' ? 1.2 : 1.8;
+          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.beginPath();
+          rd.pts.forEach(([px, pz], idx) => { const m = toO(px, pz); if (idx === 0) ctx.moveTo(m.mx, m.my); else ctx.lineTo(m.mx, m.my); });
+          ctx.stroke();
+        });
+        (ov.shops || []).slice(0, 60).forEach((sh) => {
+          const m = toO(sh.x, sh.z);
+          ctx.fillStyle = '#4ADE80'; ctx.beginPath(); ctx.arc(m.mx, m.my, 2.6, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'; ctx.fillRect(10, 10, 290, 26);
+        ctx.fillStyle = '#FACC15'; ctx.font = '700 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(`LIVE OSM: ${ov.meta.area} (${ov.roads.length} RDS)`, 18, 23);
+        return;
+      }
+
       K.KALUPUR_ROADS.forEach((rd) => {
         ctx.strokeStyle = '#475569'; ctx.lineWidth = rd.width * 0.52 + 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.beginPath();
@@ -1233,37 +1267,106 @@ window.KALUPUR = window.KALUPUR || {};
       }
     },
 
-    // GTA 5 Style Police Vision Cones + Last Known Position (LKP) Search Circle!
+    // GTA-Style Police Vision Cones + LKP Search Circle + Flashing Red/Blue Blips (Cruisers & Foot Officers)!
     drawMapPoliceOverlay(ctx, proj, pxScale) {
-      if (!K.PoliceSystem || K.PoliceSystem.wantedStars <= 0) return;
+      if (!K.PoliceSystem) return;
       const ps = K.PoliceSystem;
+      const wanted = ps.wantedStars > 0;
+      const flash = Math.floor(performance.now() / 220) % 2 === 0;
       ctx.save();
-      // 1. LKP Search Ring when evading
-      if (ps.evading && ps.lastKnownPos) {
+      // 1. LKP Search Ring when in SEARCH mode
+      if (wanted && ps.evading && ps.lastKnownPos) {
         const lkp = proj(ps.lastKnownPos.x, ps.lastKnownPos.z);
-        ctx.strokeStyle = ps.sirenPhase ? 'rgba(239,68,68,0.75)' : 'rgba(59,130,246,0.75)';
+        ctx.strokeStyle = flash ? 'rgba(239,68,68,0.82)' : 'rgba(59,130,246,0.82)';
         ctx.lineWidth = 1.8;
         ctx.setLineDash([4, 3]);
         ctx.beginPath(); ctx.arc(lkp.mx, lkp.my, 38 * pxScale, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
       }
-      // 2. Cruiser Vision Cones + Red/Blue Blips
+      // 2. Cruiser Vision Cones (when wanted) + Flashing Red/Blue Blips (or calm blue badge in PATROL!)
       for (let i = 0; i < ps.cruisers.length; i++) {
         const pc = ps.cruisers[i];
         const m = proj(pc.position.x, pc.position.z);
-        const rPx = (ps.visionRange || 38) * pxScale;
-        const dirAng = Math.atan2(Math.cos(pc.rotationY), Math.sin(pc.rotationY));
-        ctx.fillStyle = ps.sirenPhase ? 'rgba(239, 68, 68, 0.22)' : 'rgba(59, 130, 246, 0.22)';
-        ctx.beginPath();
-        ctx.moveTo(m.mx, m.my);
-        ctx.arc(m.mx, m.my, rPx, dirAng - (ps.visionHalfAngle || 0.7), dirAng + (ps.visionHalfAngle || 0.7));
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = ps.sirenPhase ? '#EF4444' : '#3B82F6';
-        ctx.beginPath(); ctx.arc(m.mx, m.my, 4.0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.0; ctx.stroke();
+        if (wanted) {
+          const rPx = (ps.visionRange || 38) * pxScale;
+          const dirAng = Math.atan2(Math.cos(pc.rotationY), Math.sin(pc.rotationY));
+          ctx.fillStyle = flash ? 'rgba(239, 68, 68, 0.22)' : 'rgba(59, 130, 246, 0.22)';
+          ctx.beginPath();
+          ctx.moveTo(m.mx, m.my);
+          ctx.arc(m.mx, m.my, rPx, dirAng - (ps.visionHalfAngle || 0.7), dirAng + (ps.visionHalfAngle || 0.7));
+          ctx.closePath();
+          ctx.fill();
+        }
+        if (K.Sprites25D && K.Sprites25D.drawVehicleSprite25D && pxScale >= 0.5) {
+          K.Sprites25D.drawVehicleSprite25D(ctx, pc, m.mx, m.my, pxScale, -(pc.rotationY || 0) + Math.PI, performance.now() * 0.001);
+        } else {
+          ctx.fillStyle = wanted ? (flash ? '#EF4444' : '#3B82F6') : '#60A5FA';
+          ctx.beginPath(); ctx.arc(m.mx, m.my, wanted ? 4.2 : 3.2, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.1; ctx.stroke();
+        }
+      }
+      // 3. On-Foot Patrol / Military Commandos Blips
+      for (let i = 0; i < (ps.officers ? ps.officers.length : 0); i++) {
+        const o = ps.officers[i];
+        if (o.isDead) continue;
+        const m = proj(o.pos.x, o.pos.z);
+        ctx.fillStyle = flash ? '#3B82F6' : '#EF4444';
+        ctx.beginPath(); ctx.arc(m.mx, m.my, 3.0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 0.8; ctx.stroke();
       }
       ctx.restore();
+    },
+
+    // Draw Moving Traffic Vehicles + Mission / Heist / Race Blips on Circular Radar!
+    drawRadarDynamicEntities(ctx, focusX, focusZ, sc) {
+      // 1. Live Layered Pre-Rendered 2.5D Traffic Vehicle Sprites on Radar (with Tires, Cones & Signals!)
+      const nowSec = performance.now() * 0.001;
+      if (K.Traffic && K.Traffic.vehicles) {
+        const tList = K.Traffic.vehicles;
+        for (let i = 0; i < tList.length; i++) {
+          const tv = tList[i];
+          if (!tv || !tv.position || tv.wrecked) continue;
+          const tx = (tv.position.x - focusX) * sc, tz = (tv.position.z - focusZ) * sc;
+          if (tx * tx + tz * tz > 8600) continue;
+          if (K.Sprites25D && K.Sprites25D.drawVehicleSprite25D) {
+            K.Sprites25D.drawVehicleSprite25D(ctx, tv, tx, tz, sc, -(tv.rotationY || 0) + Math.PI, nowSec);
+          } else {
+            ctx.save(); ctx.translate(tx, tz); ctx.rotate(-(tv.rotationY || 0));
+            ctx.fillStyle = 'rgba(203, 213, 225, 0.72)'; ctx.fillRect(-1.8, -3.0, 3.6, 6.0); ctx.restore();
+          }
+        }
+      }
+      // 2. Active AI Racers Blips
+      if (K.Races && K.Races.active && K.Races.aiRacers) {
+        K.Races.aiRacers.forEach((ai) => {
+          const ax = (ai.position.x - focusX) * sc, az = (ai.position.z - focusZ) * sc;
+          ctx.fillStyle = '#F59E0B';
+          ctx.beginPath(); ctx.arc(ax, az, 3.4, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#09090B'; ctx.lineWidth = 1.0; ctx.stroke();
+        });
+      }
+      // 3. Active Mission / Heist / Waypoint Pulsing Golden Marker
+      const pulse = 5.2 + Math.sin(performance.now() * 0.008) * 1.4;
+      if (K.Missions && K.Missions.activeMission) {
+        const st = K.Missions.activeMission.steps && K.Missions.activeMission.steps[K.Missions.stepIndex];
+        if (st && typeof st.x === 'number') {
+          const mx = (st.x - focusX) * sc, mz = (st.z - focusZ) * sc;
+          ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 2.0;
+          ctx.beginPath(); ctx.arc(mx, mz, pulse, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#E85D04'; ctx.beginPath(); ctx.arc(mx, mz, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      if (K.Heists && K.Heists.active && K.Heists.def) {
+        const tgt = K.Heists.mode === 'turf'
+          ? { x: K.Heists.def.x, z: K.Heists.def.z }
+          : (K.Heists.stage === 'escape' ? K.Heists.def.escapePos : K.Heists.def.targetPos);
+        if (tgt) {
+          const hx = (tgt.x - focusX) * sc, hz = (tgt.z - focusZ) * sc;
+          ctx.strokeStyle = K.Heists.stage === 'escape' ? '#22C55E' : '#EF4444';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath(); ctx.arc(hx, hz, pulse, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
     },
 
     drawMapWeaponPickups(ctx, city, proj) {
@@ -1302,23 +1405,26 @@ window.KALUPUR = window.KALUPUR || {};
       if (!this._mmCache) this._mmCache = {};
       if (this._mmCache[city]) return this._mmCache[city];
       const sc = 0.72;
+      const hi = 2; // 2x Retina Offscreen Radar Cache for crystal-clear roads & landmarks!
       const isDxb = city === 'dubai';
       const minX = isDxb ? -540 : -550;
       const maxX = isDxb ? 580 : 500;
       const minZ = isDxb ? -460 : -220;
       const maxZ = isDxb ? 460 : 480;
+      const logW = Math.ceil((maxX - minX) * sc);
+      const logH = Math.ceil((maxZ - minZ) * sc);
       const c = document.createElement('canvas');
-      c.width = Math.ceil((maxX - minX) * sc);
-      c.height = Math.ceil((maxZ - minZ) * sc);
+      c.width = logW * hi;
+      c.height = logH * hi;
       const g = c.getContext('2d');
+      g.setTransform(hi, 0, 0, hi, 0, 0);
       const ox = -minX * sc, oz = -minZ * sc;
-      g.fillStyle = '#12151C'; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = '#12151C'; g.fillRect(0, 0, logW, logH);
       g.save(); g.translate(ox, oz);
 
       if (isDxb) {
-        // Full v38-v41 Mega-Dubai Coastal Peninsula, Burj Al Arab Island, Zabeel Park & Expanded Palm!
-        g.fillStyle = '#0B556E'; g.fillRect(-540 * sc, -460 * sc, 416 * sc, 920 * sc);
-        g.fillStyle = '#C59B63'; g.fillRect(-132 * sc, -190 * sc, 34 * sc, 545 * sc);
+        g.fillStyle = '#0B556E'; g.fillRect(-540 * sc, -460 * sc, 405 * sc, 920 * sc);
+        g.fillStyle = '#C59B63'; g.fillRect(-136 * sc, -190 * sc, 23.5 * sc, 545 * sc);
         g.fillStyle = '#B88952'; g.fillRect(332 * sc, -460 * sc, 248 * sc, 920 * sc);
         g.fillStyle = '#D2A66E';
         g.beginPath(); g.arc(-295 * sc, -185 * sc, 35 * sc, 0, Math.PI * 2); g.fill();
@@ -1336,6 +1442,21 @@ window.KALUPUR = window.KALUPUR || {};
           g.stroke();
           g.strokeStyle = '#212632'; g.lineWidth = rd.width * sc; g.stroke();
         });
+        // Render Crisp Real Building Outlines on Dubai Circular Radar!
+        if (K.Physics && K.Physics.banks && K.Physics.banks.dubai) {
+          const bList = K.Physics.banks.dubai.aabbs || [];
+          g.fillStyle = 'rgba(38, 46, 62, 0.78)';
+          g.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+          g.lineWidth = 0.85;
+          for (let bi = 0; bi < bList.length; bi++) {
+            const b = bList[bi];
+            if (b.vehicleOnly) continue;
+            const bw = b.maxX - b.minX, bd = b.maxZ - b.minZ;
+            if (bw < 3.0 || bd < 3.0 || bw > 140 || bd > 140) continue;
+            g.fillRect(b.minX * sc, b.minZ * sc, bw * sc, bd * sc);
+            g.strokeRect(b.minX * sc, b.minZ * sc, bw * sc, bd * sc);
+          }
+        }
         K.DUBAI_LANDMARKS.forEach((lm) => {
           g.fillStyle = lm.color; g.beginPath();
           g.arc(lm.x * sc, lm.z * sc, 3.0, 0, Math.PI * 2); g.fill();
@@ -1364,7 +1485,10 @@ window.KALUPUR = window.KALUPUR || {};
           g.beginPath();
           rd.pts.forEach(([px, pz], idx) => { if (idx === 0) g.moveTo(px * sc, pz * sc); else g.lineTo(px * sc, pz * sc); });
           g.stroke();
-          if (rd.style === 'arterial' || rd.divider) {
+          if (rd.brts || rd.style === 'brts') {
+            g.save(); g.strokeStyle = '#B91C1C'; g.lineWidth = Math.max(2.6, rd.width * sc * 0.34);
+            g.stroke(); g.restore();
+          } else if (rd.style === 'arterial' || rd.divider) {
             g.save(); g.strokeStyle = 'rgba(234, 179, 8, 0.45)'; g.lineWidth = 1.0; g.setLineDash([4, 4]);
             g.stroke(); g.restore();
           }
@@ -1379,29 +1503,52 @@ window.KALUPUR = window.KALUPUR || {};
           K.Map.railLoop.pts.forEach((pt, idx) => { if (idx === 0) g.moveTo(pt.x * sc, pt.z * sc); else g.lineTo(pt.x * sc, pt.z * sc); });
           g.closePath(); g.stroke(); g.restore();
         }
+        // Render Crisp Real Building Outlines on Kalupur Circular Radar!
+        const amdAabbs = (K.Physics && K.Physics.banks && K.Physics.banks.ahmedabad)
+          ? K.Physics.banks.ahmedabad.aabbs
+          : (K.Physics ? K.Physics.aabbs : []);
+        if (amdAabbs && amdAabbs.length) {
+          g.fillStyle = 'rgba(38, 45, 58, 0.78)';
+          g.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+          g.lineWidth = 0.85;
+          for (let bi = 0; bi < amdAabbs.length; bi++) {
+            const b = amdAabbs[bi];
+            if (b.vehicleOnly) continue;
+            const bw = b.maxX - b.minX, bd = b.maxZ - b.minZ;
+            if (bw < 3.0 || bd < 3.0 || bw > 120 || bd > 120) continue;
+            g.fillRect(b.minX * sc, b.minZ * sc, bw * sc, bd * sc);
+            g.strokeRect(b.minX * sc, b.minZ * sc, bw * sc, bd * sc);
+          }
+        }
         K.LANDMARKS.forEach((lm) => {
           g.fillStyle = lm.color; g.beginPath(); g.arc(lm.x * sc, lm.z * sc, 2.8, 0, Math.PI * 2); g.fill();
         });
       }
       g.restore();
-      const entry = { canvas: c, ox, oz, sc };
+      const entry = { canvas: c, ox, oz, sc, logW, logH };
       this._mmCache[city] = entry;
       return entry;
     },
 
     renderMinimap() {
-      const canvas = document.getElementById('minimap-canvas');
+      if (!this._mmCanvas) this._mmCanvas = document.getElementById('minimap-canvas');
+      const canvas = this._mmCanvas;
+      if (!canvas) return;
       const ctx = canvas.getContext('2d');
-      const W = canvas.width, H = canvas.height, sc = 0.72;
+      const W = 176, H = 176, sc = 0.72;
+      const sx = canvas.width / W, sy = canvas.height / H;
+      ctx.setTransform(sx, 0, 0, sy, 0, 0);
       const focusX = (K.Combat && K.Combat.droneActive) ? K.Combat.dronePos.x : K.Player.position.x;
       const focusZ = (K.Combat && K.Combat.droneActive) ? K.Combat.dronePos.z : K.Player.position.z;
       const isDxb = !!(K.World && K.World.isDubai());
 
       ctx.fillStyle = '#12151C'; ctx.fillRect(0, 0, W, H);
       const bg = this.getMinimapBgCache(isDxb ? 'dubai' : 'ahmedabad');
-      ctx.drawImage(bg.canvas, Math.round(W / 2 - (focusX * sc + bg.ox)), Math.round(H / 2 - (focusZ * sc + bg.oz)));
+      ctx.drawImage(bg.canvas, W / 2 - (focusX * sc + bg.ox), H / 2 - (focusZ * sc + bg.oz), bg.logW, bg.logH);
 
       ctx.save(); ctx.translate(W / 2, H / 2);
+
+      this.drawRadarDynamicEntities(ctx, focusX, focusZ, sc);
 
       if (isDxb) {
         if (K.DubaiHospital && K.DubaiHospital.ambulance) {
@@ -1420,8 +1567,10 @@ window.KALUPUR = window.KALUPUR || {};
           ctx.arc((K.Map.activeWaypoint.x - focusX) * sc, (K.Map.activeWaypoint.z - focusZ) * sc, 5.5, 0, Math.PI * 2); ctx.stroke();
         }
         ctx.rotate(-(K.Combat && K.Combat.droneActive ? K.Combat.droneYaw : K.Player.rotationY) + Math.PI);
-        ctx.fillStyle = (K.Combat && K.Combat.droneActive) ? '#38BDF8' : '#F3F4F6';
-        ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4.5, 5); ctx.lineTo(-4.5, 5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = (K.Combat && K.Combat.droneActive) ? '#38BDF8' : '#FFFFFF';
+        ctx.strokeStyle = '#090A0F'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(0, -7.5); ctx.lineTo(5.2, 5.5); ctx.lineTo(0, 2.8); ctx.lineTo(-5.2, 5.5); ctx.closePath();
+        ctx.fill(); ctx.stroke();
         ctx.restore();
         return;
       }
@@ -1506,19 +1655,83 @@ window.KALUPUR = window.KALUPUR || {};
       }
 
       ctx.rotate(-(K.Combat && K.Combat.droneActive ? K.Combat.droneYaw : K.Player.rotationY) + Math.PI);
-      ctx.fillStyle = (K.Combat && K.Combat.droneActive) ? '#38BDF8' : '#F3F4F6';
-      ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4.5, 5); ctx.lineTo(-4.5, 5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = (K.Combat && K.Combat.droneActive) ? '#38BDF8' : '#FFFFFF';
+      ctx.strokeStyle = '#090A0F'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(0, -7.5); ctx.lineTo(5.2, 5.5); ctx.lineTo(0, 2.8); ctx.lineTo(-5.2, 5.5); ctx.closePath();
+      ctx.fill(); ctx.stroke();
       ctx.restore();
     },
 
+    // Smooth 60 FPS GTA Cash Counter Animation ($000,500 rolling up/down smoothly!)
+    _displayCash: null,
+    _lastRealCash: null,
+    _cashDeltaTimer: 0,
+    formatGtaCash(val) {
+      const n = Math.max(0, Math.round(val));
+      const raw = String(n).padStart(6, '0');
+      return '$' + raw.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    },
+    tickSmoothCash(dt) {
+      if (!K.Player) return;
+      const target = K.Player.cash || 0;
+      if (this._displayCash === null) {
+        this._displayCash = target;
+        this._lastRealCash = target;
+      }
+      if (target !== this._lastRealCash) {
+        const diff = target - this._lastRealCash;
+        this._lastRealCash = target;
+        this._cashDeltaTimer = 2.0;
+        if (!this._elCashDelta) this._elCashDelta = document.getElementById('gta-cash-delta');
+        if (this._elCashDelta) {
+          this._elCashDelta.textContent = `${diff >= 0 ? '+' : '-'}$${Math.abs(diff).toLocaleString('en-US')}`;
+          this._elCashDelta.classList.remove('d-none', 'is-loss', 'is-gain');
+          this._elCashDelta.classList.add(diff >= 0 ? 'is-gain' : 'is-loss');
+        }
+      }
+      if (this._cashDeltaTimer > 0) {
+        this._cashDeltaTimer -= dt;
+        if (this._cashDeltaTimer <= 0 && this._elCashDelta) this._elCashDelta.classList.add('d-none');
+      }
+      const gap = target - this._displayCash;
+      if (Math.abs(gap) > 0.4) {
+        const step = gap * (1 - Math.exp(-8.5 * dt));
+        this._displayCash += Math.abs(step) < 0.5 ? Math.sign(gap) * Math.min(Math.abs(gap), 1) : step;
+      } else {
+        this._displayCash = target;
+      }
+      if (!this._elGtaCash) this._elGtaCash = document.getElementById('gta-cash-counter');
+      if (this._elGtaCash) {
+        const txt = this.formatGtaCash(this._displayCash);
+        if (this._elGtaCash.textContent !== txt) this._elGtaCash.textContent = txt;
+      }
+    },
+
     updateHUD() {
-      // Health & Armor Vitals
+      // Health, Armor & Stamina Vitals (Synced to Both Top-Left & GTA Bottom-Left Radar Dock!)
       if (K.Combat) {
-        document.getElementById('hud-hp-bar').style.width = `${K.Combat.health}%`;
-        document.getElementById('hud-hp-val').textContent = Math.round(K.Combat.health);
+        const hpPct = Math.max(0, Math.min(100, K.Combat.health));
         const maxAr = K.Combat.getMaxArmor ? K.Combat.getMaxArmor() : 100;
-        document.getElementById('hud-armor-bar').style.width = `${Math.min(100, (K.Combat.armor / maxAr) * 100)}%`;
+        const arPct = Math.max(0, Math.min(100, (K.Combat.armor / maxAr) * 100));
+        const stPct = Math.max(0, Math.min(100, typeof K.Combat.stamina === 'number' ? K.Combat.stamina : 100));
+
+        document.getElementById('hud-hp-bar').style.width = `${hpPct}%`;
+        document.getElementById('hud-hp-val').textContent = Math.round(hpPct);
+        document.getElementById('hud-armor-bar').style.width = `${arPct}%`;
         document.getElementById('hud-armor-val').textContent = Math.round(K.Combat.armor);
+
+        const rHp = document.getElementById('radar-hp-bar');
+        const rAr = document.getElementById('radar-armor-bar');
+        const rSt = document.getElementById('radar-stamina-bar');
+        if (rHp) {
+          rHp.style.width = `${hpPct}%`;
+          rHp.classList.toggle('is-low', hpPct <= 30);
+        }
+        if (rAr) rAr.style.width = `${arPct}%`;
+        if (rSt) {
+          rSt.style.width = `${stPct}%`;
+          rSt.classList.toggle('is-exhausted', !!K.Combat.staminaExhausted);
+        }
       }
 
 
@@ -1529,6 +1742,8 @@ window.KALUPUR = window.KALUPUR || {};
       const mCash = document.getElementById('hud-cash-mobile');
       if (mCash) mCash.textContent = inDxb ? `AED ${aedVal}` : `₹${K.Player.cash}`;
       document.getElementById('hud-coords').textContent = `${Math.round(K.Player.position.x)}, ${Math.round(K.Player.position.z)}`;
+      const rcTag = document.getElementById('radar-city-tag');
+      if (rcTag) rcTag.textContent = inDxb ? 'DUBAI' : 'KALUPUR';
 
       // Uncollected Empire Safe Pill
       const vPill = document.getElementById('hud-vault-pill');
@@ -1546,27 +1761,45 @@ window.KALUPUR = window.KALUPUR || {};
         document.getElementById('hud-hangout-count-m').textContent = hCount;
       }
 
+      // Update Always-Visible Top-Right GTA 5 SVG Wanted Stars + Search-Mode Slow Flash + Radar Glow!
+      const wStars = K.PoliceSystem.wantedStars;
+      const isSearching = (wStars > 0 && (K.PoliceSystem.aiState === 'SEARCH' || !!K.PoliceSystem.evading));
+      const gtaStarsBox = document.getElementById('gta-wanted-stars');
+      if (gtaStarsBox) {
+        gtaStarsBox.classList.toggle('is-wanted', wStars > 0);
+        gtaStarsBox.classList.toggle('is-searching', isSearching);
+        gtaStarsBox.querySelectorAll('.gta-star-svg').forEach((svg, idx) => {
+          const on = idx < wStars;
+          svg.classList.toggle('active', on);
+          svg.classList.toggle('siren-alt', on && !isSearching && K.PoliceSystem.sirenPhase);
+        });
+      }
+      const rFrame = document.getElementById('gta-radar-frame');
+      if (rFrame) {
+        rFrame.classList.toggle('radar-wanted-red', wStars > 0 && !isSearching && K.PoliceSystem.sirenPhase);
+        rFrame.classList.toggle('radar-wanted-blue', wStars > 0 && !isSearching && !K.PoliceSystem.sirenPhase);
+        rFrame.classList.toggle('radar-searching', isSearching);
+      }
+
       const wPill = document.getElementById('wanted-pill');
-      if (K.PoliceSystem.wantedStars > 0) {
+      if (wStars > 0) {
         wPill.classList.remove('d-none');
-        const isEvading = !!K.PoliceSystem.evading;
-        wPill.classList.toggle('is-evading', isEvading);
+        wPill.classList.toggle('is-evading', isSearching);
         document.querySelectorAll('#wanted-stars-box .wanted-star').forEach((st, idx) => {
-          const on = idx < K.PoliceSystem.wantedStars;
+          const on = idx < wStars;
           st.classList.toggle('active', on);
-          st.classList.toggle('siren-alt', on && !isEvading && K.PoliceSystem.sirenPhase);
-          st.classList.toggle('star-flash', on && isEvading && K.PoliceSystem.sirenPhase);
+          st.classList.toggle('siren-alt', on && !isSearching && K.PoliceSystem.sirenPhase);
+          st.classList.toggle('star-flash', on && isSearching && K.PoliceSystem.sirenPhase);
         });
         const mins = Math.floor(K.PoliceSystem.escapeTimer / 60);
         const secs = Math.floor(K.PoliceSystem.escapeTimer % 60);
         const tStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-        const wStars = K.PoliceSystem.wantedStars;
-        let wStatus = isEvading ? `EVADE ${tStr}` : 'SPOTTED';
-        if (wStars === 1) wStatus = `UNKNOWN ${tStr}`;
-        else if (!isEvading && wStars === 2) wStatus = 'IDENTIFIED';
-        else if (!isEvading && wStars === 3) wStatus = 'CHASE · LATHI';
-        else if (!isEvading && wStars === 4) wStatus = 'MILITARY · KILL';
-        else if (!isEvading && wStars >= 5) wStatus = 'LOCKDOWN · KILL';
+        let wStatus = isSearching ? `SEARCH ${tStr}` : 'PURSUIT';
+        if (wStars === 1) wStatus = `SEARCH ${tStr}`;
+        else if (!isSearching && wStars === 2) wStatus = 'PURSUIT · 2★';
+        else if (!isSearching && wStars === 3) wStatus = 'CHASE · LATHI';
+        else if (!isSearching && wStars === 4) wStatus = 'MILITARY · KILL';
+        else if (!isSearching && wStars >= 5) wStatus = 'LOCKDOWN · KILL';
         document.getElementById('wanted-timer-text').textContent = wStatus;
         document.getElementById('wanted-units-text').textContent = `${K.PoliceSystem.cruisers.length}${wStars >= 4 ? 'MIL' : 'KTR'}${K.PoliceSystem.chopper ? '+AIR' : ''}`;
       } else {
@@ -2055,6 +2288,17 @@ window.KALUPUR = window.KALUPUR || {};
           if (K.AudioFX) K.AudioFX.cash();
         });
       }
+      // Real Ahmedabad MapData & OpenStreetMap Overpass API Controls
+      const osmFetch = document.getElementById('btn-osm-fetch');
+      if (osmFetch) osmFetch.addEventListener('click', () => {
+        const sel = document.getElementById('map-osm-preset');
+        if (K.MapData) K.MapData.loadFromOverpass(sel ? sel.value : 'kalupur');
+      });
+      const osmExport = document.getElementById('btn-osm-export');
+      if (osmExport) osmExport.addEventListener('click', () => { if (K.MapData) K.MapData.exportJSON(); });
+      const osmReset = document.getElementById('btn-osm-reset');
+      if (osmReset) osmReset.addEventListener('click', () => { if (K.MapData) K.MapData.clearOsmOverlay(); });
+
       const mapGunToggle = document.getElementById('btn-map-toggle-weapons');
       if (mapGunToggle) {
         mapGunToggle.addEventListener('click', () => {
@@ -2377,7 +2621,10 @@ window.KALUPUR = window.KALUPUR || {};
       if (tChute) {
         tChute.addEventListener('pointerdown', (e) => {
           e.preventDefault(); e.stopPropagation();
+          try { if (navigator.vibrate) navigator.vibrate(14); } catch (_) {}
+          tChute.classList.add('pressed');
           if (K.Aviation) K.Aviation.deployParachute();
+          setTimeout(() => tChute.classList.remove('pressed'), 160);
         });
       }
 
@@ -2977,9 +3224,11 @@ window.KALUPUR = window.KALUPUR || {};
         resetJoy();
         resetSlideSteer();
         resetAnalogSteer();
-        ['jump', 'flyDown', 'steerLeft', 'steerRight', 'gas', 'brake', 'drift', 'nitro'].forEach((k) => { this.touchInput[k] = false; });
+        ['jump', 'flyDown', 'steerLeft', 'steerRight', 'gas', 'brake', 'drift', 'nitro', 'fire'].forEach((k) => { this.touchInput[k] = false; });
         this.touchInput.steerAnalog = 0;
-        document.querySelectorAll('#mobile-controls .pressed').forEach((el) => el.classList.remove('pressed'));
+        document.querySelectorAll('#mobile-controls .pressed, #mobile-controls .active').forEach((el) => {
+          if (el.id !== 't-sprint-toggle') el.classList.remove('pressed', 'active');
+        });
       };
       window.addEventListener('blur', resetAllTouchInputs);
       document.addEventListener('visibilitychange', () => { if (document.hidden) resetAllTouchInputs(); });
@@ -3043,25 +3292,34 @@ window.KALUPUR = window.KALUPUR || {};
       bindTap('t-exit-veh', () => K.Player.toggleVehicle());
       bindTap('t-talk', () => this.triggerContextAction());
       bindHold('t-jump', 'jump');
-      // Mobile HIT / FIRE button: tap for melee or semi-auto shot, HOLD for full-auto SMG / AK-47!
+      // Mobile HIT / FIRE button with Full Pointer Capture (No Jitter Cutoff While Holding Full-Auto!)
       const tHitEl = document.getElementById('t-hit');
       if (tHitEl) {
-        const stopFire = () => { this.touchInput.fire = false; tHitEl.classList.remove('active'); };
+        let hitPtr = null;
+        const stopFire = (e) => {
+          if (e && hitPtr !== null && e.pointerId !== undefined && e.pointerId !== hitPtr) return;
+          hitPtr = null;
+          this.touchInput.fire = false;
+          tHitEl.classList.remove('active', 'pressed');
+        };
         tHitEl.addEventListener('pointerdown', (e) => {
           e.preventDefault(); e.stopPropagation();
-          tHitEl.classList.add('active');
+          hitPtr = e.pointerId;
+          try { tHitEl.setPointerCapture(e.pointerId); } catch (_) {}
+          haptic(10);
+          tHitEl.classList.add('active', 'pressed');
           this.touchInput.fire = true;
           const cy = K.Main && K.Main.getCameraYaw ? K.Main.getCameraYaw() : (K.Player.rotationY + Math.PI);
           const cp = K.Main && K.Main.getCameraPitch ? K.Main.getCameraPitch() : 0.25;
           if (K.Weapons && K.Weapons.isGunEquipped()) {
             K.Weapons.triggerFire(cy, cp);
           } else if (K.Player.punchNearestLocal(cy, cp)) {
-            this.showToast('Impact! KTR Patrol alerted!');
+            this.showToast('Impact! Police alerted!');
           }
         });
         tHitEl.addEventListener('pointerup', stopFire);
         tHitEl.addEventListener('pointercancel', stopFire);
-        tHitEl.addEventListener('pointerleave', stopFire);
+        tHitEl.addEventListener('lostpointercapture', stopFire);
       }
       bindTap('t-gun-cycle', () => { if (K.Weapons) K.Weapons.cycleWeapon(); });
       bindTap('t-reload-btn', () => { if (K.Weapons) K.Weapons.startReload(); });

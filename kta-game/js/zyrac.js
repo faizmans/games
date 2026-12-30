@@ -1847,7 +1847,7 @@ window.KALUPUR = window.KALUPUR || {};
       if (this.slideTimer >= 5.5) this.cycleBillboardSlide();
 
       const accentHex = ZYRAC_SLIDES[this.slideIndex].accent;
-      for (let i = 0; i < this.ledBorders.length; i++) this.ledBorders[i].color.setHex(accentHex);
+      for (let i = 0; i < this.ledBorders.length; i++) this.ledBorders[i].color.set(accentHex);
     },
 
     getLiveries() {

@@ -3,87 +3,68 @@ window.KALUPUR = window.KALUPUR || {};
 (function (K) {
   'use strict';
 
-  const COMIC_TIPS = K.IS_MOBILE ? [
-    'SMOOTH mode runs ultra-fast with zero lag while keeping every car, hero & landmark intact!',
-    'Tap any comic panel for SFX bursts — then hit PLAY NOW to drop straight into Kalupur!',
-    'Open Phone → Travel to fly to Mega-Dubai: Burj Khalifa L154, Burj Al Arab & eVTOL Sky-Taxi!',
-    'Open Phone → Gear → Wardrobe to wear Kandura, Mafia Suit, Streetwear or 2026 F1 Suit on Faiz!'
-  ] : [
-    'Press [Enter] once ready to fire up KTR Turbo Rixa #01 at Kalupur Tower!',
-    'Drive the 2026 Red Bull RB22 #3 F1, Porsche 911, Lambo SVJ, Ferrari SF90, Bugatti & Rolls-Royce!',
-    'Buy your Burj-View Sky Penthouse or Kalupur Loft with 3-Car Rotating Turntables & Cash Safe!',
-    'Press [3–8] for 8 ballistic firearms, [E] to board ANY ride, [T] for shop/clinic/lift actions!'
-  ];
+  // Real asset manifest preloaded via Promise.all / onload / document.fonts / offscreen canvas
+  const ASSET_MANIFEST = {
+    images: [
+      { url: 'assets/zyrac-logo.png', label: 'ZYRAC Studio Emblem' }
+    ],
+    fonts: [
+      { desc: '700 1em "Space Grotesk"', label: 'Space Grotesk Display' },
+      { desc: '600 1em "Inter"',         label: 'Inter UI Font' },
+      { desc: '700 1em "JetBrains Mono"', label: 'JetBrains Mono Telemetry' }
+    ],
+    audioFiles: [
+      // Any optional external audio URLs added here are preloaded with onload/onerror + timeout fallback!
+    ]
+  };
 
-  const POP_WORDS = ['SKRRRT!', 'VROOM!', 'TURBO!', 'DRS OPEN!', 'MARHABA!', 'KAI PO CHE!'];
-  const POP_STYLES = [
-    { bg: '#E85D04', fg: '#FFFFFF' },
-    { bg: '#FACC15', fg: '#09090B' },
-    { bg: '#38BDF8', fg: '#09090B' },
-    { bg: '#EF4444', fg: '#FFFFFF' },
-    { bg: '#30D158', fg: '#09090B' }
-  ];
+  function withTimeout(promise, ms, fallbackVal) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      };
+      const timer = setTimeout(() => done(fallbackVal), ms);
+      promise.then(done).catch(() => done(fallbackVal));
+    });
+  }
 
   const Preloader = {
     active: true,
     ready: false,
     dismissed: false,
-    rafId: null,
-    targetPct: 0,
-    displayPct: 0,
-    lastInt: -1,
-    tipIdx: 0,
-    tipTimer: null,
     onEnterCallback: null,
-    popIdx: 0,
     _keyHandler: null,
+
+    // Real Dynamic Asset Tracking Counters (ZERO fake timers!)
+    totalUnits: 0,
+    completedUnits: 0,
+    failedAssets: [],
+    loadedAssets: [],
+    imageCache: {},
+    audioCache: {},
+    currentPct: 0,
 
     init() {
       this.active = true;
       this.ready = false;
       this.dismissed = false;
-      this.targetPct = 6;
-      this.displayPct = 0;
-      this.lastInt = -1;
+      this.totalUnits = 0;
+      this.completedUnits = 0;
+      this.failedAssets = [];
+      this.loadedAssets = [];
+      this.currentPct = 0;
 
-      const spread = document.getElementById('comic-spread');
-      if (spread) {
-        // Subtle pointer parallax on desktop for layered comic-art depth
-        if (!K.IS_MOBILE) {
-          spread.addEventListener('pointermove', (e) => {
-            if (!this.active) return;
-            const r = spread.getBoundingClientRect();
-            if (r.width <= 0 || r.height <= 0) return;
-            const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
-            const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
-            spread.style.setProperty('--px', (nx * 4).toFixed(2) + 'px');
-            spread.style.setProperty('--py', (ny * 3).toFixed(2) + 'px');
-          }, { passive: true });
-          spread.addEventListener('pointerleave', () => {
-            spread.style.setProperty('--px', '0px');
-            spread.style.setProperty('--py', '0px');
-          }, { passive: true });
-        }
-
-        // Interactive Comic Panel Click -> Jagged SVG Starburst Pop + Cycle Tip!
-        spread.addEventListener('click', (e) => {
-          if (e.target && e.target.closest('button, a')) return;
-          this.spawnComicPop(e.clientX, e.clientY);
-          this.playPopTone(480 + (this.popIdx % 4) * 75);
-          this.tipIdx = (this.tipIdx + 1) % COMIC_TIPS.length;
-          const bubble = document.getElementById('comic-tip-text');
-          if (bubble) bubble.textContent = COMIC_TIPS[this.tipIdx];
-        });
-      }
-
-      // 3-Way Comic Quality Mode Switches
+      // 3-Way Graphics Quality Switches
       ['cool', 'balanced', 'ultra'].forEach((mode) => {
         const btn = document.getElementById(`pre-perf-${mode}`);
         if (!btn) return;
         btn.addEventListener('click', () => {
           if (K.Perf && K.Perf.setMode) K.Perf.setMode(mode, true);
           this.syncPerfPills(mode);
-          this.playPopTone(640);
           if (K.IS_MOBILE && navigator && navigator.vibrate) {
             try { navigator.vibrate(14); } catch (_) {}
           }
@@ -102,53 +83,18 @@ window.KALUPUR = window.KALUPUR || {};
       };
       window.addEventListener('keydown', this._keyHandler);
 
-      const bubble = document.getElementById('comic-tip-text');
-      if (bubble) bubble.textContent = COMIC_TIPS[0];
-      this.tipTimer = setInterval(() => {
-        if (!this.active) return;
-        this.tipIdx = (this.tipIdx + 1) % COMIC_TIPS.length;
-        const b = document.getElementById('comic-tip-text');
-        if (b) b.textContent = COMIC_TIPS[this.tipIdx];
-      }, 3800);
-
       this.syncPerfPills(K.Perf ? K.Perf.mode : (K.IS_MOBILE ? 'cool' : 'ultra'));
-      this.loop();
+      this.updateProgressUI('Preparing asset manifest...', 'Checking images, fonts, PBR textures & audio');
     },
 
-    spawnComicPop(cx, cy) {
-      const root = document.getElementById('zyrac-preloader');
-      if (!root) return;
-      const word = POP_WORDS[this.popIdx % POP_WORDS.length];
-      const st = POP_STYLES[this.popIdx % POP_STYLES.length];
-      this.popIdx++;
-      const el = document.createElement('div');
-      el.className = 'comic-pop-fx';
-      el.style.left = `${cx}px`;
-      el.style.top = `${cy}px`;
-      el.innerHTML = `
-        <svg class="comic-pop-svg" viewBox="0 0 180 86" aria-hidden="true">
-          <polygon points="90,3 108,21 138,7 136,30 174,28 152,48 176,68 138,66 142,84 108,71 90,85 72,71 38,84 42,66 4,68 28,48 6,28 44,30 42,7 72,21"
-            fill="${st.bg}" stroke="#09090B" stroke-width="4.5" stroke-linejoin="miter"/>
-        </svg>
-        <span class="comic-pop-txt" style="color:${st.fg};">${word}</span>`;
-      root.appendChild(el);
-      setTimeout(() => { if (el.parentNode) el.remove(); }, 680);
-    },
-
-    playPopTone(freq = 520) {
-      try {
-        if (K.AudioFX && K.AudioFX.ctx && K.AudioFX.ctx.state === 'running' && !K.AudioFX.muted) {
-          const c = K.AudioFX.ctx, now = c.currentTime;
-          const osc = c.createOscillator(), g = c.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, now);
-          osc.frequency.exponentialRampToValueAtTime(freq * 1.48, now + 0.06);
-          g.gain.setValueAtTime(0.055, now);
-          g.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
-          osc.connect(g); g.connect(K.AudioFX.getOut());
-          osc.start(now); osc.stop(now + 0.09);
-        }
-      } catch (_) {}
+    getStats() {
+      return {
+        total: this.totalUnits,
+        loaded: this.completedUnits,
+        failed: this.failedAssets.length,
+        pct: this.currentPct,
+        ready: this.ready
+      };
     },
 
     syncPerfPills(activeMode) {
@@ -158,32 +104,215 @@ window.KALUPUR = window.KALUPUR || {};
       });
     },
 
+    // Yields one paint frame so the browser visibly renders the real CSS progress bar transition
     nextFrame() {
-      return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 16)));
+      return new Promise((resolve) => requestAnimationFrame(() => resolve()));
     },
 
-    setStage(pct, _codeTag, headline, subline) {
-      this.targetPct = Math.max(this.targetPct, Math.min(100, pct));
+    updateProgressUI(statusTitle, statusSub) {
+      const pct = this.totalUnits > 0
+        ? Math.min(100, Math.round((this.completedUnits / this.totalUnits) * 100))
+        : 0;
+      this.currentPct = pct;
+
+      const bar = document.getElementById('pre-bar-fill');
+      const num = document.getElementById('pre-pct-num');
+      const cnt = document.getElementById('pre-asset-count');
       const tEl = document.getElementById('pre-stage-title');
       const sEl = document.getElementById('pre-stage-sub');
-      if (tEl && headline) tEl.textContent = headline.toUpperCase();
-      if (sEl && subline) sEl.textContent = subline;
+
+      if (bar) bar.style.width = `${pct}%`;
+      if (num) num.textContent = `${pct}%`;
+      if (cnt && this.totalUnits > 0) cnt.textContent = `${this.completedUnits} / ${this.totalUnits}`;
+      if (tEl && statusTitle) tEl.textContent = statusTitle;
+      if (sEl && statusSub) sEl.textContent = statusSub;
+    },
+
+    markUnitDone(id, ok, statusTitle, statusSub, warnMsg) {
+      this.completedUnits = Math.min(this.totalUnits, this.completedUnits + 1);
+      if (ok) {
+        this.loadedAssets.push(id);
+      } else {
+        this.failedAssets.push(id);
+        console.warn(`[Preloader] Asset fallback (continuing): ${id}`, warnMsg || '');
+      }
+      this.updateProgressUI(statusTitle, statusSub);
+    },
+
+    // =========================================================================
+    // REAL INDIVIDUAL ASSET LOADERS (ALWAYS RESOLVE — NEVER STUCK AT 99%!)
+    // =========================================================================
+    loadImageAsset(entry) {
+      const url = typeof entry === 'string' ? entry : entry.url;
+      const label = (typeof entry === 'object' && entry.label) ? entry.label : url;
+      return withTimeout(new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          this.imageCache[url] = img;
+          if (typeof img.decode === 'function') {
+            img.decode().catch(() => {}).finally(() => resolve({ ok: true, id: url }));
+          } else {
+            resolve({ ok: true, id: url });
+          }
+        };
+        img.onerror = (err) => resolve({ ok: false, id: url, err: err && err.type ? err.type : 'load error' });
+        img.src = url;
+      }), 6000, { ok: false, id: url, err: 'image timeout' }).then((res) => {
+        this.markUnitDone(res.id, res.ok, 'Loading images...', label, res.err);
+        return res;
+      });
+    },
+
+    loadFontAsset(entry) {
+      const desc = entry.desc;
+      const label = entry.label || desc;
+      if (!document.fonts || typeof document.fonts.load !== 'function') {
+        this.markUnitDone(desc, true, 'Loading typography...', label);
+        return Promise.resolve({ ok: true, id: desc });
+      }
+      return withTimeout(
+        document.fonts.load(desc).then(() => ({ ok: true, id: desc })),
+        3500,
+        { ok: false, id: desc, err: 'font timeout (using fallback stack)' }
+      ).then((res) => {
+        this.markUnitDone(res.id, res.ok, 'Loading typography...', label, res.err);
+        return res;
+      });
+    },
+
+    loadAudioAsset(entry) {
+      const url = typeof entry === 'string' ? entry : entry.url;
+      const label = (typeof entry === 'object' && entry.label) ? entry.label : url;
+      return withTimeout(new Promise((resolve) => {
+        try {
+          const audio = new Audio();
+          audio.preload = 'auto';
+          const finish = (ok, err) => {
+            audio.oncanplaythrough = null;
+            audio.onloadeddata = null;
+            audio.onerror = null;
+            if (ok) this.audioCache[url] = audio;
+            resolve({ ok, id: url, err });
+          };
+          audio.oncanplaythrough = () => finish(true);
+          audio.onloadeddata = () => finish(true);
+          audio.onerror = () => finish(false, 'audio decode/network error');
+          audio.src = url;
+          audio.load();
+        } catch (err) {
+          resolve({ ok: false, id: url, err });
+        }
+      }), 5000, { ok: false, id: url, err: 'audio timeout' }).then((res) => {
+        this.markUnitDone(res.id, res.ok, 'Loading audio...', label, res.err);
+        return res;
+      });
+    },
+
+    // =========================================================================
+    // MASTER REAL ASYNC PRELOAD PIPELINE (IMAGES + FONTS + AUDIO + CANVAS PBR)
+    // =========================================================================
+    async preloadAssets(worldTaskCount = 7) {
+      const T = K.Textures;
+      const canvasTasks = [];
+      if (T) {
+        canvasTasks.push(
+          { id: 'tex:asphalt_kalupur', label: 'Baking Kalupur asphalt & PBR roughness maps...', fn: () => { T.createAsphaltTexture('arterial'); T.createAsphaltTexture('city'); T.createAsphaltTexture('lane'); if (T.createAsphaltPBRMaps) { T.createAsphaltPBRMaps('arterial'); T.createAsphaltPBRMaps('city'); } } },
+          { id: 'tex:sidewalk_kerbs',  label: 'Baking sidewalks, kerbs & junction aprons...',    fn: () => { T.createJunctionTexture(); T.createSidewalkTexture(); T.createKerbTexture(); T.createRoadArrowTexture('straight'); T.createRoadArrowTexture('turn'); if (T.createSidewalkPBRMaps) T.createSidewalkPBRMaps(); } },
+          { id: 'tex:oldcity_pbr',     label: 'Baking Old City plaster, glass & sandstone PBR...', fn: () => { T.createSandstoneTexture('#C4A17A'); if (T.createBuildingPBRMaps) T.createBuildingPBRMaps(); if (T.createSandstonePBRMaps) T.createSandstonePBRMaps(); if (T.createGroundPBRMaps) T.createGroundPBRMaps('#35312D', 'rgba(220,205,186,0.045)', 'amd_city'); } },
+          { id: 'tex:dubai_pbr',       label: 'Baking Dubai superhighway & glass tower PBR...',   fn: () => { T.createDubaiAsphaltTexture('arterial'); T.createDubaiAsphaltTexture('city'); T.createDubaiJunctionTexture(); if (T.createDubaiSkyscraperPBR) T.createDubaiSkyscraperPBR('#1A2E47'); } },
+          { id: 'tex:brand_glows',     label: 'Baking ZYRAC signage & volumetric glows...',       fn: () => { T.createGlowSprite('#FDE68A'); T.createGlowSprite('#38BDF8'); T.createGlowSprite('#EF4444'); T.createLicensePlate('GJ-01 ZR 2026', false); } },
+          { id: 'tex:veh_sprites25d',  label: 'Pre-rendering layered 2.5D Ahmedabad vehicle sprites...', fn: () => {
+            if (K.Sprites25D && K.Sprites25D.createOffscreenVehicleSprite) {
+              K.Sprites25D.createOffscreenVehicleSprite('Auto-Rickshaw', 0x15803D);
+              K.Sprites25D.createOffscreenVehicleSprite('Hatchback', 0xF8FAFC);
+              K.Sprites25D.createOffscreenVehicleSprite('Scooter', 0xCBD5E1);
+              K.Sprites25D.createOffscreenVehicleSprite('BRTS Bus', 0x0284C7);
+              K.Sprites25D.createOffscreenVehicleSprite('AMTS Bus', 0xDC2626);
+              K.Sprites25D.createOffscreenVehicleSprite('Gujarat Police', 0xF8FAFC, { isPolice: true });
+              K.Sprites25D.createSoftDropShadowTexture();
+              K.Sprites25D.createHeadlightConeTexture();
+            }
+          } }
+        );
+      }
+      const audioSynthTaskCount = (K.AudioFX && typeof K.AudioFX.preloadSynthCaches === 'function') ? 1 : 0;
+
+      // Exact total real units: Images + Fonts + Audio Files + Synth Buffers + Offscreen Canvas Textures + World/Shader Tasks!
+      this.totalUnits =
+        ASSET_MANIFEST.images.length +
+        ASSET_MANIFEST.fonts.length +
+        ASSET_MANIFEST.audioFiles.length +
+        audioSynthTaskCount +
+        canvasTasks.length +
+        worldTaskCount;
+      this.completedUnits = 0;
+      this.updateProgressUI('Loading images & fonts...', `0 / ${this.totalUnits} assets ready`);
+      await this.nextFrame();
+
+      // 1. Preload all Images, Web Fonts, and Audio Files concurrently via Promise.all!
+      const parallelPromises = []
+        .concat(ASSET_MANIFEST.images.map((im) => this.loadImageAsset(im)))
+        .concat(ASSET_MANIFEST.fonts.map((fn) => this.loadFontAsset(fn)))
+        .concat(ASSET_MANIFEST.audioFiles.map((au) => this.loadAudioAsset(au)));
+
+      await Promise.all(parallelPromises);
+
+      // 2. Precompute Audio Synth PCM Buffers (Zero Autoplay Violation!)
+      if (audioSynthTaskCount > 0) {
+        await this.nextFrame();
+        try {
+          K.AudioFX.preloadSynthCaches();
+          this.markUnitDone('audio:synth_buffers', true, 'Preparing audio engine...', 'Engine, rain & ballistic PCM buffers cached');
+        } catch (err) {
+          this.markUnitDone('audio:synth_buffers', false, 'Preparing audio engine...', 'Audio buffer fallback active', err);
+        }
+      }
+
+      // 3. Asynchronously Bake All Offscreen Canvas & PBR Roughness/Bump Textures (with frame yields!)
+      for (let i = 0; i < canvasTasks.length; i++) {
+        const task = canvasTasks[i];
+        this.updateProgressUI('Loading textures...', task.label);
+        await this.nextFrame();
+        try {
+          task.fn();
+          this.markUnitDone(task.id, true, 'Loading textures...', task.label);
+        } catch (err) {
+          this.markUnitDone(task.id, false, 'Loading textures...', task.label, err);
+        }
+      }
+    },
+
+    // Runs a real tracked world-building / shader-compilation stage with error fallback!
+    async runStageTask(id, statusTitle, statusSub, taskFn) {
+      this.updateProgressUI(statusTitle, statusSub);
+      await this.nextFrame();
+      try {
+        await taskFn();
+        this.markUnitDone(id, true, statusTitle, statusSub);
+      } catch (err) {
+        this.markUnitDone(id, false, statusTitle, `${statusSub} (recovered)`, err);
+      }
+    },
+
+    // Backward-compatible status helper if any module calls setStage
+    setStage(_pct, _tag, headline, subline) {
+      this.updateProgressUI(headline || 'Loading...', subline || '');
     },
 
     markReady(onEnter) {
       this.onEnterCallback = onEnter;
-      this.targetPct = 100;
+      if (this.totalUnits > 0) this.completedUnits = this.totalUnits;
       this.ready = true;
+      this.updateProgressUI(
+        'Ready',
+        K.IS_MOBILE
+          ? 'All assets & GPU shaders compiled — tap PLAY / START'
+          : 'All assets & GPU shaders compiled — click PLAY / START or press Enter'
+      );
 
-      const tEl = document.getElementById('pre-stage-title');
-      const sEl = document.getElementById('pre-stage-sub');
       const btn = document.getElementById('pre-enter-btn');
       const pre = document.getElementById('zyrac-preloader');
-
-      if (tEl) tEl.textContent = 'ENGINE LIVE · READY TO ROLL!';
-      if (sEl) sEl.textContent = K.IS_MOBILE
-        ? 'Tap PLAY NOW to drop straight into Kalupur Tower!'
-        : 'Press ENTER or click PLAY NOW to hit the streets!';
       if (btn) {
         btn.disabled = false;
         btn.classList.add('is-ready');
@@ -195,41 +324,32 @@ window.KALUPUR = window.KALUPUR || {};
       if (!this.ready || this.dismissed) return;
       this.dismissed = true;
       this.active = false;
-      clearInterval(this.tipTimer);
-      if (this.rafId) cancelAnimationFrame(this.rafId);
       if (this._keyHandler) window.removeEventListener('keydown', this._keyHandler);
 
+      // Unlock Web Audio API safely inside user gesture!
       try {
         if (K.AudioFX) {
-          K.AudioFX.ensure();
-          if (K.AudioFX.ctx && K.AudioFX.ctx.state === 'suspended') K.AudioFX.ctx.resume();
-          K.AudioFX.fountainChime();
+          if (K.AudioFX.unlockOnUserGesture) K.AudioFX.unlockOnUserGesture();
+          else K.AudioFX.ensure();
+          if (K.AudioFX.fountainChime) K.AudioFX.fountainChime();
         }
       } catch (_) {}
+
+      // Start the live game loop immediately BEFORE fading out so zero frames flicker!
+      if (typeof this.onEnterCallback === 'function') {
+        this.onEnterCallback();
+      }
 
       const pre = document.getElementById('zyrac-preloader');
       document.body.classList.remove('preloader-active');
       if (pre) {
         pre.classList.add('is-exiting');
-        setTimeout(() => { pre.style.display = 'none'; }, 380);
-      }
-      if (typeof this.onEnterCallback === 'function') {
-        this.onEnterCallback();
-      }
-    },
-
-    loop() {
-      if (!this.active) return;
-      this.rafId = requestAnimationFrame(() => this.loop());
-      this.displayPct += (this.targetPct - this.displayPct) * 0.14;
-      if (this.targetPct >= 100 && this.displayPct > 99.3) this.displayPct = 100;
-      const pctInt = Math.round(this.displayPct);
-      if (pctInt !== this.lastInt) {
-        this.lastInt = pctInt;
-        const bar = document.getElementById('pre-bar-fill');
-        const num = document.getElementById('pre-pct-num');
-        if (bar) bar.style.width = `${pctInt}%`;
-        if (num) num.textContent = `${pctInt}%`;
+        const hideDone = () => {
+          pre.style.display = 'none';
+          pre.removeEventListener('transitionend', hideDone);
+        };
+        pre.addEventListener('transitionend', hideDone);
+        setTimeout(hideDone, 620);
       }
     }
   };

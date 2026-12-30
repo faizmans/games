@@ -653,7 +653,12 @@ window.KALUPUR = window.KALUPUR || {};
                       }
                       if (vA === Player.currentVehicle || vB === Player.currentVehicle) {
                         this.triggerShake(Math.min(0.8, impactSpd / 24));
-                        if (vA.isPolice || vB.isPolice) { PoliceSystem.reportCrime(1); if (impactSpd > 8 && K.Combat) K.Combat.takeDamage(Math.min(20, impactSpd * 0.9), 'Rammed by KTR Patrol Cruiser!'); }
+                        if (vA.isPolice || vB.isPolice) {
+                          PoliceSystem.reportCrime(1, 'police_ram');
+                          if (impactSpd > 8 && K.Combat) K.Combat.takeDamage(Math.min(20, impactSpd * 0.9), 'Rammed by KTR Patrol Cruiser!');
+                        } else if ((vA.isTraffic || vB.isTraffic) && impactSpd > 10.5) {
+                          PoliceSystem.reportCrime(1, 'traffic_hit');
+                        }
                       }
                       const hitByPlayer = (vA === Player.currentVehicle || vB === Player.currentVehicle);
                       if (vA.isTraffic) { vA.stunTimer = 1.6; if (K.Traffic && K.Traffic.reactToImpact) K.Traffic.reactToImpact(vA, impactSpd, hitByPlayer); }

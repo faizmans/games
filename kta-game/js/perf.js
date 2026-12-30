@@ -6,57 +6,57 @@ window.KALUPUR = window.KALUPUR || {};
   const PROFILES = {
     cool: {
       id: 'cool',
-      label: 'Smooth Cool',
-      maxDpr: K.IS_MOBILE ? 1.25 : 1.5,
-      targetFps: 45,
-      idleFps: 15,
+      label: 'HD Smooth',
+      maxDpr: K.IS_MOBILE ? 1.65 : 1.75,
+      targetFps: 60,
+      idleFps: 20,
       shadowEnabled: true,
-      shadowSize: 512,
-      shadowInterval: 4,
-      farClip: 420,
-      minimapHz: 8,
-      hudHz: 8,
-      waterHz: 10,
-      lodDist: 78,
-      maxParticles: 20,
+      shadowSize: 1024,
+      shadowInterval: 3,
+      farClip: 480,
+      minimapHz: 14,
+      hudHz: 12,
+      waterHz: 18,
+      lodDist: 105,
+      maxParticles: 28,
       substeps: 2,
-      envIntensity: 1.0
+      envIntensity: 1.15
     },
     balanced: {
       id: 'balanced',
-      label: 'HD Balanced',
+      label: 'Retina HD',
       maxDpr: 2.0,
-      targetFps: 45,
-      idleFps: 18,
-      shadowEnabled: true,
-      shadowSize: 1024,
-      shadowInterval: 2,
-      farClip: 640,
-      minimapHz: 16,
-      hudHz: 14,
-      waterHz: 22,
-      lodDist: 145,
-      maxParticles: 48,
-      substeps: 3,
-      envIntensity: 1.2
-    },
-    ultra: {
-      id: 'ultra',
-      label: 'Ultra HD',
-      maxDpr: 2.25,
       targetFps: 60,
       idleFps: 24,
       shadowEnabled: true,
+      shadowSize: 1024,
+      shadowInterval: 2,
+      farClip: 680,
+      minimapHz: 20,
+      hudHz: 16,
+      waterHz: 28,
+      lodDist: 160,
+      maxParticles: 52,
+      substeps: 3,
+      envIntensity: 1.25
+    },
+    ultra: {
+      id: 'ultra',
+      label: 'Ultra Retina',
+      maxDpr: 2.5,
+      targetFps: 60,
+      idleFps: 30,
+      shadowEnabled: true,
       shadowSize: 2048,
       shadowInterval: 1,
-      farClip: 820,
-      minimapHz: 28,
-      hudHz: 22,
-      waterHz: 48,
-      lodDist: 260,
+      farClip: 880,
+      minimapHz: 30,
+      hudHz: 24,
+      waterHz: 50,
+      lodDist: 270,
       maxParticles: 80,
       substeps: 4,
-      envIntensity: 1.35
+      envIntensity: 1.4
     }
   };
 
@@ -106,7 +106,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.idleSec = 0;
       this.isIdle = false;
       this.frameCount = 0;
-      this.fpsAvg = K.IS_MOBILE ? 30 : 60;
+      this.fpsAvg = 60;
 
       // Manual shadow-map control: allows skipping shadow pass on idle/alternate frames (massive mobile heat reduction!)
       if (renderer && renderer.shadowMap) {
@@ -185,8 +185,8 @@ window.KALUPUR = window.KALUPUR || {};
 
       this.applyDprAndClip();
       if (this.scene && this.envMap) {
-        // Skip heavy per-pixel PMREM IBL cubemap reflections in Mobile Smooth mode -> huge fragment shader speedup!
-        this.scene.environment = (K.IS_MOBILE && modeId === 'cool') ? null : this.envMap;
+        // Keep precomputed PMREM IBL reflections active across ALL modes so metallic cars & glass towers always shine crisply!
+        this.scene.environment = this.envMap;
       }
       if (this.sunLight && this.sunLight.shadow) {
         if (this.sunLight.shadow.mapSize.width !== p.shadowSize) {
@@ -211,10 +211,10 @@ window.KALUPUR = window.KALUPUR || {};
         if (K.UI && K.UI.saveGame) K.UI.saveGame();
         if (K.UI && K.UI.showToast) {
           K.UI.showToast(modeId === 'cool'
-            ? 'Thermal Mode: COOL (30 FPS Anti-Heat Engine — Play Long Sessions Safely!)'
+            ? 'Graphics Mode: HD SMOOTH (60 FPS VSync + Retina 1.65× Sharpness)'
             : modeId === 'balanced'
-              ? 'Graphics Mode: BALANCED (Crisp 45 FPS + High Detail)'
-              : 'Graphics Mode: ULTRA REALISM (Full 60 FPS + HD Reflections)');
+              ? 'Graphics Mode: RETINA HD (60 FPS + 2.0× Sharpness & High Detail)'
+              : 'Graphics Mode: ULTRA RETINA (60 FPS + 2.5× Max Resolution & 2K Shadows)');
         }
       }
     },
@@ -287,7 +287,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.modalOpen = modalActive;
 
       let effectiveFps = p.targetFps;
-      if (modalActive) effectiveFps = 8;
+      if (modalActive) effectiveFps = 15;
       else if (this.isIdle && K.IS_MOBILE) effectiveFps = p.idleFps;
 
       if (effectiveFps >= 60) {
@@ -532,6 +532,8 @@ window.KALUPUR = window.KALUPUR || {};
         if (!obj.isMesh || !obj.material || Array.isArray(obj.material)) return;
         const m = obj.material;
         if (!m.isMeshStandardMaterial) return;
+        // Preserve full PBR roughness, bump, normal & reflective glass/road/building materials on mobile!
+        if (m.roughnessMap || m.bumpMap || m.normalMap || (m.envMapIntensity && m.envMapIntensity > 0.75)) return;
         if ((m.roughness !== undefined ? m.roughness : 0.5) < 0.70 || (m.metalness || 0) > 0.18) return;
         let lam = this._lambertMap.get(m);
         if (!lam) {
@@ -543,7 +545,10 @@ window.KALUPUR = window.KALUPUR || {};
             side: m.side !== undefined ? m.side : THREE.FrontSide,
             emissive: m.emissive ? m.emissive.clone() : 0x000000,
             emissiveIntensity: m.emissiveIntensity !== undefined ? m.emissiveIntensity : 1,
-            depthWrite: m.depthWrite !== undefined ? m.depthWrite : true
+            depthWrite: m.depthWrite !== undefined ? m.depthWrite : true,
+            polygonOffset: !!m.polygonOffset,
+            polygonOffsetFactor: m.polygonOffsetFactor || 0,
+            polygonOffsetUnits: m.polygonOffsetUnits || 0
           });
           lam._ktrShared = true;
           this._lambertMap.set(m, lam);

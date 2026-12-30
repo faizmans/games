@@ -31,39 +31,25 @@ window.KALUPUR = window.KALUPUR || {};
       const T = K.Textures;
       const Physics = K.Physics;
 
-      const groundTex = T.makeCanvasTexture(512, 512, (ctx, W, H) => {
-        ctx.fillStyle = '#33302D';
-        ctx.fillRect(0, 0, W, H);
-        for (let i = 0; i < 4200; i++) {
-          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.065)';
-          ctx.fillRect(Math.random() * W, Math.random() * H, 4, 4);
-        }
-      });
-      groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
-      groundTex.repeat.set(28, 24);
-      // East City Ground ends cleanly at East Upper Promenade edge (x = -266) so Sabarmati River basin sits cleanly to the West!
-      // Seamless East City + Kankaria Ground with EXACT Circular Hole punched for Sunken Kankaria Lake (274, 312, R=82.2)!
-      // Note: rotateX(-PI/2) maps Shape (sx, sy) -> World (sx, 0, -sy), so Lake (274, 312) sits at Shape (274, -312)!
-      const gShape = new THREE.Shape();
-      gShape.moveTo(-266, 260);
-      gShape.lineTo(520, 260);
-      gShape.lineTo(520, -520);
-      gShape.lineTo(-266, -520);
-      gShape.closePath();
-      const kHole = new THREE.Path();
-      kHole.absarc(274, -312, 82.2, 0, Math.PI * 2, true);
-      gShape.holes.push(kHole);
-      const gGeo = new THREE.ShapeGeometry(gShape, 48);
-      // Tile UVs cleanly in world meters (every 26m repeats the 512px ground texture!)
-      const gPos = gGeo.attributes.position, gUv = gGeo.attributes.uv;
-      for (let i = 0; i < gPos.count; i++) {
-        gUv.setXY(i, (gPos.getX(i) + 266) / 26, (gPos.getY(i) + 520) / 26);
-      }
-      gGeo.rotateX(-Math.PI / 2);
-      groundTex.repeat.set(1, 1);
-      const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.94 }));
-      ground.receiveShadow = true;
-      scene.add(ground);
+      const gPbr = T.createGroundPBRMaps('#35312D', 'rgba(220,205,186,0.045)', 'amd_city');
+      const addGroundSlab = (xMin, xMax, zMin, zMax) => {
+        const w = xMax - xMin, d = zMax - zMin;
+        const rx = Math.max(1, Math.round(w / 24)), rz = Math.max(1, Math.round(d / 24));
+        const tx = gPbr.map.clone(); tx.needsUpdate = true; tx.repeat.set(rx, rz);
+        const rtx = gPbr.roughnessMap.clone(); rtx.needsUpdate = true; rtx.repeat.set(rx, rz);
+        const btx = gPbr.bumpMap.clone(); btx.needsUpdate = true; btx.repeat.set(rx, rz);
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({
+          map: tx, roughnessMap: rtx, bumpMap: btx, bumpScale: 0.035, roughness: 0.92, metalness: 0.04, envMapIntensity: 0.85
+        }));
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set((xMin + xMax) * 0.5, 0, (zMin + zMax) * 0.5);
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+      };
+      addGroundSlab(-266, 192, -260, 500);  // Full Kalupur Old City + Manek Chowk + Station + West Kankaria Approach
+      addGroundSlab(192,  520, -260, 230);  // North-East Kalupur & SVPI Airport Corridor
+      addGroundSlab(356,  520,  230, 500);  // East Kankaria & Go-Karting Arena Surround
+      addGroundSlab(192,  356,  394, 500);  // South Kankaria Lakefront Surround
 
       this.buildRedLineBoundary(scene);
       this.buildKalupurRoads(scene);
@@ -82,6 +68,9 @@ window.KALUPUR = window.KALUPUR || {};
       this.buildPanchkuvaDarwaza(scene, 76, 122);
       this.buildTankshalCityMarket(scene, -76, 84);
       this.buildHotelsAndBlocks(scene);
+      this.buildParkedTwoWheelers(scene);
+      this.buildDadaHarirStepwell(scene, -114, -110);
+      this.buildHeritageFountainCircle(scene, -148, 34);
       this.buildImtiazGarage(scene, -198, 58);
       this.buildCivilHospitalOutpost(scene, -178, -124);
       this.buildChabutra(scene, 30, -82);
@@ -92,11 +81,13 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     setWetRoadSheen(rainRate) {
-      const rough = rainRate > 0.8 ? 0.16 : rainRate > 0 ? 0.30 : 0.78;
-      const metal = rainRate > 0.8 ? 0.55 : rainRate > 0 ? 0.35 : 0.04;
+      const rough = rainRate > 0.8 ? 0.24 : rainRate > 0 ? 0.40 : 0.86;
+      const metal = rainRate > 0.8 ? 0.38 : rainRate > 0 ? 0.22 : 0.06;
+      const envI  = rainRate > 0.8 ? 1.85 : rainRate > 0 ? 1.45 : 1.05;
       for (let i = 0; i < this.roadMaterials.length; i++) {
         this.roadMaterials[i].roughness = rough;
         this.roadMaterials[i].metalness = metal;
+        this.roadMaterials[i].envMapIntensity = envI;
       }
     },
 
@@ -117,7 +108,11 @@ window.KALUPUR = window.KALUPUR || {};
       swBaseTex.wrapS = swBaseTex.wrapT = THREE.RepeatWrapping;
       const kerbBaseTex = T.createKerbTexture();
       kerbBaseTex.wrapS = kerbBaseTex.wrapT = THREE.RepeatWrapping;
-      const sharedSwMat = new THREE.MeshStandardMaterial({ map: swBaseTex, roughness: 0.88 });
+      const swPbr = T.createSidewalkPBRMaps();
+      const sharedSwMat = new THREE.MeshStandardMaterial({
+        map: swBaseTex, roughnessMap: swPbr.roughnessMap, bumpMap: swPbr.bumpMap,
+        bumpScale: 0.04, roughness: 0.88, metalness: 0.04, envMapIntensity: 0.9
+      });
       const sharedKerbMat = new THREE.MeshStandardMaterial({ map: kerbBaseTex, roughness: 0.72 });
       const staticRoadBatch = new THREE.Group();
       scene.add(staticRoadBatch);
@@ -131,8 +126,10 @@ window.KALUPUR = window.KALUPUR || {};
       const arrowStraightTex = T.createRoadArrowTexture('straight');
       const arrowTurnTex = T.createRoadArrowTexture('turn');
 
+      const jAspPbr = T.createAsphaltPBRMaps('city');
       const junctionMat = new THREE.MeshStandardMaterial({
-        map: junctionTex, roughness: 0.76, metalness: 0.06,
+        map: junctionTex, roughnessMap: jAspPbr.roughnessMap, bumpMap: jAspPbr.bumpMap,
+        bumpScale: 0.032, roughness: 0.86, metalness: 0.06, envMapIntensity: 1.10,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
       });
       this.roadMaterials.push(junctionMat);
@@ -157,26 +154,25 @@ window.KALUPUR = window.KALUPUR || {};
         const rx = fz, rz = -fx;
         segCounter++;
 
-        // Exact Unified Elevation Stack (Sidewalk=0.068 < Asphalt=0.130 [-1] < Junction=0.146 [-2] < Markings=0.162 [-3])
-        const yRoad = 0.130;
+        // Strict Zero-Blink Elevation Stack (Ground 0.00 < Sidewalk 0.060 < Apron 0.068 < Asphalt 0.125 [-1] < Junction 0.146 [-2] < Markings 0.165 [-3])
+        const yRoad = 0.125;
 
-        // Trim asphalt slightly tucked UNDER circular junction discs (no gap, no overlap between crossing edges!)
-        const aTrim = jRadA > 0 ? Math.min(fullLen * 0.44, Math.max(0, jRadA - 1.35)) : 0;
-        const bTrim = jRadB > 0 ? Math.min(fullLen * 0.44, Math.max(0, jRadB - 1.35)) : 0;
+        // Straight colinear joins (jRad === 0) meet edge-to-edge cleanly (+0.08m seal); true intersections tuck cleanly under jDisc!
+        const aTrim = jRadA > 0 ? Math.min(fullLen * 0.44, Math.max(0, jRadA - 1.25)) : -0.04;
+        const bTrim = jRadB > 0 ? Math.min(fullLen * 0.44, Math.max(0, jRadB - 1.25)) : -0.04;
         const aspLen = Math.max(1.2, fullLen - aTrim - bTrim);
         const aspMidOff = (aTrim - bTrim) * 0.5;
         const amx = (x1 + x2) * 0.5 + fx * aspMidOff;
         const amz = (z1 + z2) * 0.5 + fz * aspMidOff;
 
-        // Trim sidewalks & kerbs strictly OUTSIDE circular junction sidewalk aprons so sidewalks NEVER slice across streets!
-        const swTrimA = jRadA > 0 ? Math.min(fullLen * 0.46, jRadA + 0.35) : 0;
-        const swTrimB = jRadB > 0 ? Math.min(fullLen * 0.46, jRadB + 0.35) : 0;
+        const swTrimA = jRadA > 0 ? Math.min(fullLen * 0.46, jRadA + 0.25) : -0.04;
+        const swTrimB = jRadB > 0 ? Math.min(fullLen * 0.46, jRadB + 0.25) : -0.04;
         const swLen = fullLen - swTrimA - swTrimB;
         const swMidOff = (swTrimA - swTrimB) * 0.5;
         const smx = (x1 + x2) * 0.5 + fx * swMidOff;
         const smz = (z1 + z2) * 0.5 + fz * swMidOff;
 
-        // 1. Concrete Paving Slab Sidewalk Base (top at y = 0.068m — cleanly below asphalt!)
+        // 1. Concrete Paving Slab Sidewalk Base (top strictly at y = 0.060m — +8mm clear below swApron!)
         if (swLen > 1.5) {
           const swGeo = scaleGeoUV(
             new THREE.BoxGeometry(width + 3.4, 0.12, swLen),
@@ -184,7 +180,7 @@ window.KALUPUR = window.KALUPUR || {};
             Math.max(1, Math.round(swLen / 5.5))
           );
           const sw = new THREE.Mesh(swGeo, sharedSwMat);
-          sw.position.set(smx, 0.008, smz);
+          sw.position.set(smx, 0.0, smz);
           sw.rotation.y = ang;
           sw.receiveShadow = true;
           staticRoadBatch.add(sw);
@@ -203,12 +199,17 @@ window.KALUPUR = window.KALUPUR || {};
           });
         }
 
-        // 3. Multi-Tier Photorealistic Asphalt Surface (Hardware polygonOffset -1, ZERO Z-fighting!)
+        // 3. Multi-Tier Photorealistic PBR Asphalt Surface (Roughness + Micro-Bump + Hardware polygonOffset -1!)
         const tex = T.createAsphaltTexture(style);
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(1, Math.max(1.2, Math.round(aspLen / (style === 'arterial' ? 14 : 12))));
+        const repY = Math.max(1.2, Math.round(aspLen / (style === 'arterial' ? 14 : 12)));
+        tex.repeat.set(1, repY);
+        const aspPbr = T.createAsphaltPBRMaps(style);
+        const rMap = aspPbr.roughnessMap.clone(); rMap.needsUpdate = true; rMap.repeat.set(1, repY);
+        const bMap = aspPbr.bumpMap.clone(); bMap.needsUpdate = true; bMap.repeat.set(1, repY);
         const rMat = new THREE.MeshStandardMaterial({
-          map: tex, roughness: 0.76, metalness: 0.05,
+          map: tex, roughnessMap: rMap, bumpMap: bMap, bumpScale: 0.035,
+          roughness: 0.86, metalness: 0.06, envMapIntensity: 1.12,
           polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
         });
         this.roadMaterials.push(rMat);
@@ -255,6 +256,21 @@ window.KALUPUR = window.KALUPUR || {};
               scene.add(stud);
             }
           }
+        }
+
+        // 5B. Janmarg BRTS Dedicated Corridor Low Steel Guard Fences (Strictly Outside Intersections!)
+        const fenceLen = swLen - 14.0;
+        if (style === 'brts' && fenceLen > 10) {
+          const brtsFenceMat = K.Perf ? K.Perf.getMat('brtsFenceMat', () => new THREE.MeshStandardMaterial({ color: 0x0284C7, metalness: 0.72, roughness: 0.34 })) : new THREE.MeshStandardMaterial({ color: 0x0284C7, metalness: 0.72 });
+          const brtsPostMat = K.Perf ? K.Perf.getMat('brtsPostMat', () => new THREE.MeshStandardMaterial({ color: 0xE2E8F0, metalness: 0.78, roughness: 0.28 })) : new THREE.MeshStandardMaterial({ color: 0xE2E8F0, metalness: 0.78 });
+          [-1, 1].forEach((side) => {
+            const fOff = side * (width * 0.165);
+            const railTop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, fenceLen), brtsFenceMat);
+            railTop.position.set(smx + rx * fOff, 0.76, smz + rz * fOff); railTop.rotation.y = ang;
+            const railMid = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, fenceLen), brtsPostMat);
+            railMid.position.set(smx + rx * fOff, 0.44, smz + rz * fOff); railMid.rotation.y = ang;
+            staticRoadBatch.add(railTop, railMid);
+          });
         }
 
         // 6. Central Raised Median Divider Strictly Clear of All Intersections!
@@ -320,7 +336,7 @@ window.KALUPUR = window.KALUPUR || {};
           jDisc.receiveShadow = true;
           scene.add(jDisc);
 
-          // Outer sidewalk apron curb ring cleanly flush with sidewalk top (y = 0.068m!)
+          // Outer sidewalk apron curb ring cleanly +8mm above sidewalk slab (y = 0.068m -> ZERO Z-fighting!)
           const swApron = new THREE.Mesh(
             new THREE.CircleGeometry(jn.radius + 1.95, 28),
             sharedSwMat
@@ -352,6 +368,8 @@ window.KALUPUR = window.KALUPUR || {};
       rbLaneDash.rotation.x = -Math.PI / 2;
       rbLaneDash.position.set(-6, 0.162, -68);
       scene.add(rbLaneDash);
+
+      if (K.Cinematic && K.Cinematic.buildWetRoadOverlay) K.Cinematic.buildWetRoadOverlay('ahmedabad', scene);
 
       const rbIslandKerb = new THREE.Mesh(
         new THREE.TorusGeometry(5.25, 0.26, 8, 32),
@@ -397,6 +415,10 @@ window.KALUPUR = window.KALUPUR || {};
       this.buildAMTSBusShelter(scene, 138, 84, Math.PI * 0.75, 'REID RD · REVDI BAZAR');
       this.buildAMTSBusShelter(scene, 95, 124, -Math.PI / 4, 'PANCHKUVA DARWAZA');
 
+      // Dedicated Fenced Janmarg BRTS Central-Island Bus Shelters (Along 17.5m BRTS Corridors!)
+      const brtsList = (K.MapData && K.MapData.data && K.MapData.data.brtsStations) ? K.MapData.data.brtsStations : [];
+      brtsList.forEach((st) => this.buildBRTSStation(scene, st));
+
       // 100% Sidewalk-Aligned Bilingual Street Name Signs (ZERO Asphalt Overlap!)
       this.addStreetSign(scene, 162, 26, 'KALUPUR RD · કાલુપુર રોડ');
       this.addStreetSign(scene, -79, 4, 'TANKSHAL RD · ટંકશાળ રોડ');
@@ -441,15 +463,63 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     buildSpeedBreaker(scene, x, z, rotY, width, length) {
+      // Multi-Bar Thermoplastic Yellow/Black Ahmedabad Speed Breaker + Advance Rumble Strips!
       const tex = K.Textures.makeCanvasTexture(128, 32, (ctx, W, H) => {
         for (let ix = 0; ix < W; ix += 16) {
-          ctx.fillStyle = (ix / 16) % 2 === 0 ? '#EAB308' : '#18181B';
+          ctx.fillStyle = (ix / 16) % 2 === 0 ? '#FACC15' : '#18181B';
           ctx.fillRect(ix, 0, 16, H);
         }
+      }, 'amd_speedbreaker_v70');
+      const g = new THREE.Group(); g.position.set(x, 0.135, z); g.rotation.y = rotY;
+      const bump = new THREE.Mesh(new THREE.BoxGeometry(width, 0.15, length), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72 }));
+      bump.receiveShadow = true; g.add(bump);
+      const rumMat = new THREE.MeshBasicMaterial({ color: 0xFACC15 });
+      [-1.55, 1.55].forEach((rz) => {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(width * 0.94, 0.04, 0.24), rumMat);
+        strip.position.set(0, 0.02, rz); g.add(strip);
       });
-      const bump = new THREE.Mesh(new THREE.BoxGeometry(width, 0.16, length), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
-      bump.position.set(x, 0.13, z); bump.rotation.y = rotY; bump.receiveShadow = true; scene.add(bump);
+      scene.add(g);
       K.Physics.speedBreakers.push({ x, z, radius: Math.max(width, length) * 0.52 });
+    },
+
+    // Authentic Ahmedabad Central-Island Fenced Janmarg BRTS Bus Station!
+    buildBRTSStation(scene, st) {
+      const g = new THREE.Group(); g.position.set(st.x, 0.13, st.z); g.rotation.y = st.rotY || 0;
+      const platMat = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, roughness: 0.72 });
+      const blueSteel = new THREE.MeshStandardMaterial({ color: 0x0369A1, metalness: 0.75, roughness: 0.28 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0xBAE6FD, transparent: true, opacity: 0.42, roughness: 0.12, metalness: 0.65 });
+      const orangeTrim = new THREE.MeshStandardMaterial({ color: 0xEA580C, roughness: 0.32 });
+
+      // Compact 2.1m Central Island Boarding Platform (Leaves 7.7m clear road on BOTH sides!)
+      const plat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 12.6), platMat);
+      plat.position.y = 0.21; plat.receiveShadow = true; g.add(plat);
+      // Curved Sleek Blue/White Roof Canopy + Steel Columns
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.18, 13.0), blueSteel);
+      roof.position.y = 3.25; roof.castShadow = true; g.add(roof);
+      const fascia = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.14, 13.06), orangeTrim);
+      fascia.position.y = 3.12; g.add(fascia);
+      [-5.6, -1.8, 1.8, 5.6].forEach((pz) => {
+        [-0.92, 0.92].forEach((px) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.9, 8), blueSteel);
+          col.position.set(px, 1.78, pz); g.add(col);
+        });
+      });
+      // Fenced Glass Sliding Boarding Doors & Safety Railings along Both Sides
+      [-0.98, 0.98].forEach((gx) => {
+        const glassWall = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.7, 9.6), glassMat);
+        glassWall.position.set(gx, 1.25, 0); g.add(glassWall);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.10, 12.2), blueSteel);
+        rail.position.set(gx, 1.05, 0); g.add(rail);
+      });
+      // Glowing Bilingual JANMARG BRTS LED Boards (Front, Back & Both Sides)
+      const boardF = K.Textures.createShopBoard(st.name, st.gu, '#090D16', '#38BDF8', 2.4, 0.62);
+      boardF.position.set(0, 3.62, 6.52); g.add(boardF);
+      const boardB = boardF.clone(); boardB.position.z = -6.52; boardB.rotation.y = Math.PI; g.add(boardB);
+      const glow = K.Textures.createGlowSprite('#38BDF8');
+      glow.scale.set(4.5, 2.8, 1); glow.position.set(0, 2.8, 0); g.add(glow);
+      this.shopGlows.push(glow);
+      scene.add(g);
+      K.Physics.addStaticBox(st.x, st.z, 2.1, 12.4, 3.4);
     },
 
     buildStuntRamp(scene, x, z, rotY, w, l, h) {
@@ -1186,24 +1256,8 @@ window.KALUPUR = window.KALUPUR || {};
     },
 
     buildHotelsAndBlocks(scene) {
-      const buildings = [
-        { x: -158, z: -22, w: 16, h: 13, d: 11, wall: '#4338CA', shut: '#64748B', label: 'SUNSHINE DORMITORY', gu: 'સનશાઇન ડોર્મિટરી', col: '#A78BFA', face: 'S' },
-        { x: -82, z: -32, w: 16, h: 16, d: 12, wall: '#475569', shut: '#D95D39', label: 'HOTEL GITANJALI', gu: 'હોટેલ ગીતાંજલિ', col: '#F472B6', face: 'S' },
-        { x: 4, z: -22, w: 14, h: 14, d: 11, wall: '#57534E', shut: '#0284C7', label: 'KALUPUR GUEST HOUSE', gu: 'કાલુપુર ગેસ્ટ હાઉસ', col: '#F472B6', face: 'S' },
-        { x: 50, z: -16, w: 18, h: 16, d: 12, wall: '#334155', shut: '#E29B47', label: 'HOTEL SAGAR INN', gu: 'હોટેલ સાગર ઇન', col: '#FB7185', face: 'S' },
-        { x: 176, z: -104, w: 14, h: 15, d: 14, wall: '#475569', shut: '#DB2777', label: 'SHREE MAHAVIR GUEST HOUSE', gu: 'શ્રી મહાવીર ગેસ્ટ હાઉસ', col: '#F472B6', face: 'W' },
-        { x: -178, z: 62, w: 26, h: 13, d: 30, wall: '#6B5B4B', shut: '#B45309', label: 'JAYANTI DALAL TEXTILES', gu: 'જયંતી દલાલ રોડ', col: '#E29B47', face: 'E', pol: true },
-        { x: -16, z: 48, w: 26, h: 14, d: 24, wall: '#57534E', shut: '#15803D', label: 'KALUPUR KAPAD BAZAR', gu: 'કાપડ બજાર', col: '#4ADE80', face: 'N', pol: true },
-        { x: 36, z: 46, w: 26, h: 15, d: 24, wall: '#44403C', shut: '#0369A1', label: 'REVDI WHOLESALE MART', gu: 'રેવડી બજાર', col: '#38BDF8', face: 'N' },
-        { x: 86, z: 46, w: 22, h: 15, d: 22, wall: '#334155', shut: '#D97706', label: 'STATION BAZAR STORES', gu: 'સ્ટેશન બજાર', col: '#F59E0B', face: 'N' },
-        { x: -14, z: 96, w: 28, h: 13, d: 18, wall: '#4B5563', shut: '#B91C1C', label: 'GANDHI RD BOOKS & FARSAN', gu: 'ગાંધી રોડ બજાર', col: '#F59E0B', face: 'S' },
-        { x: 32, z: 94, w: 22, h: 14, d: 18, wall: '#5C4033', shut: '#0F766E', label: 'PANCHKUVA CYCLE MARKET', gu: 'સાયકલ માર્કેટ', col: '#2DD4BF', face: 'S', pol: true },
-        { x: 148, z: 34, w: 15, h: 14, d: 13, wall: '#3F3F46', shut: '#CA8A04', label: 'TARPAULIN & CANVAS HUB', gu: 'તાડપત્રી બજાર', col: '#EAB308', face: 'N' },
-        { x: -92, z: -84, w: 24, h: 12, d: 18, wall: '#7C5338', shut: '#9A3412', label: 'PANCHPATTI POL HAVELI', gu: 'પાંચપટ્ટી પોળ', col: '#F5B041', face: 'S', pol: true },
-        { x: 46, z: -64, w: 22, h: 12, d: 16, wall: '#6D4C3D', shut: '#B45309', label: 'MOTI BALUCHWAD POL', gu: 'મોતી બલુચવાડ પોળ', col: '#4ADE80', face: 'W', pol: true },
-        { x: 102, z: -54, w: 24, h: 14, d: 18, wall: '#334155', shut: '#0F766E', label: 'KALUPUR CHOWK PLAZA', gu: 'કાલુપુર ચોક', col: '#2DD4BF', face: 'S' },
-        { x: 102, z: -86, w: 18, h: 13, d: 14, wall: '#5C4033', shut: '#D95D39', label: 'POLE RD CARVINGS', gu: 'પોળ રોડ', col: '#E29B47', face: 'N', pol: true }
-      ];
+      // Load Structured Ahmedabad Commercial Complexes, Shopfronts & Pol Havelis directly from K.MapData!
+      const buildings = (K.MapData && K.MapData.data && K.MapData.data.buildings) ? K.MapData.data.buildings : [];
 
       const woodMat = new THREE.MeshStandardMaterial({ color: 0x4A2811, roughness: 0.85 });
       const acMat = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, roughness: 0.5, metalness: 0.3 });
@@ -1212,8 +1266,14 @@ window.KALUPUR = window.KALUPUR || {};
 
       buildings.forEach((b, idx) => {
         const g = new THREE.Group(); g.position.set(b.x, 0, b.z);
-        const tex = K.Textures.createOldCityBuildingTexture(b.wall, b.shut, '#FDE68A');
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.76 }));
+        const tex = (b.pol && K.Textures.createPolHaveliTexture)
+          ? K.Textures.createPolHaveliTexture(b.wall, '#4A2811')
+          : K.Textures.createOldCityBuildingTexture(b.wall, b.shut, '#FDE68A');
+        const bPbr = K.Textures.createBuildingPBRMaps();
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), new THREE.MeshStandardMaterial({
+          map: tex, roughnessMap: bPbr.roughnessMap, bumpMap: bPbr.bumpMap, bumpScale: 0.065,
+          roughness: 0.92, metalness: 0.08, envMapIntensity: 1.25
+        }));
         mesh.position.y = b.h / 2; mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh);
 
         // Realistic Old City Architectural Depth: Sidewalk Otla Plinth, Floor Cornices, Parapet Wall & Solar Panel!
@@ -1273,15 +1333,139 @@ window.KALUPUR = window.KALUPUR || {};
           awn.position.set(signDir * (b.w / 2 + 0.85), 3.6, 0); awn.rotation.z = -signDir * 0.22; g.add(awn);
         }
 
-        const board = K.Textures.createShopBoard(b.label, b.gu, '#111319', b.col, Math.min((isZFace ? b.w : b.d) * 0.78, 12), 2.0);
-        if (b.face === 'S') board.position.set(0, 5.2, b.d / 2 + 0.16);
-        else if (b.face === 'N') { board.position.set(0, 5.2, -b.d / 2 - 0.16); board.rotation.y = Math.PI; }
-        else if (b.face === 'E') { board.position.set(b.w / 2 + 0.16, 5.2, 0); board.rotation.y = Math.PI / 2; }
-        else { board.position.set(-b.w / 2 - 0.16, 5.2, 0); board.rotation.y = -Math.PI / 2; }
+        const board = K.Textures.createShopBoard(b.label, b.gu, '#111319', b.col, Math.min((isZFace ? b.w : b.d) * 0.80, 12.4), 2.1);
+        if (b.face === 'S') board.position.set(0, 5.2, b.d / 2 + 0.18);
+        else if (b.face === 'N') { board.position.set(0, 5.2, -b.d / 2 - 0.18); board.rotation.y = Math.PI; }
+        else if (b.face === 'E') { board.position.set(b.w / 2 + 0.18, 5.2, 0); board.rotation.y = Math.PI / 2; }
+        else { board.position.set(-b.w / 2 - 0.18, 5.2, 0); board.rotation.y = -Math.PI / 2; }
         g.add(board);
+        // Glowing LED Shopfront Halo at Night for Shops (Kitli, Farsan, Medical, Mobile, Pan, Fast Food, Textile!)
+        if (b.ledGlow) {
+          const ledHalo = K.Textures.createGlowSprite(b.col || '#FACC15');
+          ledHalo.scale.set(6.4, 3.0, 1);
+          ledHalo.position.copy(board.position).add(new THREE.Vector3(
+            b.face === 'E' ? 0.6 : b.face === 'W' ? -0.6 : 0,
+            0,
+            b.face === 'S' ? 0.6 : b.face === 'N' ? -0.6 : 0
+          ));
+          g.add(ledHalo);
+          this.shopGlows.push(ledHalo);
+        }
 
         scene.add(g); K.Physics.addStaticBox(b.x, b.z, b.w, b.d);
       });
+    },
+
+    // Parked Activa-Style Scooters & Commuter Motorcycles Neatly Outside Ahmedabad Shops!
+    buildParkedTwoWheelers(scene) {
+      const clusters = (K.MapData && K.MapData.data && K.MapData.data.parkedTwoWheelers) ? K.MapData.data.parkedTwoWheelers : [];
+      const colors = [0xF8FAFC, 0x94A3B8, 0x0EA5E9, 0x991B1B, 0x1E293B];
+      const darkMat = K.Perf ? K.Perf.getMat('parkedSeat', () => new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.85 })) : new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.85 });
+      const chromeMat = K.Perf ? K.Perf.getMat('parkedChr', () => new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.8, roughness: 0.25 })) : new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.8 });
+
+      clusters.forEach((cl, ci) => {
+        for (let i = 0; i < (cl.count || 3); i++) {
+          const sx = cl.x + (i - 1) * 1.45;
+          const sz = cl.z;
+          const isMoto = (i + ci) % 3 === 2;
+          const col = colors[(ci + i) % colors.length];
+          const pMat = K.Perf ? K.Perf.getMat(`pkBike_${col}`, () => new THREE.MeshStandardMaterial({ color: col, roughness: 0.28, metalness: 0.45 })) : new THREE.MeshStandardMaterial({ color: col, roughness: 0.28 });
+          const bg = new THREE.Group();
+          bg.position.set(sx, 0.08, sz);
+          bg.rotation.y = (cl.rotY || 0) + (i - 1) * 0.14;
+          bg.rotation.z = 0.09; // Natural side-stand lean!
+
+          // Wheels
+          [-0.52, 0.56].forEach((wz) => {
+            const w = new THREE.Mesh(new THREE.CylinderGeometry(isMoto ? 0.28 : 0.22, isMoto ? 0.28 : 0.22, 0.14, 10), darkMat);
+            w.rotation.z = Math.PI / 2; w.position.set(0, isMoto ? 0.28 : 0.22, wz); bg.add(w);
+          });
+          if (isMoto) {
+            const tank = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.56), pMat);
+            tank.position.set(0, 0.78, 0.16); bg.add(tank);
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.74), darkMat);
+            seat.position.set(0, 0.70, -0.34); bg.add(seat);
+          } else {
+            // Classic Honda Activa-Style Scooter Silhouette!
+            const rear = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.36, 0.78), pMat);
+            rear.position.set(0, 0.48, -0.26); bg.add(rear);
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.72), darkMat);
+            seat.position.set(0, 0.72, -0.28); bg.add(seat);
+            const apron = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.66, 0.20), pMat);
+            apron.position.set(0, 0.64, 0.50); apron.rotation.x = -0.18; bg.add(apron);
+          }
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.62, 6), chromeMat);
+          bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.02, 0.42); bg.add(bar);
+          scene.add(bg);
+        }
+      });
+    },
+
+    // Iconic Ahmedabad Heritage Stepwell (Dada Harir / Adalaj-Inspired Sunken Vav Pavilion!)
+    buildDadaHarirStepwell(scene, x, z) {
+      const g = new THREE.Group(); g.position.set(x, 0, z);
+      const stoneMat = new THREE.MeshStandardMaterial({ map: K.Textures.createSandstoneTexture('#C28D5B'), roughness: 0.84 });
+      const darkStone = new THREE.MeshStandardMaterial({ color: 0x784B2A, roughness: 0.86 });
+      const waterMat = new THREE.MeshStandardMaterial({ color: 0x0E7490, roughness: 0.14, metalness: 0.62 });
+
+      // Outer Carved Parapet Enclosure + Stepped Entrance Pavilion
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.6, 17.6), stoneMat);
+      plinth.position.y = 0.3; plinth.receiveShadow = true; g.add(plinth);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 12.2), waterMat);
+      pool.rotation.x = -Math.PI / 2; pool.position.y = 0.62; g.add(pool);
+
+      // Stepped Descending Sandstone Galleries on Both Sides
+      [-5.4, 5.4].forEach((sx) => {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 16.8), stoneMat);
+        wall.position.set(sx, 1.4, 0); wall.castShadow = true; g.add(wall);
+      });
+      // Triple-Bay Carved Pillared Pavilion Arches Spanning the Stepwell
+      [-5.2, 0, 5.2].forEach((pz) => {
+        [-3.6, 0, 3.6].forEach((px) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 4.4, 8), darkStone);
+          col.position.set(px, 2.5, pz); col.castShadow = true; g.add(col);
+        });
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.85, 1.6), stoneMat);
+        lintel.position.set(0, 4.9, pz); lintel.castShadow = true; g.add(lintel);
+      });
+      // Octagonal Heritage Chhatri Dome Crown at North Well Shaft
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(2.6, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), stoneMat);
+      dome.position.set(0, 5.3, -5.2); dome.castShadow = true; g.add(dome);
+      const sign = K.Textures.createShopBoard('HERITAGE VAV · STEPWELL', 'અમદાવાદ ઐતિહાસિક વાવ · EST. 1499', '#1A130D', '#F59E0B', 9.2, 1.5);
+      sign.position.set(0, 5.4, 6.2); g.add(sign);
+
+      scene.add(g);
+      K.Physics.addStaticBox(x, z, 13.6, 17.6, 6.5);
+    },
+
+    // Iconic Ahmedabad Heritage Fountain & Statue Monument Circle (Ashram–Relief Plaza!)
+    buildHeritageFountainCircle(scene, x, z) {
+      const g = new THREE.Group(); g.position.set(x, 0, z);
+      const stoneMat = new THREE.MeshStandardMaterial({ map: K.Textures.createSandstoneTexture('#D4B595'), roughness: 0.78 });
+      const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xB47B38, metalness: 0.85, roughness: 0.25 });
+      const waterMat = new THREE.MeshStandardMaterial({ color: 0x0EA5E9, roughness: 0.10, metalness: 0.55, transparent: true, opacity: 0.86 });
+
+      const basin = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.0, 0.75, 24), stoneMat);
+      basin.position.y = 0.38; basin.receiveShadow = true; g.add(basin);
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(5.0, 24), waterMat);
+      pool.rotation.x = -Math.PI / 2; pool.position.y = 0.78; g.add(pool);
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.9, 2.8, 12), stoneMat);
+      ped.position.y = 1.8; ped.castShadow = true; g.add(ped);
+      // Stylized Bronze Heritage Monument Figure + Glowing Water Jets
+      const statue = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, 2.2, 10), bronzeMat);
+      statue.position.y = 4.2; statue.castShadow = true; g.add(statue);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), bronzeMat);
+      head.position.y = 5.55; g.add(head);
+      const jet = new THREE.Mesh(
+        new THREE.ConeGeometry(1.8, 2.4, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xBAE6FD, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+      );
+      jet.position.y = 2.0; jet.rotation.x = Math.PI; g.add(jet);
+      const halo = K.Textures.createGlowSprite('#38BDF8');
+      halo.scale.set(6.0, 6.0, 1); halo.position.y = 2.6; g.add(halo);
+      this.shopGlows.push(halo);
+      scene.add(g);
+      K.Physics.addStaticCircle(x, z, 6.0);
     },
 
     // REAL KALUPUR LANDMARK: Attarwala Chamber (Historic Commercial Arcade Opposite Kalupur Tower!)
@@ -1451,14 +1635,38 @@ window.KALUPUR = window.KALUPUR || {};
         K.Physics.addStaticCircle(tx, tz, 0.42);
       });
 
-      // Roadside Ahmedabad Street Food Laris (Handcarts with Striped Umbrellas!)
+      // Iconic Spreading Ahmedabad Banyan Trees (Aerial Prop Roots + Sandstone Otla Platform!)
+      const banyanSpots = [
+        [-231, -52], [-126, -78], [72, -126], [142, 148], [-136, 122]
+      ];
+      const otlaMat = new THREE.MeshStandardMaterial({ color: 0xC29B74, roughness: 0.85 });
+      const banyanLeafMat = new THREE.MeshStandardMaterial({ color: 0x14532D, roughness: 0.84 });
+      banyanSpots.forEach(([bx, bz]) => {
+        if (!K.Physics.isSpotClear(bx, bz, 1.8)) return;
+        const bg = new THREE.Group(); bg.position.set(bx, 0, bz);
+        const otla = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.85, 0.55, 10), otlaMat);
+        otla.position.y = 0.28; otla.receiveShadow = true; bg.add(otla);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.68, 4.2, 10), trunkMat);
+        trunk.position.y = 2.2; trunk.castShadow = true; bg.add(trunk);
+        // Hanging Banyan Aerial Prop Roots
+        for (let r = 0; r < 5; r++) {
+          const a = (r / 5) * Math.PI * 2;
+          const prop = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.6, 6), trunkMat);
+          prop.position.set(Math.cos(a) * 1.15, 2.0, Math.sin(a) * 1.15);
+          bg.add(prop);
+        }
+        [[0, 5.2, 0, 3.2], [-1.9, 4.6, 0.9, 2.1], [1.9, 4.7, -0.8, 2.2], [0.4, 4.5, 1.8, 2.0]].forEach(([cx, cy, cz, rad]) => {
+          const lobe = new THREE.Mesh(new THREE.SphereGeometry(rad, 10, 8), banyanLeafMat);
+          lobe.scale.set(1.15, 0.72, 1.15); lobe.position.set(cx, cy, cz); lobe.castShadow = true; bg.add(lobe);
+        });
+        scene.add(bg);
+        K.Physics.addStaticCircle(bx, bz, 1.65);
+      });
+
+      // Roadside Ahmedabad Street Food Laaris & Kitlis (Driven from K.MapData.data.stalls!)
       const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400E, roughness: 0.82 });
       const steelMat = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.7, roughness: 0.3 });
-      const lariSpots = [
-        { x: 162, z: 34, label: 'KALUPUR KHAMAN & FAFDA', col: '#F59E0B', rotY: -Math.PI / 2 },
-        { x: -72, z: 120, label: 'GANDHI RD MASKABUN', col: '#EF4444', rotY: 0 },
-        { x: -96, z: 54, label: 'TANKSHAL CUTTING CHAI', col: '#38BDF8', rotY: 0.7 }
-      ];
+      const lariSpots = (K.MapData && K.MapData.data && K.MapData.data.stalls) ? K.MapData.data.stalls : [];
       lariSpots.forEach((ls) => {
         if (!K.Physics.isSpotClear(ls.x, ls.z, 1.6)) return;
         const lg = new THREE.Group(); lg.position.set(ls.x, 0, ls.z); lg.rotation.y = ls.rotY;
@@ -1471,8 +1679,11 @@ window.KALUPUR = window.KALUPUR || {};
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 6), steelMat); pole.position.y = 1.9; lg.add(pole);
         const umb = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.55, 8), new THREE.MeshStandardMaterial({ color: ls.col, roughness: 0.65 }));
         umb.position.y = 3.05; umb.castShadow = true; lg.add(umb);
-        const brd = K.Textures.createShopBoard(ls.label, 'FRESH · ₹20', '#111319', ls.col, 2.2, 0.45);
+        const brd = K.Textures.createShopBoard(ls.label, ls.sub || 'FRESH · ₹20', '#111319', ls.col, 2.3, 0.50);
         brd.position.set(0, 0.88, 0.70); lg.add(brd);
+        const lGlow = K.Textures.createGlowSprite(ls.col || '#FDE68A');
+        lGlow.scale.set(3.2, 2.4, 1); lGlow.position.set(0, 2.1, 0); lg.add(lGlow);
+        this.shopGlows.push(lGlow);
         scene.add(lg);
         K.Physics.addStaticBox(ls.x, ls.z, 2.4, 1.5);
       });

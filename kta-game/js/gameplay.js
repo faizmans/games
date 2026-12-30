@@ -289,7 +289,7 @@ window.KALUPUR = window.KALUPUR || {};
       const sz = pPos.z + Math.sin(ang) * 34;
       if (K.Physics && !K.Physics.isSpotClear(sx, sz, 1.0, 0.2)) return;
       if (K.World && K.World.isDubai() && K.Dubai && K.Dubai.isInGulfWater(sx, sz)) return;
-      if (!(K.World && K.World.isDubai()) && K.Riverfront && K.Riverfront.isInRiver(sx, sz)) return;
+      if (!(K.World && K.World.isDubai()) && K.Riverfront && K.Riverfront.isInRiverChannel && K.Riverfront.isInRiverChannel(sx)) return;
 
       const sy = K.Riverfront ? K.Riverfront.getGroundInfo(sx, sz, 2.0).y : 0.125;
       const rig = K.Characters.createRealisticHumanRig({ skin: '#c68642', shirt: '#DC2626', pants: '#111827', hatColor: '#18181B' });

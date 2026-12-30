@@ -21,8 +21,24 @@ window.KALUPUR = window.KALUPUR || {};
     const pantsHex = String(opts.pants || '#1E2430');
     const hairHex = String(opts.hair || '#14151A');
     const skinMat = getHM('h_skin_' + skinHex, () => new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.58, metalness: 0.04 }));
-    const shirtMat = getHM('h_shirt_' + shirtHex, () => new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.74, metalness: 0.04 }));
-    const pantsMat = getHM('h_pants_' + pantsHex, () => new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.80, metalness: 0.04 }));
+    const outfitStyle = opts.outfitStyle || 'casual';
+    const isDenimPants = opts.denim || pantsHex.toLowerCase().includes('1e3a') || pantsHex.toLowerCase().includes('1e40');
+    const shirtTex = (K.Sprites25D && K.Sprites25D.createHumanClothingTexture)
+      ? K.Sprites25D.createHumanClothingTexture(outfitStyle, shirtHex, opts.accent || '#FACC15')
+      : null;
+    const pantsTex = (isDenimPants && K.Sprites25D && K.Sprites25D.createHumanClothingTexture)
+      ? K.Sprites25D.createHumanClothingTexture('denim', pantsHex, '#F59E0B')
+      : null;
+    const shirtMat = getHM(`h_shirt_${outfitStyle}_${shirtHex}`, () => new THREE.MeshStandardMaterial({ color: shirtTex ? 0xFFFFFF : shirtHex, map: shirtTex, roughness: 0.74, metalness: 0.04 }));
+    const pantsMat = getHM(`h_pants_${isDenimPants ? 'dn_' : ''}${pantsHex}`, () => new THREE.MeshStandardMaterial({ color: pantsTex ? 0xFFFFFF : pantsHex, map: pantsTex, roughness: 0.82, metalness: 0.04 }));
+
+    // Grounded Soft Blurred Contact Shadow Directly Beneath Character's Feet!
+    const hShTex = (K.Sprites25D && K.Sprites25D.createSoftDropShadowTexture) ? K.Sprites25D.createSoftDropShadowTexture() : null;
+    const contactShadowMat = getHM('h_contactShadow', () => new THREE.MeshBasicMaterial({ map: hShTex, color: 0xFFFFFF, transparent: true, opacity: 0.62, depthWrite: false }));
+    const contactShadow = new THREE.Mesh(hGeo('hShadow', () => new THREE.PlaneGeometry(0.86, 0.86)), contactShadowMat);
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.016;
+    root.add(contactShadow);
     const hairMat = getHM('h_hair_' + hairHex, () => new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.78, metalness: 0.06 }));
     const collarMat = getHM('h_collar', () => new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.72 }));
     const beltMat = getHM('h_belt', () => new THREE.MeshStandardMaterial({ color: 0x18181B, roughness: 0.52, metalness: 0.18 }));
@@ -55,6 +71,26 @@ window.KALUPUR = window.KALUPUR || {};
 
     const chest = new THREE.Mesh(hGeo('chest', () => new THREE.CylinderGeometry(0.222, 0.186, 0.31, 14)), shirtMat);
     chest.scale.set(1.18, 1, 0.74); chest.position.y = 1.40; chest.castShadow = true; upperGrp.add(chest);
+
+    // Traditional Indian Kurta Tunic Skirt Hem Over Hips when outfitStyle === 'kurta'!
+    if (outfitStyle === 'kurta') {
+      const kurtaHem = new THREE.Mesh(hGeo('kurtaHem', () => new THREE.CylinderGeometry(0.185, 0.215, 0.32, 12)), shirtMat);
+      kurtaHem.scale.set(1.12, 1, 0.78);
+      kurtaHem.position.y = 0.86; kurtaHem.castShadow = true; pelvisGrp.add(kurtaHem);
+    }
+    // Commuter / Student 3D Backpack with Dual Straps when opts.backpack is set!
+    if (opts.backpack) {
+      const bpHex = typeof opts.backpack === 'string' ? opts.backpack : '#1E293B';
+      const bpMat = getHM('h_bp_' + bpHex, () => new THREE.MeshStandardMaterial({ color: bpHex, roughness: 0.78 }));
+      const pack = new THREE.Mesh(hGeo('bpMain', () => new THREE.BoxGeometry(0.28, 0.38, 0.15)), bpMat);
+      pack.position.set(0, 1.32, -0.19); pack.castShadow = true; upperGrp.add(pack);
+      const pouch = new THREE.Mesh(hGeo('bpPouch', () => new THREE.BoxGeometry(0.22, 0.16, 0.06)), collarMat);
+      pouch.position.set(0, 1.24, -0.27); upperGrp.add(pouch);
+      [-0.12, 0.12].forEach((sx) => {
+        const strap = new THREE.Mesh(hGeo('bpStrap', () => new THREE.BoxGeometry(0.04, 0.36, 0.26)), bpMat);
+        strap.position.set(sx, 1.38, -0.02); upperGrp.add(strap);
+      });
+    }
 
     // Subtle Jacket/Kurta Collar & Chest Placket Detail
     const collar = new THREE.Mesh(hGeo('collar', () => new THREE.TorusGeometry(0.105, 0.022, 6, 14)), collarMat);
@@ -101,11 +137,32 @@ window.KALUPUR = window.KALUPUR || {};
       detailParts.push(scl, ir, lid, brow);
     });
 
-    // Layered Stylized Hair (Cap + Textured Top Volume + Back Taper)
+    // Layered Stylized Hair + Distinct Hair Styles, Baseball Caps, Peaked Gujarat Police Caps & Helmets!
     const hairCap = new THREE.Mesh(hGeo('hairCap', () => new THREE.SphereGeometry(0.136, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56)), hairMat);
     hairCap.scale.set(0.93, 1.06, 0.99); hairCap.position.set(0, 0.018, -0.008); headGrp.add(hairCap);
-    const hairTop = new THREE.Mesh(hGeo('hairTop', () => new THREE.SphereGeometry(0.105, 10, 8)), hairMat);
-    hairTop.scale.set(1.02, 0.58, 1.15); hairTop.position.set(0.008, 0.118, 0.016); hairTop.rotation.x = -0.14; headGrp.add(hairTop);
+    if (opts.hairStyle === 'bun') {
+      const bun = new THREE.Mesh(hGeo('hBun', () => new THREE.SphereGeometry(0.068, 8, 8)), hairMat);
+      bun.position.set(0, 0.06, -0.14); headGrp.add(bun);
+    } else if (opts.hairStyle === 'curly') {
+      const curl = new THREE.Mesh(hGeo('hCurl', () => new THREE.SphereGeometry(0.128, 10, 8)), hairMat);
+      curl.scale.set(1.06, 0.72, 1.08); curl.position.set(0, 0.11, -0.01); headGrp.add(curl);
+    } else {
+      const hairTop = new THREE.Mesh(hGeo('hairTop', () => new THREE.SphereGeometry(0.105, 10, 8)), hairMat);
+      hairTop.scale.set(1.02, 0.58, 1.15); hairTop.position.set(0.008, 0.118, 0.016); hairTop.rotation.x = -0.14; headGrp.add(hairTop);
+    }
+
+    if (opts.headwear === 'cap' || opts.headwear === 'police_cap') {
+      const cCol = opts.hatColor || (opts.headwear === 'police_cap' ? '#8B6D43' : '#1E3A8A');
+      const capMat = getHM('h_cap_' + cCol, () => new THREE.MeshStandardMaterial({ color: cCol, roughness: 0.68 }));
+      const crown = new THREE.Mesh(hGeo('capCrown', () => new THREE.CylinderGeometry(0.128, 0.134, 0.085, 12)), capMat);
+      crown.position.set(0, 0.115, 0); headGrp.add(crown);
+      const brim = new THREE.Mesh(hGeo('capBrim', () => new THREE.BoxGeometry(0.19, 0.018, 0.13)), collarMat);
+      brim.position.set(0, 0.075, 0.135); brim.rotation.x = 0.12; headGrp.add(brim);
+      if (opts.headwear === 'police_cap') {
+        const badge = new THREE.Mesh(hGeo('polBadge', () => new THREE.BoxGeometry(0.044, 0.042, 0.018)), getHM('polGold', () => new THREE.MeshStandardMaterial({ color: 0xFACC15, metalness: 0.85, roughness: 0.2 })));
+        badge.position.set(0, 0.118, 0.134); headGrp.add(badge);
+      }
+    }
 
     upperGrp.add(headGrp);
 
@@ -160,7 +217,7 @@ window.KALUPUR = window.KALUPUR || {};
 
     let _detailVisible = true;
     return {
-      root, body, pelvisGrp, upperGrp, headGrp, eyelids, leftArm, rightArm, leftLeg, rightLeg, detailParts,
+      root, body, pelvisGrp, upperGrp, headGrp, eyelids, leftArm, rightArm, leftLeg, rightLeg, detailParts, contactShadow,
       blinkSeed: Math.random() * 6.0,
       setDetailLOD(showDetail) {
         if (showDetail === _detailVisible) return;
@@ -168,6 +225,7 @@ window.KALUPUR = window.KALUPUR || {};
         for (let di = 0; di < detailParts.length; di++) detailParts[di].visible = showDetail;
       },
       setSeated(isSeated) {
+        if (contactShadow) contactShadow.visible = !isSeated;
         if (isSeated) {
           body.position.set(0, -0.42, 0);
           body.rotation.set(0, 0, 0);
@@ -230,6 +288,27 @@ window.KALUPUR = window.KALUPUR || {};
       return;
     }
 
+    const behavior = opts.behavior || (blend < 0.05 ? 'idle_look' : (runRatio > 0.55 ? 'flee' : 'stroll'));
+
+    // Dedicated Startled / Cowering Pose (Hands Raised Defensively + Slight Crouch!)
+    if (behavior === 'startled' || behavior === 'cower') {
+      const tremble = Math.sin(t * 18.0) * 0.025;
+      rig.body.position.set(tremble, -0.14, 0);
+      rig.body.rotation.set(0.18, 0, tremble * 1.4);
+      if (rig.pelvisGrp) rig.pelvisGrp.rotation.set(-0.12, 0, 0);
+      if (rig.upperGrp) rig.upperGrp.rotation.set(0.14, 0, 0);
+      rig.leftLeg.hip.rotation.x = -0.34; rig.rightLeg.hip.rotation.x = -0.26;
+      rig.leftLeg.knee.rotation.x = 0.54; rig.rightLeg.knee.rotation.x = 0.46;
+      rig.leftArm.shoulder.rotation.set(-2.35, 0, 0.28);
+      rig.leftArm.elbow.rotation.x = -0.92;
+      if (!skipRightArm) {
+        rig.rightArm.shoulder.rotation.set(-2.35, 0, -0.28);
+        rig.rightArm.elbow.rotation.x = -0.92;
+      }
+      if (rig.headGrp) { rig.headGrp.rotation.x = -0.16; rig.headGrp.rotation.y = Math.sin(t * 6.5) * 0.24; }
+      return;
+    }
+
     // Smooth Idle Breathing & Weight Shift
     const breath = Math.sin(t * 2.15) * 0.011;
     const idleShift = Math.sin(t * 0.95) * 0.014 * (1 - blend);
@@ -280,8 +359,9 @@ window.KALUPUR = window.KALUPUR || {};
     const lateralSway = sL * (0.022 + runRatio * 0.012) * blend + idleShift;
     rig.body.position.set(lateralSway, stepBounce + breath - squash * 0.16, 0);
 
-    // Forward Athletic Lean (increases with sprint & uphill slopes) + Banking into Turns!
-    const forwardLean = (0.04 + runRatio * 0.18) * blend + Math.max(-0.12, Math.min(0.18, slope * 0.45)) * blend + squash * 0.18;
+    // Forward Athletic Lean (pronounced fleeing sprint lean + uphill slopes!) + Banking into Turns!
+    const fleeLeanBonus = behavior === 'flee' ? 0.14 : 0;
+    const forwardLean = (0.04 + runRatio * 0.18 + fleeLeanBonus) * blend + Math.max(-0.12, Math.min(0.18, slope * 0.45)) * blend + squash * 0.18;
     const bankRoll = Math.max(-0.22, Math.min(0.22, -turnRate * (0.045 + runRatio * 0.045))) + (sL * 0.035 * blend);
     rig.body.rotation.set(forwardLean, 0, bankRoll);
 
@@ -292,8 +372,11 @@ window.KALUPUR = window.KALUPUR || {};
       rig.pelvisGrp.rotation.y = hipTwist;
       rig.pelvisGrp.rotation.z = -sL * 0.042 * blend;
       rig.upperGrp.rotation.y = chestTwist;
-      // Head smoothly stabilizes against torso twist & subtly looks into turns
-      rig.headGrp.rotation.y = -chestTwist * 0.72 + Math.max(-0.28, Math.min(0.28, turnRate * 0.09));
+      // Head gaze: looks naturally left/right while idle ('idle_look'), or stabilizes into turns while walking/fleeing!
+      const idleLookYaw = (behavior === 'idle_look' && blend < 0.12)
+        ? Math.sin(t * 0.85 + (rig.blinkSeed || 0)) * 0.42
+        : 0;
+      rig.headGrp.rotation.y = -chestTwist * 0.72 + Math.max(-0.28, Math.min(0.28, turnRate * 0.09)) + idleLookYaw;
       rig.headGrp.rotation.x = -forwardLean * 0.45 + Math.sin(t * 1.4) * 0.02 * (1 - blend);
       // Natural Periodic Eye Blinking every ~4.2 seconds!
       if (rig.eyelids) {
@@ -902,6 +985,7 @@ window.KALUPUR = window.KALUPUR || {};
       this.vy = 0;
       this.isGrounded = true;
       if (!this.currentVehicle) this.rig.root.position.copy(this.position);
+      if (K.Main && K.Main.snapCamera) K.Main.snapCamera();
     },
 
     say(text, duration = 3.8) {
@@ -996,7 +1080,11 @@ window.KALUPUR = window.KALUPUR || {};
           const wcLeft = (touchInput && touchInput.steerAnalog < -0.15) ? Math.min(1, -touchInput.steerAnalog) : left;
           const wcRight = (touchInput && touchInput.steerAnalog > 0.15) ? Math.min(1, touchInput.steerAnalog) : right;
           K.Flood.stepWatercraftPhysics(v, dt, gas, brakeOrRev, wcLeft, wcRight, boost, handbrake, true);
-          this.position.set(v.position.x, v.position.y, v.position.z);
+          if (K.Combat && typeof K.Combat.stamina === 'number') {
+          K.Combat.stamina = Math.min(100, K.Combat.stamina + dt * 28);
+          if (K.Combat.stamina >= 25) K.Combat.staminaExhausted = false;
+        }
+        this.position.set(v.position.x, v.position.y, v.position.z);
           this.rotationY = v.rotationY;
           this.speed = Math.hypot(v.vel.x, v.vel.z);
           this.isMoving = this.speed > 0.35;
@@ -1440,7 +1528,17 @@ window.KALUPUR = window.KALUPUR || {};
         if ((v.type === 'KTR Turbo Rixa' || v.type === 'F1 Car') && boost > 1.05 && gas && Math.random() < 0.6) {
           K.Physics.spawnDust(v.position.x - nFwdX * (v.type === 'F1 Car' ? 2.25 : 1.45), v.position.y + 0.26, v.position.z - nFwdZ * (v.type === 'F1 Car' ? 2.25 : 1.45), v.type === 'F1 Car' ? 0xFACC15 : 0x38BDF8);
         }
-        v.brakeLights.forEach((bl) => bl.material.color.setHex(braking ? 0xFF2222 : 0x7F1D1D));
+        // Brightening Red Brake Lights on Deceleration + Blinking Amber Turn Signals on Steering!
+        const decelNow = braking || (longAccel < -3.2 && fwdVel > 1.5);
+        v.brakeLights.forEach((bl) => bl.material.color.setHex(decelNow ? 0xFF2A2A : 0x7F1D1D));
+        if (v.mesh && v.mesh.userData) {
+          const udSig = v.mesh.userData;
+          const sigBlink = Math.floor(performance.now() / 280) % 2 === 0;
+          const sigLeft = sigBlink && v.steerAngle > 0.14;
+          const sigRight = sigBlink && v.steerAngle < -0.14;
+          if (udSig.turnSignalsL) udSig.turnSignalsL.forEach((s) => s.material.color.setHex(sigLeft ? 0xF59E0B : 0x78350F));
+          if (udSig.turnSignalsR) udSig.turnSignalsR.forEach((s) => s.material.color.setHex(sigRight ? 0xF59E0B : 0x78350F));
+        }
 
         this.position.set(v.position.x, v.position.y, v.position.z);
         this.rotationY = v.rotationY;
@@ -1496,9 +1594,29 @@ window.KALUPUR = window.KALUPUR || {};
         mx = touchInput.joyX; mz = touchInput.joyY; mag = touchInput.joyMag;
       }
 
-      const sprinting = !!(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.sprintToggle || touchInput.joyMag > 0.92);
+      const wantSprint = !!(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.sprintToggle || touchInput.joyMag > 0.92);
       const hero = K.Superheroes ? K.Superheroes.getActiveHero() : null;
       const flying = !!(K.Superheroes && K.Superheroes.isFlying);
+      const infStamina = !!(flying || (K.Cheats && K.Cheats.godMode) || (K.Gameplay && K.Gameplay.hasUnlimitedNitro && K.Gameplay.hasUnlimitedNitro()));
+      let sprinting = wantSprint;
+      if (K.Combat && typeof K.Combat.stamina === 'number') {
+        if (infStamina) {
+          K.Combat.stamina = Math.min(100, K.Combat.stamina + dt * 45);
+          K.Combat.staminaExhausted = false;
+        } else {
+          const movingHard = mag > 0.15 && (wantSprint || this.isSwimming);
+          if (K.Combat.staminaExhausted && K.Combat.stamina < 24) sprinting = false;
+          if (sprinting && movingHard) {
+            const drainRate = hero ? 10.5 : (this.isSwimming ? 15.0 : 18.5);
+            K.Combat.stamina = Math.max(0, K.Combat.stamina - dt * drainRate);
+            if (K.Combat.stamina <= 0.5) { K.Combat.staminaExhausted = true; sprinting = false; }
+          } else {
+            const regenRate = mag < 0.1 ? 26.0 : 14.5;
+            K.Combat.stamina = Math.min(100, K.Combat.stamina + dt * regenRate);
+            if (K.Combat.stamina >= 25) K.Combat.staminaExhausted = false;
+          }
+        }
+      }
       const spdMult = (hero ? hero.speedMult : 1.0) * (K.Anime ? K.Anime.getSpeedBonus(hero) : 1.0);
       const staggerMult = (this.staggerTimer > 0 && !flying) ? 0.52 : 1.0;
       const inAirOrSwim = flying || this.isSwimming || !!(K.Aviation && K.Aviation.skydiving);

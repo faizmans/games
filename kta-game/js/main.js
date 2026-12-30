@@ -26,35 +26,8 @@ window.KALUPUR = window.KALUPUR || {};
 
     const topCol = w.isSandstorm ? '#7C4D1E' : (w.rainRate > 0.8 ? '#0F172A' : m.skyTop);
     const botCol = w.isSandstorm ? '#D9A05B' : (w.rainRate > 0.8 ? '#334155' : m.skyBot);
-    if (skyMesh) {
-      skyMesh.material.map = K.Textures.makeCanvasTexture(256, 256, (ctx, W, H) => {
-        const g = ctx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0.0, topCol);
-        g.addColorStop(0.58, botCol);
-        g.addColorStop(1.0, m.isNight ? '#0B0F1A' : botCol);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-        if (m.isNight) {
-          ctx.fillStyle = 'rgba(241, 245, 249, 0.72)';
-          for (let i = 0; i < 65; i++) {
-            ctx.fillRect((i * 47) % W, (i * 23) % (H * 0.48), (i % 3 === 0 ? 2 : 1), (i % 3 === 0 ? 2 : 1));
-          }
-        } else {
-          // Soft sunlit cumulus horizon clouds & warm sun bloom
-          const sunG = ctx.createRadialGradient(W * 0.28, H * 0.36, 4, W * 0.28, H * 0.36, 46);
-          sunG.addColorStop(0, 'rgba(255, 252, 235, 0.92)');
-          sunG.addColorStop(0.4, 'rgba(255, 210, 140, 0.35)');
-          sunG.addColorStop(1, 'rgba(255, 200, 120, 0)');
-          ctx.fillStyle = sunG; ctx.fillRect(0, 0, W, H);
-          ctx.fillStyle = w.rainRate > 0 ? 'rgba(148, 163, 184, 0.26)' : 'rgba(255, 248, 238, 0.20)';
-          for (let i = 0; i < 12; i++) {
-            ctx.beginPath();
-            ctx.ellipse((i * 37 + 20) % W, 62 + (i % 4) * 18, 28 + (i % 3) * 12, 7 + (i % 2) * 4, 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-      });
-      skyMesh.material.needsUpdate = true;
+    if (K.Cinematic && K.Cinematic.syncSkyAndGrading) {
+      K.Cinematic.syncSkyAndGrading(m, w, inDxb);
     }
     if (K.Perf && renderer && scene) {
       K.Perf.buildProceduralEnvMap(renderer, scene, topCol, botCol, m.isNight ? '#38BDF8' : '#E29B47');
@@ -66,14 +39,30 @@ window.KALUPUR = window.KALUPUR || {};
     document.querySelector('#btn-time-toggle i').className = `bi ${m.icon}`;
   }
 
+  let _bustedEl = null, _wastedEl = null, _uwOverlayEl = null;
+  function clearHeldInputs() {
+    for (const k in keys) keys[k] = false;
+    if (K.UI && K.UI.touchInput) {
+      K.UI.touchInput.gas = false; K.UI.touchInput.brake = false;
+      K.UI.touchInput.steerLeft = false; K.UI.touchInput.steerRight = false;
+      K.UI.touchInput.steerAnalog = 0; K.UI.touchInput.drift = false;
+      K.UI.touchInput.nitro = false; K.UI.touchInput.fire = false;
+      K.UI.touchInput.jump = false; K.UI.touchInput.flyDown = false;
+      K.UI.touchInput.joyX = 0; K.UI.touchInput.joyY = 0;
+    }
+  }
+
   function isInputBlocked() {
     if (K.Preloader && K.Preloader.active) return true;
     if (K.Combat && K.Combat.recoveringOnBed) return true;
     if (K.World && K.World.isFlyingTransition) return true;
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-    if (!document.getElementById('busted-overlay').classList.contains('d-none')) return true;
-    if (!document.getElementById('wasted-overlay').classList.contains('d-none')) return true;
+    if (!_bustedEl) _bustedEl = document.getElementById('busted-overlay');
+    if (!_wastedEl) _wastedEl = document.getElementById('wasted-overlay');
+    if (_bustedEl && !_bustedEl.classList.contains('d-none')) return true;
+    if (_wastedEl && !_wastedEl.classList.contains('d-none')) return true;
+    if (K.Perf && typeof K.Perf._bsModalCount === 'number') return K.Perf._bsModalCount > 0;
     return document.querySelectorAll('.modal.show').length > 0;
   }
 
@@ -86,9 +75,17 @@ window.KALUPUR = window.KALUPUR || {};
         const p = K.Perf.getProfile();
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, p.maxDpr) * (K.Perf.dprScale || 1));
       }
+      if (K.Cinematic && K.Cinematic.resize) K.Cinematic.resize();
     };
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => setTimeout(onResize, 180));
+    // Clear held keys/touch pedals on window blur, tab switch, or Bootstrap modal open (prevents stuck-gas flow bug!)
+    window.addEventListener('blur', clearHeldInputs);
+    document.addEventListener('shown.bs.modal', clearHeldInputs);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearHeldInputs();
+      else if (clock) clock.getDelta();
+    });
 
     window.addEventListener('keydown', (e) => {
       if (isInputBlocked()) return;
@@ -243,22 +240,25 @@ window.KALUPUR = window.KALUPUR || {};
 
   async function initEngine() {
     const pre = K.Preloader;
-    const stepYield = () => (pre ? pre.nextFrame() : Promise.resolve());
-    if (pre) pre.init();
+    const runStage = (id, title, sub, fn) => (pre && pre.runStageTask ? pre.runStageTask(id, title, sub, fn) : Promise.resolve().then(fn));
+    if (pre) {
+      pre.init();
+      // Real Async Asset Preloader: Images, Web Fonts, Audio PCM Buffers & Offscreen Canvas PBR Maps!
+      await pre.preloadAssets(7);
+    }
 
-    // STAGE 1: Core WebGL Renderer, Procedural Sky & Thermal Engine
-    if (pre) pre.setStage(10, 'STAGE 01', 'WebGL & PBR Reflections', 'Initializing Three.js viewport, skybox & thermal scaler...', 1, { modules: 5 });
-    await stepYield();
-
+    let ahmedabadRoot, dubaiRoot, profile;
+    // STAGE 1: Core WebGL Renderer, Procedural Atmospheric Sky & Cinematic Post Pipeline
+    await runStage('world:renderer', 'Initializing WebGL...', 'Configuring PBR renderer, soft shadows & atmospheric sky', () => {
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.65, 1150);
-    renderer = new THREE.WebGLRenderer({ antialias: !K.IS_MOBILE, powerPreference: K.IS_MOBILE ? 'low-power' : 'high-performance', preserveDrawingBuffer: false });
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, K.IS_MOBILE ? 1.25 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, K.IS_MOBILE ? 1.65 : 2.5));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = K.IS_MOBILE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.08;
     renderer.outputEncoding = THREE.sRGBEncoding;
     document.getElementById('game-container').appendChild(renderer.domElement);
     let contextLost = false;
@@ -272,42 +272,44 @@ window.KALUPUR = window.KALUPUR || {};
       if (K.UI) K.UI.showToast('Graphics context restored cleanly!');
     }, false);
 
-    skyMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(1350, 20, 14),
-      new THREE.MeshBasicMaterial({ side: THREE.BackSide })
-    );
-    scene.add(skyMesh);
+    skyMesh = (K.Cinematic && K.Cinematic.buildSkyDome)
+      ? K.Cinematic.buildSkyDome(scene)
+      : new THREE.Mesh(new THREE.SphereGeometry(1350, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
+    if (!skyMesh.parent) scene.add(skyMesh);
 
-    hemiLight = new THREE.HemisphereLight(0xF59E6C, 0x22201E, 0.72);
+    hemiLight = new THREE.HemisphereLight(0xF59E6C, 0x22201E, 0.78);
     scene.add(hemiLight);
 
-    sunLight = new THREE.DirectionalLight(0xFFB074, 1.45);
+    sunLight = new THREE.DirectionalLight(0xFFB074, 1.52);
     sunLight.castShadow = true;
-    const shRes = K.IS_MOBILE ? 512 : 2048;
+    const shRes = K.IS_MOBILE ? 1024 : 2048;
     sunLight.shadow.mapSize.width = shRes; sunLight.shadow.mapSize.height = shRes;
-    sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = K.IS_MOBILE ? 175 : 230;
-    const d = K.IS_MOBILE ? 46 : 78;
+    sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = K.IS_MOBILE ? 185 : 240;
+    const d = K.IS_MOBILE ? 46 : 74;
     sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
-    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.bias = -0.00035;
+    sunLight.shadow.normalBias = 0.045;
+    sunLight.shadow.radius = 3.5;
     scene.add(sunLight); scene.add(sunLight.target);
 
-    const ahmedabadRoot = new THREE.Group();
-    const dubaiRoot = new THREE.Group();
+    if (K.Cinematic && K.Cinematic.init) K.Cinematic.init(renderer, scene, camera, sunLight);
+
+    ahmedabadRoot = new THREE.Group();
+    dubaiRoot = new THREE.Group();
     dubaiRoot.visible = false;
     scene.add(ahmedabadRoot, dubaiRoot);
 
-    const profile = K.UI.loadSave();
+    profile = K.UI.loadSave();
     if (K.Perf) K.Perf.init(renderer, scene, sunLight, profile.perfMode, camera);
     if (pre && K.Perf) pre.syncPerfPills(K.Perf.mode);
     if (K.World) K.World.init(scene, ahmedabadRoot, dubaiRoot, profile);
     K.Physics.init(scene);
     if (K.RoadGraph) K.RoadGraph.init(K.KALUPUR_ROADS, 'ahmedabad', 'LHD');
+    });
 
-    // STAGE 2: Real Kalupur Old City Architecture, Roads & Signals
-    if (pre) pre.setStage(26, 'STAGE 02', 'Drafting Kalupur Old City', 'Raising Kalupur Tower, Attarwala Chamber, Darwaza & Signals...', 2, { landmarks: 14, modules: 10 });
-    await stepYield();
-
+    // STAGE 2: Real Kalupur Old City Architecture, PBR Roads, Wet Reflections & Signals
+    await runStage('world:kalupur', 'Building Kalupur Old City...', 'Raising Kalupur Tower, Attarwala Chamber, Darwaza & wet road reflections', () => {
     K.Map.build(ahmedabadRoot);
     if (K.Map.waypointGroup) scene.add(K.Map.waypointGroup);
     K.Businesses.init(ahmedabadRoot, profile);
@@ -317,10 +319,10 @@ window.KALUPUR = window.KALUPUR || {};
     K.PoliceSystem.init(scene);
     K.Cheats.init(profile);
 
-    // STAGE 3: Sabarmati Riverfront, Atal Bridge, Metro & Kankaria Lake
-    if (pre) pre.setStage(48, 'STAGE 03', 'Sabarmati, Metro & Kankaria', 'Building Atal Bridge glass deck, Blue Line Metro & Naginawadi...', 3, { landmarks: K.LANDMARKS.length, vehicles: 11, modules: 16 });
-    await stepYield();
+    });
 
+    // STAGE 3: Sabarmati Riverfront, Atal Bridge, Metro & Kankaria Lake
+    await runStage('world:riverfront', 'Building Riverfront & Metro...', 'Constructing Atal Bridge glass deck, Blue Line Metro & Kankaria Lake', () => {
     if (K.Luxury) K.Luxury.initProfile(profile);
     if (K.Customs) K.Customs.initProfile(profile);
     if (K.Races) K.Races.initProfile(profile);
@@ -333,10 +335,10 @@ window.KALUPUR = window.KALUPUR || {};
     K.Metro.build(ahmedabadRoot);
     K.Kankaria.build(ahmedabadRoot);
 
-    // STAGE 4: ZYRAC HQ Studio Interior, Aviation & Fleet
-    if (pre) pre.setStage(64, 'STAGE 04', 'ZYRAC Studio & Air-1 Fleet', 'Loading walkable ZYRAC HQ, AI Lab, Rooftop Helipad & GT...', 4, { landmarks: K.LANDMARKS.length, vehicles: K.Player.vehicles.length + 3, modules: 20 });
-    await stepYield();
+    });
 
+    // STAGE 4: ZYRAC HQ Studio Interior, Sameer Trading, Hospitals & Fleet
+    await runStage('world:interiors', 'Building Studios & Interiors...', 'Loading ZYRAC HQ, Sameer Trading POS, FM/MF Hospital & fleet', () => {
     K.Zyrac.build(ahmedabadRoot);
     K.Zyrac.initProfile(profile);
     if (K.SameerTrading) {
@@ -353,23 +355,19 @@ window.KALUPUR = window.KALUPUR || {};
     }
     K.Aviation.init(scene);
 
-    // STAGE 5: Populating 110+ Kalupur Citizens, Locals & Heroes
-    if (pre) pre.setStage(80, 'STAGE 05', 'Populating Kalupur Crowds', 'Spawning 68+ citizens, 16 locals, patrols & 20 heroes...', 5, { people: 130, modules: 24 });
-    await stepYield();
+    });
 
+    // STAGE 5: Populating Citizens, Locals, Superheroes & Salman Khan Cameo
+    await runStage('world:citizens', 'Spawning Crowds & Heroes...', 'Populating Kalupur locals, patrols, superheroes & cameos', () => {
     K.Anime.init(scene);
     K.Superheroes.init(scene, profile, ahmedabadRoot);
     K.NPCs.init(ahmedabadRoot, profile.friendships);
     if (K.Crowds) K.Crowds.init(ahmedabadRoot);
 
-    // STAGE 6: Dispatching Traffic, Story Missions, Street View & UI
-    if (pre) pre.setStage(92, 'STAGE 06', 'Traffic, Missions & AmdavadOS', 'Dispatching AMTS buses, auto-rickshaws, Street View & Co-op...', 6, {
-      people: K.NPCs.list.length + K.NPCs.ambientList.length + (K.Crowds ? K.Crowds.citizens.length : 0) + K.Superheroes.worldHeroes.length,
-      vehicles: K.Player.vehicles.length + 16,
-      modules: 28
     });
-    await stepYield();
 
+    // STAGE 6: Dispatching Traffic, Story Missions, Street View & UI + Static Matrix Freeze
+    await runStage('world:systems', 'Configuring Traffic & UI...', 'Dispatching vehicles, missions, radar cache & GPU matrix optimization', () => {
     K.Traffic.init(ahmedabadRoot);
     K.Missions.init(profile);
     K.Multiplayer.init(scene);
@@ -440,26 +438,43 @@ window.KALUPUR = window.KALUPUR || {};
       }
     }
 
-    // STAGE 7: Pre-compile WebGL Shaders & Warm First Frame behind the Comic Curtain!
-    if (pre) pre.setStage(98, 'STAGE 07', 'Compiling GPU Shaders', 'Pre-warming first frame for zero-stutter entry into Kalupur...', 7, {
-      vehicles: K.Player.vehicles.length + K.Traffic.vehicles.length + 3,
-      modules: 31
     });
-    await stepYield();
 
-    // Position camera gracefully at starting vista for first warm-up render
-    const initTarget = K.Player.position.clone().add(new THREE.Vector3(0, 1.55, 0));
-    camera.position.set(
-      initTarget.x + Math.sin(cameraYaw) * Math.cos(cameraPitch) * (cameraDist + 4),
-      initTarget.y + Math.sin(cameraPitch) * (cameraDist + 4),
-      initTarget.z + Math.cos(cameraYaw) * Math.cos(cameraPitch) * (cameraDist + 4)
-    );
-    camera.lookAt(initTarget);
-    skyMesh.position.copy(K.Player.position);
-    sunLight.position.copy(K.Player.position).add(K.TIME_MODES[timeIndex].sunOff);
-    sunLight.target.position.copy(K.Player.position);
-    try { renderer.compile(scene, camera); } catch (_) {}
-    renderer.render(scene, camera);
+    // Pre-allocated scratch buffers eliminate per-frame GC stutters on mobile!
+    const _allVehicles = [];
+    const _allHumans = [];
+    const _camTarget = new THREE.Vector3();
+    const _camLookSmooth = new THREE.Vector3();
+    const _camGoal = new THREE.Vector3();
+    let _camSnapNext = false;
+
+    // STAGE 7: Pre-compile WebGL & Cinematic Shaders + Warm 2 Real Frames Behind Overlay (Zero Flicker!)
+    await runStage('world:shaders', 'Initializing shaders...', 'Compiling PBR, planar reflection & film-grade shaders + warming viewport', () => {
+      const initTarget = K.Player.position.clone().add(new THREE.Vector3(0, 1.55, 0));
+      camera.position.set(
+        initTarget.x + Math.sin(cameraYaw) * Math.cos(cameraPitch) * cameraDist,
+        initTarget.y + Math.sin(cameraPitch) * cameraDist,
+        initTarget.z + Math.cos(cameraYaw) * Math.cos(cameraPitch) * cameraDist
+      );
+      _camLookSmooth.copy(initTarget);
+      camera.lookAt(_camLookSmooth);
+      skyMesh.position.copy(K.Player.position);
+      sunLight.position.copy(K.Player.position).add(K.TIME_MODES[timeIndex].sunOff);
+      sunLight.target.position.copy(K.Player.position);
+      if (K.Player.syncTransforms) K.Player.syncTransforms(0, K.TIME_MODES[timeIndex].isNight);
+      if (K.Traffic.syncTransforms) K.Traffic.syncTransforms();
+      try { renderer.compile(scene, camera); } catch (_) {}
+      if (K.Cinematic && K.Cinematic.renderFrame) {
+        K.Cinematic.renderFrame(0.016, initTarget);
+        K.Cinematic.renderFrame(0.032, initTarget);
+      } else {
+        renderer.render(scene, camera);
+      }
+      if (K.UI) {
+        K.UI.updateHUD();
+        K.UI.renderMinimap();
+      }
+    });
 
     const clock = new THREE.Clock();
     let worldStarted = !pre;
@@ -471,11 +486,6 @@ window.KALUPUR = window.KALUPUR || {};
         if (K.UI && K.UI.showMobileOnboardingIfNeeded) K.UI.showMobileOnboardingIfNeeded();
       });
     }
-    // Pre-allocated scratch buffers eliminate per-frame GC stutters on mobile!
-    const _allVehicles = [];
-    const _allHumans = [];
-    const _camTarget = new THREE.Vector3();
-    const _camGoal = new THREE.Vector3();
     const _playerHuman = { pos: K.Player.position, vel: K.Player.vel, r: K.Player.r, isPlayer: true, inVehicle: false, knockdownTimer: 0 };
     const pushArr = (dst, src) => { if (!src) return; for (let k = 0; k < src.length; k++) dst.push(src[k]); };
 
@@ -483,7 +493,7 @@ window.KALUPUR = window.KALUPUR || {};
       requestAnimationFrame(animate);
       if (!worldStarted || contextLost) return;
       if (K.Perf && !K.Perf.shouldRenderFrame(nowMs || performance.now())) return;
-      const dt = Math.min(clock.getDelta(), 0.05);
+      const dt = Math.min(clock.getDelta(), 0.04);
       const t = clock.elapsedTime;
       const playerActive = K.Player.isMoving || isDragging || !K.Player.isGrounded || (K.Combat && K.Combat.droneActive);
       const ticks = K.Perf ? K.Perf.tickThrottles(dt, playerActive) : { minimap: true, hud: true, water: true };
@@ -534,11 +544,15 @@ window.KALUPUR = window.KALUPUR || {};
       K.PoliceSystem.update(dt, t);
       K.Missions.update(dt);
       K.Businesses.update(dt, t, isNight, mode.name);
-      if (K.Luxury) K.Luxury.update(dt);
-      if (K.Customs) K.Customs.update(dt, t);
-      if (K.Races) K.Races.update(dt, t);
-      if (K.Heists) K.Heists.update(dt, t);
-      if (K.Gameplay) K.Gameplay.update(dt, t);
+      try {
+        if (K.Luxury) K.Luxury.update(dt);
+        if (K.Customs) K.Customs.update(dt, t);
+        if (K.Races) K.Races.update(dt, t);
+        if (K.Heists) K.Heists.update(dt, t);
+        if (K.Gameplay) K.Gameplay.update(dt, t);
+      } catch (subErr) {
+        if (!window._ktrSubErrLogged) { window._ktrSubErrLogged = true; console.error('Subsystem update error:', subErr); }
+      }
       K.Multiplayer.update(dt);
 
       if (inDubai) {
@@ -576,7 +590,7 @@ window.KALUPUR = window.KALUPUR || {};
         let diff = behind - cameraYaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        cameraYaw += diff * Math.min(1, dt * 3.0);
+        cameraYaw += diff * (1 - Math.exp(-3.4 * dt));
       }
 
       const focusPos = K.Combat.droneActive ? K.Combat.dronePos : K.Player.position;
@@ -587,7 +601,7 @@ window.KALUPUR = window.KALUPUR || {};
         const bp = K.Combat.bedData.worldPos;
         const orb = t * 0.28;
         _camGoal.set(bp.x + 3.2 + Math.sin(orb) * 0.6, bp.y + 1.85, bp.z + 1.8 + Math.cos(orb) * 0.6);
-        camera.position.lerp(_camGoal, 0.12);
+        camera.position.lerp(_camGoal, 1 - Math.exp(-7.5 * dt));
         camera.lookAt(bp.x, bp.y + 0.15, bp.z);
       } else if (K.Combat.droneActive) {
         const dp = K.Combat.dronePos;
@@ -596,7 +610,7 @@ window.KALUPUR = window.KALUPUR || {};
         const cy = dp.y + Math.sin(cameraPitch) * dist + 1.1;
         const cz = dp.z + Math.cos(cameraYaw) * Math.cos(cameraPitch) * dist;
         _camGoal.set(cx, cy, cz);
-        camera.position.lerp(_camGoal, 0.22);
+        camera.position.lerp(_camGoal, 1 - Math.exp(-14.0 * dt));
         camera.lookAt(dp.x, dp.y - 0.6, dp.z);
       } else {
         const target = _camTarget.copy(K.Player.position);
@@ -643,8 +657,18 @@ window.KALUPUR = window.KALUPUR || {};
             cy = Math.max(cy, Math.max(camFloor + 0.55, target.y - 1.05));
           }
           _camGoal.set(cx, cy, cz);
-          camera.position.lerp(_camGoal, 0.16);
-          camera.lookAt(target);
+          if (_camSnapNext || camera.position.distanceToSquared(_camGoal) > 1600) {
+            camera.position.copy(_camGoal);
+            _camLookSmooth.copy(target);
+            _camSnapNext = false;
+          } else {
+            // Frame-rate independent exponential spring damping -> silky-smooth at 60Hz, 90Hz & 120Hz!
+            const posAlpha = 1 - Math.exp(-(K.Player.currentVehicle ? 11.5 : 10.0) * dt);
+            const lookAlpha = 1 - Math.exp(-16.5 * dt);
+            camera.position.lerp(_camGoal, posAlpha);
+            _camLookSmooth.lerp(target, lookAlpha);
+          }
+          camera.lookAt(_camLookSmooth);
           // Dynamic Speed-Sensitive FOV (58° cruising -> up to 69° high-speed/NITRO rush, 0 GPU cost!)
           const spd = K.Player.currentVehicle ? K.Player.speed : 0;
           const nitroBoost = (K.Player.currentVehicle && (keys['ShiftLeft'] || keys['ShiftRight'] || K.UI.touchInput.nitro)) ? 3.5 : 0;
@@ -657,15 +681,17 @@ window.KALUPUR = window.KALUPUR || {};
       }
       skyMesh.position.copy(focusPos);
 
-      const uwEl = document.getElementById('underwater-overlay');
-      if (uwEl && K.Flood) {
+      if (!_uwOverlayEl) _uwOverlayEl = document.getElementById('underwater-overlay');
+      if (_uwOverlayEl && K.Flood) {
         const camWaveY = K.Flood.getWaveHeight(camera.position.x, camera.position.z);
-        uwEl.classList.toggle('d-none', camWaveY < -50 || camera.position.y > camWaveY + 0.12);
+        _uwOverlayEl.classList.toggle('d-none', camWaveY < -50 || camera.position.y > camWaveY + 0.12);
       }
+      if (K.UI && K.UI.tickSmoothCash) K.UI.tickSmoothCash(dt);
       if (ticks.hud) K.UI.updateHUD();
       if (ticks.minimap) K.UI.renderMinimap();
       if (K.Perf) K.Perf.scheduleShadowPass(playerActive);
-      renderer.render(scene, camera);
+      if (K.Cinematic && K.Cinematic.renderFrame) K.Cinematic.renderFrame(t, focusPos);
+      else renderer.render(scene, camera);
     }
 
     animate();
@@ -706,6 +732,10 @@ window.KALUPUR = window.KALUPUR || {};
     recenterCamera() {
       cameraYaw = K.Player.rotationY + Math.PI;
       cameraPitch = K.UI.streetViewMode ? 0.04 : 0.28;
+      _camSnapNext = true;
+    },
+    snapCamera() {
+      _camSnapNext = true;
     },
     zoomCamera(delta) {
       if (K.UI.streetViewMode && K.StreetView) {
@@ -715,7 +745,8 @@ window.KALUPUR = window.KALUPUR || {};
       cameraDist = Math.max(5.2, Math.min(24, cameraDist + delta));
     },
     downloadSnapshot() {
-      renderer.render(scene, camera);
+      if (K.Cinematic && K.Cinematic.renderFrame) K.Cinematic.renderFrame(clock.elapsedTime, K.Player.position);
+      else renderer.render(scene, camera);
       const link = document.createElement('a');
       link.download = `kalupur-theft-rixa-${Date.now()}.png`;
       link.href = renderer.domElement.toDataURL('image/png');

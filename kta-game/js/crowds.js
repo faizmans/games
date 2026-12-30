@@ -112,9 +112,21 @@ window.KALUPUR = window.KALUPUR || {};
           const skin = SKIN_TONES[idx % SKIN_TONES.length];
           const shirt = SHIRT_COLORS[(idx * 5) % SHIRT_COLORS.length];
           const pants = PANTS_COLORS[(idx * 3) % PANTS_COLORS.length];
+          const styles = ['casual', 'kurta', 'casual', 'kurta', 'casual'];
+          const hairs = ['short', 'parted', 'bun', 'curly'];
+          const outfitStyle = styles[idx % styles.length];
+          const headwear = (idx % 6 === 1) ? 'cap' : 'none';
+          const backpack = (idx % 5 === 2) ? '#1E293B' : false;
 
-          const rig = K.Characters.createRealisticHumanRig({ skin, shirt, pants });
-          addAuthenticAttire(rig, idx, SHIRT_COLORS[(idx * 7 + 3) % SHIRT_COLORS.length]);
+          const rig = K.Characters.createRealisticHumanRig({
+            skin, shirt, pants, outfitStyle, headwear, backpack,
+            denim: idx % 3 === 0,
+            hairStyle: hairs[idx % hairs.length],
+            hatColor: SHIRT_COLORS[(idx * 7 + 1) % SHIRT_COLORS.length]
+          });
+          if (!backpack && headwear === 'none') {
+            addAuthenticAttire(rig, idx, SHIRT_COLORS[(idx * 7 + 3) % SHIRT_COLORS.length]);
+          }
 
           const gInf = K.Riverfront ? K.Riverfront.getGroundInfo(sx, sz, hub.isBridge ? 6.0 : 0.5) : { y: 0 };
           rig.root.position.set(sx, gInf.y, sz);
@@ -315,9 +327,7 @@ window.KALUPUR = window.KALUPUR || {};
           c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt;
           c.rig.root.rotation.y = Math.atan2(c.vel.x, c.vel.z);
           if (dSqP < animSq) {
-            // Startled hands-up jump-back reflex!
-            c.rig.leftArm.shoulder.rotation.x = -2.25;
-            c.rig.rightArm.shoulder.rotation.x = -2.25;
+            K.Characters.applyRealisticGait(c.rig, c.walkCycle, 0, t + i * 0.4, { blend: 0, behavior: 'startled' });
           }
         } else if (c.state === 'chat' && c.panicTimer <= 0) {
           // Natural gesturing conversation with partner + occasional ambient speech bubble!
@@ -350,7 +360,7 @@ window.KALUPUR = window.KALUPUR || {};
             c.state = 'walk';
             this.pickNewGoal(c);
           }
-          if (dSqP < animSq) K.Characters.applyRealisticGait(c.rig, 0, 0, t + i * 0.5, { blend: 0 });
+          if (dSqP < animSq) K.Characters.applyRealisticGait(c.rig, 0, 0, t + i * 0.5, { blend: 0, behavior: 'idle_look' });
         } else {
           // Active Walking / Market Hustle / Panic Running
           const dx = c.goal.x - c.pos.x, dz = c.goal.z - c.pos.z;
@@ -386,10 +396,13 @@ window.KALUPUR = window.KALUPUR || {};
           c.pos.y = gInf.y;
         }
 
-        // Biomechanical Gait Animation within LOD range!
-        if (spd > 0.25 && dSqP < animSq) {
+        // Biomechanical Gait Animation within LOD range ('flee' sprint lean vs 'stroll'!)
+        if (spd > 0.25 && dSqP < animSq && c.dodgeTimer <= 0) {
           c.walkCycle += dt * (1.65 + spd * 1.48);
-          K.Characters.applyRealisticGait(c.rig, c.walkCycle, spd, t + i * 0.4, { blend: 1 });
+          K.Characters.applyRealisticGait(c.rig, c.walkCycle, spd, t + i * 0.4, {
+            blend: 1,
+            behavior: c.panicTimer > 0 ? 'flee' : 'stroll'
+          });
         }
 
         // Subtle glance up when player flies overhead as Iron Man / Superman / Goku!
